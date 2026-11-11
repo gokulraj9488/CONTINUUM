@@ -18,6 +18,11 @@ public record TenantFixture(
   }
 
   public static TenantFixture provision(String prefix) {
+    return provision(prefix, ISSUER);
+  }
+
+  /** Provisions a tenant registered against the given token issuer. */
+  public static TenantFixture provision(String prefix, String issuer) {
     byte[] r = new byte[4];
     new SecureRandom().nextBytes(r);
     String slug = prefix + "-" + HexFormat.of().formatHex(r);
@@ -27,13 +32,13 @@ public record TenantFixture(
             c.prepareStatement("select platform.provision_tenant(?,?,?,?,?,?)")) {
       ps.setString(1, slug);
       ps.setString(2, "Tenant " + slug);
-      ps.setString(3, ISSUER);
+      ps.setString(3, issuer);
       ps.setString(4, slug);
       ps.setString(5, admin);
       ps.setString(6, "Administrator");
       try (ResultSet rs = ps.executeQuery()) {
         rs.next();
-        return new TenantFixture(rs.getObject(1, UUID.class), slug, ISSUER, slug, admin);
+        return new TenantFixture(rs.getObject(1, UUID.class), slug, issuer, slug, admin);
       }
     } catch (Exception e) {
       throw new IllegalStateException("Could not provision test tenant", e);

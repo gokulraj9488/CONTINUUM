@@ -4,7 +4,7 @@
 |---|---|
 | Document | PHASE2_IMPLEMENTATION.md |
 | Status | Describes what was built in Phase 2 and how to operate it |
-| Baseline | Specification v0.2.1 plus the Phase 2 execution directive |
+| Baseline | Specification v0.2.1 (repository baseline commit `2f9e8bc`) plus the Phase 2 execution directive. Phase 2 advanced the specification to v0.3.0 (MASTER_PRODUCT_SPEC section 15). |
 | Related | [PHASE2_DATABASE_DESIGN.md](PHASE2_DATABASE_DESIGN.md), [PHASE2_SECURITY_REVIEW.md](PHASE2_SECURITY_REVIEW.md), [PHASE2_TEST_REPORT.md](PHASE2_TEST_REPORT.md), [PHASE2_ACCEPTANCE_REPORT.md](PHASE2_ACCEPTANCE_REPORT.md) |
 
 Nothing here is claimed unless a test or a build step in the test report exercises it.
@@ -98,7 +98,9 @@ was effective, what was superseded, what was learned later, and what is disputed
 
 **Staleness**: superseding a fact publishes an outbox event; the worker flags dependent conclusions.
 
-**Erasure**: `privacy_admin` only, audited, executed by a narrow database function (see database design, section 9).
+**Erasure**: `privacy_admin` only, audited, executed by a narrow database function (see database design, section 9). Erasure clears personal content in the live tables only. It does **not** automatically cover backups, WAL archives, replicas, application logs, external systems, platform actor records (`display_name`, `subject`) or dead tuples before vacuum. Vacuuming after an erasure and managing backup retention are operational requirements that the product does not perform. CONTINUUM does not claim universal or regulatory-complete erasure.
+
+**Recorded time**: `recorded_at` is assigned from the **application clock** at the moment the command runs, after the writer has taken the per-(subject, predicate) lock, and truncated to microseconds. It is **not** the database commit timestamp, and the model does not claim it is. Consequences for point-in-time reconstruction: (1) writers of the same subject and predicate are serialised, so on one node with a steady clock their `recorded_at` values follow commit order; (2) writers of different subjects or predicates are not ordered against each other, and a transaction that took its timestamp first may commit later; (3) a `knownAt` query for an instant within the transaction duration (tens of milliseconds were measured on the write path) plus any clock skew between application nodes may later return a different answer once that transaction commits, so such answers are not stable; (4) a clock that steps backwards, or skew between nodes, can give a later fact an earlier `recorded_at`; ties and reversals are resolved deterministically by `recorded_at` then fact id, but not corrected; (5) reconstruction therefore answers 'what the system had recorded as of its own timestamps', not 'what a reader could have seen at that instant'. The window is small and bounded, and it is acceptable for Phase 2 investigation and audit use. **Future decision:** if evidence or regulation requires exact transaction-time semantics, the product owner must choose between database-assigned time (`clock_timestamp()` or commit timestamps, which need `track_commit_timestamp`), a gap-free transaction-time ordinal assigned under lock, or an external time source. That choice changes the write path and the point-in-time SQL, so it is not made here. The storage model is unchanged.
 
 **Authorisation**: policy rows are evaluated by `PolicyEvaluator`, a pure function: DENY overrides ALLOW, default deny,
 closed condition vocabulary. No external policy engine (decision D-3).
@@ -109,7 +111,7 @@ closed condition vocabulary. No external policy engine (decision D-3).
 |---|---|---|
 | (default) | Base settings, no secrets | none |
 | `local` | Developer machine | environment variables (`.env.example`); verification key from a PEM file |
-| `prod` | Deployment | every credential and endpoint required from the environment, no defaults, so a misconfiguration fails at startup |
+| `prod` | Deployment | every credential and endpoint required from the environment, no defaults, so a misconfiguration fails at startup. The token issuer (`CONTINUUM_OIDC_ISSUER_URI`) and audience (`CONTINUUM_OIDC_AUDIENCE`) are both required and the audience must not be blank: `ProductionAuthenticationGuard` refuses to start otherwise, because Spring Boot silently skips audience validation when the list is empty. |
 | tests | Integration tests | generated per run: random database passwords, a fresh RSA key pair |
 
 Configuration is validated at startup (`ContinuumProperties`); `toString` never prints a password. Three database

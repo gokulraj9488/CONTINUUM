@@ -170,10 +170,7 @@ competing fact is returned. Conflicts are therefore visible in every result.
 `AS_OF(valid, known)`. Each result also lists facts already superseded at the known time and facts learned later.
 The SQL is explicit in `FactRepository` and is exercised against a reference model (`BitemporalReferenceModelIT`).
 
-Known limitation: `recorded_at` comes from the application clock. Concurrent transactions can commit slightly out of
-order relative to their `recorded_at`, so a query with `knownAt` in the last milliseconds may miss a fact whose
-transaction had not yet committed. This is inherent to application-assigned transaction time and is documented rather
-than hidden.
+**Recorded-time semantics (a known limitation).** `recorded_at` is assigned from the **application clock** at the moment the command runs, after the writer has taken the per-(subject, predicate) lock, and truncated to microseconds. It is **not** the database commit timestamp, and the model does not claim it is. Consequences for point-in-time reconstruction: (1) writers of the same subject and predicate are serialised, so on one node with a steady clock their `recorded_at` values follow commit order; (2) writers of different subjects or predicates are not ordered against each other, and a transaction that took its timestamp first may commit later; (3) a `knownAt` query for an instant within the transaction duration (tens of milliseconds were measured on the write path) plus any clock skew between application nodes may later return a different answer once that transaction commits, so such answers are not stable; (4) a clock that steps backwards, or skew between nodes, can give a later fact an earlier `recorded_at`; ties and reversals are resolved deterministically by `recorded_at` then fact id, but not corrected; (5) reconstruction therefore answers 'what the system had recorded as of its own timestamps', not 'what a reader could have seen at that instant'. The window is small and bounded, and it is acceptable for Phase 2 investigation and audit use. **Future decision:** if evidence or regulation requires exact transaction-time semantics, the product owner must choose between database-assigned time (`clock_timestamp()` or commit timestamps, which need `track_commit_timestamp`), a gap-free transaction-time ordinal assigned under lock, or an external time source. That choice changes the write path and the point-in-time SQL, so it is not made here. The storage model is unchanged.
 
 ## 6. Audit log
 
@@ -223,12 +220,7 @@ The application role cannot update or delete. Erasure is a separate, narrow path
 
 Fact structure, valid and recorded time, basis and actor remain, so history stays queryable without the personal content.
 
-**Documented limits** (not hidden, and exercised by `ErasureIT`): erasure clears the live tables. It does not reach
-backups, write-ahead-log archives, replicas, application logs or external systems. PostgreSQL also keeps superseded row
-versions in the table heap until they are vacuumed; the integration test finds the cleared text still physically present
-immediately after erasure and absent after `VACUUM FULL`. Operationally, an erasure must be followed by a vacuum, and
-backup retention must be handled by process. Personal data held in actor records (`display_name`, `subject`) is outside
-Phase 2 erasure.
+**Documented limits** (not hidden; the heap behaviour is exercised by `ErasureIT`): Erasure clears personal content in the live tables only. It does **not** automatically cover backups, WAL archives, replicas, application logs, external systems, platform actor records (`display_name`, `subject`) or dead tuples before vacuum. Vacuuming after an erasure and managing backup retention are operational requirements that the product does not perform. CONTINUUM does not claim universal or regulatory-complete erasure. The integration test finds the cleared text still physically present in dead tuples immediately after erasure and absent after `VACUUM FULL`.
 
 ## 10. Outbox
 

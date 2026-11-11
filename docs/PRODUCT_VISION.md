@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document | PRODUCT_VISION.md |
-| Status | Phase 1 decision update 1 applied, awaiting approval |
-| Version | 0.2.0 |
+| Status | Specification v0.3.0: Phase 2 implemented and awaiting product-owner acceptance; D-7 open |
+| Version | 0.3.0 |
 | Date | 2026-11-12 |
 | Owner | Product (principal architect) |
 | Related | [MASTER_PRODUCT_SPEC.md](MASTER_PRODUCT_SPEC.md), [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md), [COMPETITIVE_POSITIONING.md](COMPETITIVE_POSITIONING.md) |

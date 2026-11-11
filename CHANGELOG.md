@@ -1,9 +1,10 @@
 # Changelog
 
 All notable changes to CONTINUUM. Dates are in ISO format. This project has no released version yet; Phase 2 is
-implemented and awaiting acceptance.
+implemented and awaiting acceptance. Section versions below are **specification** versions; the build version in
+`pom.xml` (0.1.0-SNAPSHOT) is separate.
 
-## [Unreleased] - Phase 2: Persistent Memory Core and Platform
+## [0.3.0] - 2026-11-12 - Phase 2: Persistent Memory Core and Platform (implemented, awaiting acceptance)
 
 ### Added
 - **Application foundation:** Spring Boot 4.1.2 / Java 21 modular monolith with `platform` and `memory` modules;
@@ -46,6 +47,14 @@ implemented and awaiting acceptance.
 - Controllers returned persistence row types (caught by an architecture rule); read models moved to the domain package.
 - OpenAPI did not declare JSON responses, the 201/200 duplicate response, or nullable fields (caught by contract tests);
   controllers now declare JSON, both responses are documented, and absent optional values are omitted.
+
+### Final audit corrections (2026-11-12)
+- **Security:** `ProductionAuthenticationGuard` refuses to start the production profile without a token issuer and a
+  non-blank audience (a blank audience silently disabled audience validation). Tests: `ProductionJwtDecoderTest` (6),
+  `ProductionAudienceJarIT` (3). Full build: 279 tests, 0 failed.
+- **Documentation:** P2-AC-05 clarified (data volume versus event rate; what the benchmark does and does not prove);
+  recorded-time semantics documented; erasure limits stated uniformly; specification headers aligned to 0.3.0.
+  P2-AC-05 remains PARTIAL.
 
 ### Not implemented (by decision)
 AI and LLM integration, change-intelligence rules, investigations, production connectors, frontend, dashboards, a GRC

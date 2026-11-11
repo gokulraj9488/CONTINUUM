@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document | ARCHITECTURE_DECISIONS.md |
-| Status | Phase 1 decision update 1 applied, awaiting approval |
-| Version | 0.2.0 |
+| Status | Specification v0.3.0: Phase 2 implemented and awaiting product-owner acceptance; D-7 open |
+| Version | 0.3.0 |
 | Date | 2026-11-12 |
 | Related | [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [DOMAIN_MODEL.md](DOMAIN_MODEL.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) |
 

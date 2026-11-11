@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document | DOMAIN_MODEL.md |
-| Status | Phase 1 decision update 1 applied, awaiting approval |
-| Version | 0.2.0 |
+| Status | Specification v0.3.0: Phase 2 implemented and awaiting product-owner acceptance; D-7 open |
+| Version | 0.3.0 |
 | Date | 2026-11-12 |
 | Related | [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) |
 
@@ -27,7 +27,7 @@ Terms are grouped by pillar. Within CONTINUUM documents and code, these words ha
 | **Basis** | The epistemic kind of a fact: `observed` (read from a system), `asserted` (stated by a human), `derived` (produced by a deterministic rule), `inferred` (produced by AI). |
 | **Provenance** | The record of where a fact came from: source system, source record reference, connector and mapping version, ingesting process, recording actor. |
 | **Valid time** | The interval during which a fact is (was) true in the world. |
-| **Transaction time** | The instant at which CONTINUUM recorded the fact. Never changes. |
+| **Transaction time** | The instant at which CONTINUUM recorded the fact. Never changes. In the Phase 2 implementation it is taken from the application clock, not from the database commit instant; see PHASE2_DATABASE_DESIGN section 5.3 for the consequences and the future decision. |
 | **Supersession** | The act of recording a newer fact that replaces an older one for the same subject and attribute. The older fact is closed, never deleted. |
 | **Conclusion** | A derived or inferred assertion whose dependencies on input facts and on a rule or reasoning invocation are recorded, so that it can be flagged when inputs change. |
 | **Stale conclusion** | A conclusion at least one of whose inputs has been superseded since the conclusion was recorded. |
@@ -279,7 +279,7 @@ Every fact, whether attribute or relationship, has this shape:
 | `predicate` | Attribute name or relationship type. |
 | `value` | Typed value (attribute fact) or null (relationship fact; existence is the value). |
 | `valid_period` | Valid time: a half-open interval `[from, to)` with a finite start. An open end means "still true". |
-| `recorded_at` | Transaction time. Immutable. |
+| `recorded_at` | Transaction time. Immutable. Assigned from the application clock, not the commit instant. |
 | supersession | **Not a field of the fact.** A fact is never edited. Supersession is a separate insert-only record naming the superseded fact, the superseding fact and the overlap interval (revised in Phase 2; see below). The superseded fact remains queryable. |
 | `basis` | `observed`, `asserted`, `derived`, `inferred`. |
 | `confidence` | Class: `certain` (system of record read), `high`, `medium`, `low`. For `observed` facts this is normally `certain`; for entity-resolution-dependent facts it inherits the match confidence. |

@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document | MASTER_PRODUCT_SPEC.md |
-| Status | Phase 1 decision update 1 applied, awaiting approval |
-| Version | 0.2.0 |
+| Status | Specification v0.3.0: Phase 2 implemented and awaiting product-owner acceptance; D-7 open |
+| Version | 0.3.0 |
 | Date | 2026-11-12 |
 | Authority | This document is the authoritative reference for all subsequent phases. Where another document conflicts with it, this document governs and the other must be corrected. |
 
@@ -159,13 +159,15 @@ No customer interviews, market validation or enterprise integrations have been c
 |---|---|---|---|
 | P2-1 | Fact immutability | Fact rows immutable; supersession is an insert-only record preserving the overlap interval and provenance; application roles cannot UPDATE or DELETE facts. | ADR-002 |
 | P2-2 | Fact precedence | `observed > derived > asserted > inferred`. A fact supersedes only when its rank is higher, or equal from the same source relationship. Equal rank from a different source, and lower rank, never supersede: both facts are preserved and conflicts are exposed. | ADR-014 |
-| P2-3 | Personal-data erasure | Narrowly scoped, authorised, audited database function; no general UPDATE or DELETE for application roles; backup, log and secondary-storage limits documented. | ADR-014, database design §9 |
+| P2-3 | Personal-data erasure | Narrowly scoped, authorised, audited database function; no general UPDATE or DELETE for application roles; backup, WAL archive, replica, log, external-system, platform-actor-record and dead-tuple limits documented; universal or regulatory-complete erasure is not claimed. | ADR-014, database design §9 |
 | P2-4 | Authorisation | Policy-as-data through a central Java authorisation boundary; no heavyweight engine without a demonstrated need; engine choice deferred. | ADR-011 |
 | P2-5 | Audit integrity | Append-only, hash-chained; a hash chain is not claimed to detect every modification, full rewrite or tail truncation; external anchoring is a later milestone. | ADR-006 |
 | P2-6 | Observed facts | Only explicitly authorised source-system actors write OBSERVED facts; human assertions never become observed; actor, source and authorisation retained on every fact. | ADR-014 |
 | P2-7 | Defaults | One audit record per command; evidence metadata only (no blob store); tenant from a validated token claim; Maven and a documented base package (`com.continuum`). | Implementation notes |
 
 ### 10.2 Outstanding decisions (not approved; remain open)
+
+**Future decision, not yet raised for approval: transaction-time semantics.** Phase 2 records `recorded_at` from the application clock, not the commit instant. If stronger semantics are ever required, the product owner must choose a mechanism; see [PHASE2_DATABASE_DESIGN.md section 5.3](PHASE2_DATABASE_DESIGN.md#53-temporal-queries). No change is made now.
 
 | ID | Decision | Recommendation | Where |
 |---|---|---|---|
@@ -226,4 +228,4 @@ Strict-instruction compliance: no application features implemented; no placehold
 | 0.1.0 | 2026-11-12 | Initial Phase 1 specification. |
 | 0.2.0 | 2026-11-12 | Decision update 1: (a) ADR-010 finalised as Accepted with Java 21 + Spring Boot, replacing the TypeScript/Node.js recommendation (D-2 approved); (b) roadmap reconciled to five major phases plus two post-build milestones (R-1 approved); former Phase 6 and Phase 7 reclassified as Post-build Milestone 1 and Post-build Milestone 2 with acceptance criteria renamed from P6-AC-* to POST1-AC-* and P7-AC-* to POST2-AC-*, content unchanged; (c) version and status headers updated across all nine documents. No change to pillars, non-goals, domain model, security requirements or acceptance criteria. D-1, D-3, D-4, D-5, D-6 and D-7 remain open. |
 | 0.2.1 | 2026-11-12 | Phase 2 kickoff: D-1, D-3, D-4, D-5, D-6 recorded as approved. D-7 remains open with a decision matrix in PHASE2_STAGE1_REVIEW.md. No ADR text changed yet; revisions to ADR-002, ADR-006, ADR-011 and ADR-014 are proposed and await approval. |
-| 0.3.0 | 2026-11-12 | Phase 2 implemented. Decisions P2-1 to P2-7 recorded; ADR-002, 006, 011 and 014 revised and ADR implementation records added; domain model and system architecture updated to the insert-only supersession model; NFR-01 wording corrected; Phase 2 documents added (implementation, database design, security review, test report, acceptance report). D-7 remains open. No change to the pillars, non-goals or product positioning. |
+| 0.3.0 | 2026-11-12 | Phase 2 implemented. Decisions P2-1 to P2-7 recorded; ADR-002, 006, 011 and 014 revised and ADR implementation records added; domain model and system architecture updated to the insert-only supersession model; NFR-01 wording corrected; Phase 2 documents added (implementation, database design, security review, test report, acceptance report). D-7 remains open. No change to the pillars, non-goals or product positioning. After the product owner's final audit (2026-11-12) the Phase 2 reports were corrected without a version change: P2-AC-05 clarified, recorded-time semantics, JWT audience guard and tests, uniform erasure limits, and the version headers of the nine specification documents aligned to 0.3.0. |

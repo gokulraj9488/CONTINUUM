@@ -39,25 +39,43 @@ public final class TestTokens {
     return "-----BEGIN PUBLIC KEY-----\n" + base64 + "\n-----END PUBLIC KEY-----\n";
   }
 
+  /** The trusted verification key as a JSON Web Key Set, as an identity provider would publish. */
+  public static String publicJwkSet() {
+    return new com.nimbusds.jose.jwk.JWKSet(
+            new com.nimbusds.jose.jwk.RSAKey.Builder((RSAPublicKey) KEYS.getPublic()).build())
+        .toString();
+  }
+
   public static JwtDecoder decoder() {
     return NimbusJwtDecoder.withPublicKey((RSAPublicKey) KEYS.getPublic()).build();
   }
 
   public static String token(String issuer, String tenantClaim, String subject) {
-    return sign(KEYS, issuer, tenantClaim, subject, Instant.now().plusSeconds(600));
+    return sign(KEYS, issuer, tenantClaim, subject, Instant.now().plusSeconds(600), null);
+  }
+
+  /** A correctly signed, unexpired token that names an audience (or none, when null). */
+  public static String tokenWithAudience(
+      String issuer, String tenantClaim, String subject, String audience) {
+    return sign(KEYS, issuer, tenantClaim, subject, Instant.now().plusSeconds(600), audience);
   }
 
   public static String expired(String issuer, String tenantClaim, String subject) {
-    return sign(KEYS, issuer, tenantClaim, subject, Instant.now().minusSeconds(600));
+    return sign(KEYS, issuer, tenantClaim, subject, Instant.now().minusSeconds(600), null);
   }
 
   /** Signed with a key the application does not trust. */
   public static String forged(String issuer, String tenantClaim, String subject) {
-    return sign(OTHER_KEYS, issuer, tenantClaim, subject, Instant.now().plusSeconds(600));
+    return sign(OTHER_KEYS, issuer, tenantClaim, subject, Instant.now().plusSeconds(600), null);
   }
 
   private static String sign(
-      KeyPair keys, String issuer, String tenantClaim, String subject, Instant exp) {
+      KeyPair keys,
+      String issuer,
+      String tenantClaim,
+      String subject,
+      Instant exp,
+      String audience) {
     try {
       JWTClaimsSet.Builder claims =
           new JWTClaimsSet.Builder()
@@ -65,6 +83,9 @@ public final class TestTokens {
               .subject(subject)
               .issueTime(Date.from(Instant.now().minusSeconds(60)))
               .expirationTime(Date.from(exp));
+      if (audience != null) {
+        claims.audience(audience);
+      }
       if (tenantClaim != null) {
         claims.claim("tenant", tenantClaim);
       }

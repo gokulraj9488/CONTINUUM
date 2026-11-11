@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document | SECURITY_AND_TRUST.md |
-| Status | Phase 1 decision update 1 applied, awaiting approval |
-| Version | 0.2.0 |
+| Status | Specification v0.3.0: Phase 2 implemented and awaiting product-owner acceptance; D-7 open |
+| Version | 0.3.0 |
 | Date | 2026-11-12 |
 | Related | [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [DOMAIN_MODEL.md](DOMAIN_MODEL.md), [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md), [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) |
 
@@ -139,7 +139,7 @@ Roles are granted with scopes: organisational unit subtree, entity classes (e.g.
 | SEC-62 | Disaster recovery targets for pilot: RPO ≤ 1 hour, RTO ≤ 8 hours; to be tightened for GA. |
 | SEC-70 | **Data minimisation**: connectors map only the fields the canonical schema needs; mapping definitions make included fields explicit and reviewable. |
 | SEC-71 | **Retention classes** per entity/evidence type, configurable per tenant, with legal-hold override. |
-| SEC-72 | **Data subject erasure** is implemented as tombstoning (FR-M-09): personal content is removed from facts and evidence, structural history (that facts existed, their times, their types) is retained, and the erasure is itself audited. |
+| SEC-72 | **Data subject erasure** is implemented as tombstoning (FR-M-09): personal content is removed from facts and evidence, structural history (that facts existed, their times, their types) is retained, and the erasure is itself audited. Phase 2 limits: it clears personal content in the live tables only. It does **not** automatically cover backups, WAL archives, replicas, application logs, external systems, platform actor records (`display_name`, `subject`) or dead tuples before vacuum. Vacuuming after an erasure and managing backup retention are operational requirements that the product does not perform. CONTINUUM does not claim universal or regulatory-complete erasure. |
 | SEC-73 | **Purpose limitation**: CONTINUUM processes personal data for GRC purposes defined in the tenant agreement; the AI policy cannot expand this. |
 | SEC-74 | Privacy impact assessment is produced for the signature use case (employee termination data is sensitive HR data in most jurisdictions) before any real-data pilot. |
 
