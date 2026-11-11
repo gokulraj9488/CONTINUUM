@@ -10,6 +10,8 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${CONTINUUM_OIDC_ISSUER_URI}
+          # Tokens minted for another API by the same issuer must not be accepted here.
+          audiences: ${CONTINUUM_OIDC_AUDIENCE}
 
 continuum:
   database:

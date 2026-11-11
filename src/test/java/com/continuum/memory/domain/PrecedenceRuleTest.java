@@ -10,8 +10,9 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * P2-AC-03: precedence is enforced for every pair of bases, for the same source relationship and for a different
- * one. Expected outcomes are written out from the approved rule (ADR-014), not computed with the code under test.
+ * P2-AC-03: precedence is enforced for every pair of bases, for the same source relationship and
+ * for a different one. Expected outcomes are written out from the approved rule (ADR-014), not
+ * computed with the code under test.
  */
 class PrecedenceRuleTest {
 
@@ -74,7 +75,8 @@ class PrecedenceRuleTest {
   @Test
   void aClaimNeverSupersedesAnObservation() {
     for (boolean same : new boolean[] {true, false}) {
-      assertThat(PrecedenceRule.decide(Basis.ASSERTED, Basis.OBSERVED, same).supersedes()).isFalse();
+      assertThat(PrecedenceRule.decide(Basis.ASSERTED, Basis.OBSERVED, same).supersedes())
+          .isFalse();
     }
   }
 

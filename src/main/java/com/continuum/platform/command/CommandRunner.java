@@ -19,11 +19,11 @@ import org.springframework.stereotype.Component;
  * Executes a command in one tenant transaction and writes exactly one audit record for it.
  *
  * <ul>
- *   <li>On success the audit record is written inside the same transaction, so it commits atomically with the
- *       command's effects.
- *   <li>On denial, rejection or failure the command's transaction is rolled back and a record with outcome
- *       DENIED, REJECTED or FAILED is written in a fresh transaction, so refused and failed commands are still
- *       audited and leave no partial effects.
+ *   <li>On success the audit record is written inside the same transaction, so it commits
+ *       atomically with the command's effects.
+ *   <li>On denial, rejection or failure the command's transaction is rolled back and a record with
+ *       outcome DENIED, REJECTED or FAILED is written in a fresh transaction, so refused and failed
+ *       commands are still audited and leave no partial effects.
  * </ul>
  *
  * Nothing but identifiers, counts, codes and exception class names is recorded for failures.
@@ -66,7 +66,11 @@ public class CommandRunner {
       throw e;
     } catch (RuntimeException e) {
       recordFailure(
-          ctx, commandType, scope, AuditOutcome.FAILED, Map.of("error", e.getClass().getSimpleName()));
+          ctx,
+          commandType,
+          scope,
+          AuditOutcome.FAILED,
+          Map.of("error", e.getClass().getSimpleName()));
       throw e;
     }
   }

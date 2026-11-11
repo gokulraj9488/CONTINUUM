@@ -24,6 +24,11 @@ public class ContinuumAuthentication extends AbstractAuthenticationToken {
     return principal;
   }
 
+  /** The authenticated caller; never null. */
+  public ContinuumPrincipal principal() {
+    return principal;
+  }
+
   @Override
   public String getName() {
     return principal.actor().subject();

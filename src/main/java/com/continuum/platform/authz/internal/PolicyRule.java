@@ -12,8 +12,8 @@ public record PolicyRule(
   }
 
   /**
-   * Conditions use a deliberately small, closed vocabulary so every decision is deterministic and testable.
-   * An empty set means "no restriction on that attribute".
+   * Conditions use a deliberately small, closed vocabulary so every decision is deterministic and
+   * testable. An empty set means "no restriction on that attribute".
    */
   public record Condition(Set<String> basis, Set<String> actorTypes, boolean requireSourceGrant) {
 

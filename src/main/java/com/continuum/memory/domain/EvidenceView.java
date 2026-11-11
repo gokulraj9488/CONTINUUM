@@ -4,8 +4,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Evidence METADATA. {@code hashVerified} is always false and {@code storageStatus} is always REFERENCE_ONLY in
- * Phase 2: a registered reference does not mean the artefact was retained, fetched or verified.
+ * Evidence METADATA. {@code hashVerified} is always false and {@code storageStatus} is always
+ * REFERENCE_ONLY in Phase 2: a registered reference does not mean the artefact was retained,
+ * fetched or verified.
  */
 public record EvidenceView(
     UUID evidenceId,

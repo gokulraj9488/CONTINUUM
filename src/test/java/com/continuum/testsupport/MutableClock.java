@@ -7,8 +7,8 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 
 /**
- * A clock tests can pin and advance, so transaction-time behaviour (what was known when) is exact and
- * repeatable. By default it follows the system clock.
+ * A clock tests can pin and advance, so transaction-time behaviour (what was known when) is exact
+ * and repeatable. By default it follows the system clock.
  */
 public final class MutableClock extends Clock {
 

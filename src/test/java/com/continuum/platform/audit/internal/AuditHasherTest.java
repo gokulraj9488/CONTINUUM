@@ -17,7 +17,17 @@ class AuditHasherTest {
 
   private static byte[] base(String commandType, String details, byte[] previous) {
     return AuditHasher.hash(
-        TENANT, 1, ID, AT, ACTOR, ActorType.HUMAN, commandType, AuditOutcome.SUCCESS, "corr", details, previous);
+        TENANT,
+        1,
+        ID,
+        AT,
+        ACTOR,
+        ActorType.HUMAN,
+        commandType,
+        AuditOutcome.SUCCESS,
+        "corr",
+        details,
+        previous);
   }
 
   @Test
@@ -33,19 +43,74 @@ class AuditHasherTest {
     assertThat(base("c", "{\"a\":1}", null)).isNotEqualTo(reference);
     assertThat(base("c", "{}", new byte[32])).isNotEqualTo(reference);
     assertThat(
-            AuditHasher.hash(TENANT, 2, ID, AT, ACTOR, ActorType.HUMAN, "c", AuditOutcome.SUCCESS, "corr", "{}", null))
+            AuditHasher.hash(
+                TENANT,
+                2,
+                ID,
+                AT,
+                ACTOR,
+                ActorType.HUMAN,
+                "c",
+                AuditOutcome.SUCCESS,
+                "corr",
+                "{}",
+                null))
         .isNotEqualTo(reference);
     assertThat(
-            AuditHasher.hash(TENANT, 1, ID, AT.plusNanos(1_000), ACTOR, ActorType.HUMAN, "c", AuditOutcome.SUCCESS, "corr", "{}", null))
+            AuditHasher.hash(
+                TENANT,
+                1,
+                ID,
+                AT.plusNanos(1_000),
+                ACTOR,
+                ActorType.HUMAN,
+                "c",
+                AuditOutcome.SUCCESS,
+                "corr",
+                "{}",
+                null))
         .isNotEqualTo(reference);
     assertThat(
-            AuditHasher.hash(TENANT, 1, ID, AT, ACTOR, ActorType.SYSTEM, "c", AuditOutcome.SUCCESS, "corr", "{}", null))
+            AuditHasher.hash(
+                TENANT,
+                1,
+                ID,
+                AT,
+                ACTOR,
+                ActorType.SYSTEM,
+                "c",
+                AuditOutcome.SUCCESS,
+                "corr",
+                "{}",
+                null))
         .isNotEqualTo(reference);
     assertThat(
-            AuditHasher.hash(TENANT, 1, ID, AT, ACTOR, ActorType.HUMAN, "c", AuditOutcome.DENIED, "corr", "{}", null))
+            AuditHasher.hash(
+                TENANT,
+                1,
+                ID,
+                AT,
+                ACTOR,
+                ActorType.HUMAN,
+                "c",
+                AuditOutcome.DENIED,
+                "corr",
+                "{}",
+                null))
         .isNotEqualTo(reference);
     assertThat(
-            AuditHasher.hash(TENANT, 1, ID, AT, ACTOR, ActorType.HUMAN, "c", AuditOutcome.SUCCESS, null, "{}", null))
+            AuditHasher.hash(
+                TENANT,
+                1,
+                ID,
+                AT,
+                ACTOR,
+                ActorType.HUMAN,
+                "c",
+                AuditOutcome.SUCCESS,
+                null,
+                "{}",
+                null))
         .isNotEqualTo(reference);
   }
 
@@ -58,17 +123,32 @@ class AuditHasherTest {
   @Test
   void aNullCorrelationIdIsDistinctFromAnEmptyOne() {
     byte[] empty =
-        AuditHasher.hash(TENANT, 1, ID, AT, ACTOR, ActorType.HUMAN, "c", AuditOutcome.SUCCESS, "", "{}", null);
+        AuditHasher.hash(
+            TENANT, 1, ID, AT, ACTOR, ActorType.HUMAN, "c", AuditOutcome.SUCCESS, "", "{}", null);
     byte[] none =
-        AuditHasher.hash(TENANT, 1, ID, AT, ACTOR, ActorType.HUMAN, "c", AuditOutcome.SUCCESS, null, "{}", null);
+        AuditHasher.hash(
+            TENANT, 1, ID, AT, ACTOR, ActorType.HUMAN, "c", AuditOutcome.SUCCESS, null, "{}", null);
     assertThat(empty).isNotEqualTo(none);
   }
 
   @Test
   void sub_microsecondPrecisionDoesNotAffectTheHash() {
     byte[] a =
-        AuditHasher.hash(TENANT, 1, ID, AT.plusNanos(1), ACTOR, ActorType.HUMAN, "c", AuditOutcome.SUCCESS, "x", "{}", null);
-    byte[] b = AuditHasher.hash(TENANT, 1, ID, AT, ACTOR, ActorType.HUMAN, "c", AuditOutcome.SUCCESS, "x", "{}", null);
+        AuditHasher.hash(
+            TENANT,
+            1,
+            ID,
+            AT.plusNanos(1),
+            ACTOR,
+            ActorType.HUMAN,
+            "c",
+            AuditOutcome.SUCCESS,
+            "x",
+            "{}",
+            null);
+    byte[] b =
+        AuditHasher.hash(
+            TENANT, 1, ID, AT, ACTOR, ActorType.HUMAN, "c", AuditOutcome.SUCCESS, "x", "{}", null);
     assertThat(a).as("PostgreSQL stores microseconds, so hashing must too").isEqualTo(b);
   }
 }

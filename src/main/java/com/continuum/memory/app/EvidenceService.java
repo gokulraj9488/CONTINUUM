@@ -20,8 +20,9 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 /**
- * Registers and reads evidence METADATA (decision B7). Registering evidence does not store the artefact and does
- * not verify it. A declared content hash is recorded as declared and is never marked verified in Phase 2.
+ * Registers and reads evidence METADATA (decision B7). Registering evidence does not store the
+ * artefact and does not verify it. A declared content hash is recorded as declared and is never
+ * marked verified in Phase 2.
  */
 @Service
 public class EvidenceService {
@@ -82,13 +83,16 @@ public class EvidenceService {
           if (cmd.sensitivity() == null || !SENSITIVITY.contains(cmd.sensitivity())) {
             throw new ValidationException("SENSITIVITY_INVALID", "Unknown sensitivity");
           }
-          if (cmd.sourceSystemKey() == null || !SOURCE_KEY.matcher(cmd.sourceSystemKey()).matches()) {
-            throw new ValidationException("SOURCE_KEY_REQUIRED", "A valid sourceSystemKey is required");
+          if (cmd.sourceSystemKey() == null
+              || !SOURCE_KEY.matcher(cmd.sourceSystemKey()).matches()) {
+            throw new ValidationException(
+                "SOURCE_KEY_REQUIRED", "A valid sourceSystemKey is required");
           }
           byte[] hash = null;
           if (cmd.declaredSha256() != null) {
             if (!SHA256_HEX.matcher(cmd.declaredSha256()).matches()) {
-              throw new ValidationException("HASH_INVALID", "declaredSha256 must be 64 hexadecimal characters");
+              throw new ValidationException(
+                  "HASH_INVALID", "declaredSha256 must be 64 hexadecimal characters");
             }
             hash = HexFormat.of().parseHex(cmd.declaredSha256());
           }
@@ -99,7 +103,8 @@ public class EvidenceService {
                     .orElseThrow(() -> new NotFoundException("Subject entity not found"));
             if (!"PERSON".equals(subject.type())) {
               throw new ValidationException(
-                  "SUBJECT_NOT_PERSON", "Only a PERSON can be the data subject of evidence metadata");
+                  "SUBJECT_NOT_PERSON",
+                  "Only a PERSON can be the data subject of evidence metadata");
             }
           }
           UUID id = UUID.randomUUID();

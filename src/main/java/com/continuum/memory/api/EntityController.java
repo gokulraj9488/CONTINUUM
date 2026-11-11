@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,7 +18,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/memory/entities")
+@RequestMapping(path = "/api/v1/memory/entities", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Memory")
 public class EntityController {
 
@@ -34,7 +35,8 @@ public class EntityController {
   @Operation(
       operationId = "createEntity",
       summary = "Create an identity-only entity. A caller-supplied id makes creation idempotent.")
-  public EntityService.EntityView create(CommandContext ctx, @Valid @RequestBody CreateEntityRequest request) {
+  public EntityService.EntityView create(
+      CommandContext ctx, @Valid @RequestBody CreateEntityRequest request) {
     return entities.create(ctx, request.type(), request.id());
   }
 

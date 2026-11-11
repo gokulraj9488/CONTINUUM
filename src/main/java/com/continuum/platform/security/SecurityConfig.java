@@ -11,10 +11,10 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Stateless bearer-token API. Every endpoint except the health probes requires a valid JWT that resolves to a
- * tenant and a registered actor. There is no session, no form login, no CSRF surface (no cookies are used for
- * authentication), and no default user. Fine-grained authorisation is decided by policy-as-data inside each
- * command, not by URL patterns.
+ * Stateless bearer-token API. Every endpoint except the health probes requires a valid JWT that
+ * resolves to a tenant and a registered actor. There is no session, no form login, no CSRF surface
+ * (no cookies are used for authentication), and no default user. Fine-grained authorisation is
+ * decided by policy-as-data inside each command, not by URL patterns.
  */
 @Configuration
 @EnableWebSecurity

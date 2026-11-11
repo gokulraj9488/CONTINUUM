@@ -12,8 +12,8 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Validates a fact value against its catalogue value type and returns its normalised JSON text. Error messages
- * never echo the value, which may be personal data.
+ * Validates a fact value against its catalogue value type and returns its normalised JSON text.
+ * Error messages never echo the value, which may be personal data.
  */
 @Component
 public class ValueCodec {
@@ -41,7 +41,10 @@ public class ValueCodec {
         }
         case BOOLEAN -> json.writeValueAsString((Boolean) raw);
         case INTEGER -> {
-          if (raw instanceof Integer || raw instanceof Long || raw instanceof Short || raw instanceof Byte) {
+          if (raw instanceof Integer
+              || raw instanceof Long
+              || raw instanceof Short
+              || raw instanceof Byte) {
             yield json.writeValueAsString(((Number) raw).longValue());
           }
           if (raw instanceof BigInteger b) {
@@ -59,7 +62,8 @@ public class ValueCodec {
           yield new BigDecimal(n.toString()).toPlainString();
         }
         case DATE -> json.writeValueAsString(LocalDate.parse((String) raw).toString());
-        case TIMESTAMP -> json.writeValueAsString(TimeSupport.truncate(Instant.parse((String) raw)).toString());
+        case TIMESTAMP ->
+            json.writeValueAsString(TimeSupport.truncate(Instant.parse((String) raw)).toString());
       };
     } catch (ClassCastException | DateTimeParseException | NumberFormatException e) {
       throw mismatch(type);

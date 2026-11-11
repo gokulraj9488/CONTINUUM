@@ -16,8 +16,11 @@ public record ValidPeriod(Instant from, Instant to) {
     }
     from = TimeSupport.truncate(from);
     to = TimeSupport.truncate(to);
-    if (from.isBefore(MIN) || from.isAfter(MAX) || (to != null && (to.isBefore(MIN) || to.isAfter(MAX)))) {
-      throw new ValidationException("VALID_TIME_OUT_OF_RANGE", "Valid time must be between 1900 and 2200");
+    if (from.isBefore(MIN)
+        || from.isAfter(MAX)
+        || (to != null && (to.isBefore(MIN) || to.isAfter(MAX)))) {
+      throw new ValidationException(
+          "VALID_TIME_OUT_OF_RANGE", "Valid time must be between 1900 and 2200");
     }
     if (to != null && !to.isAfter(from)) {
       throw new ValidationException("VALID_PERIOD_INVALID", "validTo must be after validFrom");

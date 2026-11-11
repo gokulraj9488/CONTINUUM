@@ -14,12 +14,23 @@ class FactContentHashTest {
 
   private static byte[] h(String predicate, String value, Basis basis, String source, String ref) {
     return FactContentHash.compute(
-        T, S, predicate, null, value, P, basis, source, ref, Confidence.CERTAIN, TimePrecision.INSTANT);
+        T,
+        S,
+        predicate,
+        null,
+        value,
+        P,
+        basis,
+        source,
+        ref,
+        Confidence.CERTAIN,
+        TimePrecision.INSTANT);
   }
 
   @Test
   void identicalContentHashesIdentically() {
-    assertThat(h("enabled", "true", Basis.OBSERVED, "hris", "r1")).isEqualTo(h("enabled", "true", Basis.OBSERVED, "hris", "r1"));
+    assertThat(h("enabled", "true", Basis.OBSERVED, "hris", "r1"))
+        .isEqualTo(h("enabled", "true", Basis.OBSERVED, "hris", "r1"));
   }
 
   @Test
@@ -35,6 +46,7 @@ class FactContentHashTest {
 
   @Test
   void fieldBoundariesAreUnambiguous() {
-    assertThat(h("ab", "c", Basis.OBSERVED, "x", null)).isNotEqualTo(h("a", "bc", Basis.OBSERVED, "x", null));
+    assertThat(h("ab", "c", Basis.OBSERVED, "x", null))
+        .isNotEqualTo(h("a", "bc", Basis.OBSERVED, "x", null));
   }
 }

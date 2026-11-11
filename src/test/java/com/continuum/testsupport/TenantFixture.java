@@ -1,14 +1,15 @@
 package com.continuum.testsupport;
 
+import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.HexFormat;
 import java.util.UUID;
-import java.security.SecureRandom;
 
 /** A tenant provisioned through the real provisioning function, as an operator would. */
-public record TenantFixture(UUID id, String slug, String issuer, String claim, String adminSubject) {
+public record TenantFixture(
+    UUID id, String slug, String issuer, String claim, String adminSubject) {
 
   public static final String ISSUER = "https://idp.test.continuum";
 
@@ -22,7 +23,8 @@ public record TenantFixture(UUID id, String slug, String issuer, String claim, S
     String slug = prefix + "-" + HexFormat.of().formatHex(r);
     String admin = "admin@" + slug;
     try (Connection c = TestDatabase.provisionerConnection();
-        PreparedStatement ps = c.prepareStatement("select platform.provision_tenant(?,?,?,?,?,?)")) {
+        PreparedStatement ps =
+            c.prepareStatement("select platform.provision_tenant(?,?,?,?,?,?)")) {
       ps.setString(1, slug);
       ps.setString(2, "Tenant " + slug);
       ps.setString(3, ISSUER);

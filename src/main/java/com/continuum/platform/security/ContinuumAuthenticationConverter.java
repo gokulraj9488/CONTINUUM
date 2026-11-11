@@ -14,19 +14,23 @@ import org.springframework.stereotype.Component;
 /**
  * Turns an already signature-validated JWT into a tenant-scoped principal.
  *
- * <p>The tenant is resolved from a validated claim (SEC-01, decision B10): {@code iss} plus the configured
- * tenant claim must map to exactly one active tenant, and {@code sub} must be a registered actor of that tenant.
- * Anything else is rejected with the same generic 401, so a caller learns nothing about which part failed.
+ * <p>The tenant is resolved from a validated claim (SEC-01, decision B10): {@code iss} plus the
+ * configured tenant claim must map to exactly one active tenant, and {@code sub} must be a
+ * registered actor of that tenant. Anything else is rejected with the same generic 401, so a caller
+ * learns nothing about which part failed.
  */
 @Component
-public class ContinuumAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
+public class ContinuumAuthenticationConverter
+    implements Converter<Jwt, AbstractAuthenticationToken> {
 
   private final TenantResolver tenantResolver;
   private final ActorDirectory actorDirectory;
   private final String tenantClaim;
 
   public ContinuumAuthenticationConverter(
-      TenantResolver tenantResolver, ActorDirectory actorDirectory, ContinuumProperties properties) {
+      TenantResolver tenantResolver,
+      ActorDirectory actorDirectory,
+      ContinuumProperties properties) {
     this.tenantResolver = tenantResolver;
     this.actorDirectory = actorDirectory;
     this.tenantClaim = properties.security().tenantClaim();

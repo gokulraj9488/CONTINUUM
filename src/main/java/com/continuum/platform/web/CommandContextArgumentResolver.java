@@ -14,8 +14,8 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
 /**
- * Lets controllers declare a {@link CommandContext} parameter. It is built only from the authenticated
- * principal; a request body or parameter can never supply tenant or actor.
+ * Lets controllers declare a {@link CommandContext} parameter. It is built only from the
+ * authenticated principal; a request body or parameter can never supply tenant or actor.
  */
 @Component
 public class CommandContextArgumentResolver implements HandlerMethodArgumentResolver {
@@ -35,6 +35,6 @@ public class CommandContextArgumentResolver implements HandlerMethodArgumentReso
     if (!(auth instanceof ContinuumAuthentication c)) {
       throw new AuthenticationCredentialsNotFoundException("No authenticated principal");
     }
-    return c.getPrincipal().toContext(MDC.get(CorrelationIdFilter.MDC_KEY));
+    return c.principal().toContext(MDC.get(CorrelationIdFilter.MDC_KEY));
   }
 }

@@ -1,0 +1,27 @@
+<FindBugsFilter>
+  <!--
+    EI_EXPOSE_REP / EI_EXPOSE_REP2: reported for every Java record that holds a List or byte[], and for every
+    Spring constructor-injected collaborator. In this codebase:
+      * records are immutable data carriers built by this code and not mutated after construction;
+      * injected collaborators are singletons by design.
+    Defensive copies of every list in every DTO would add noise without closing a real threat. Reviewed and
+    excluded (see docs/PHASE2_SECURITY_REVIEW.md, static analysis).
+  -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP"/>
+  </Match>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
+
+  <!--
+    HRS_REQUEST_PARAMETER_TO_HTTP_HEADER in CorrelationIdFilter: the caller-supplied X-Correlation-Id is written back
+    only after it matches ^[A-Za-z0-9._-]{1,64}$, so it cannot contain CR, LF or any header-splitting character;
+    otherwise a server-generated UUID is used. Covered by
+    ApiIT.correlationIdsAreEchoedWhenWellFormedAndReplacedWhenHostile.
+  -->
+  <Match>
+    <Class name="com.continuum.platform.web.CorrelationIdFilter"/>
+    <Bug pattern="HRS_REQUEST_PARAMETER_TO_HTTP_HEADER"/>
+  </Match>
+</FindBugsFilter>

@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotBlank;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,7 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/memory/evidence")
+@RequestMapping(path = "/api/v1/memory/evidence", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Memory")
 public class EvidenceController {
 
@@ -46,8 +47,7 @@ public class EvidenceController {
   @Operation(
       operationId = "registerEvidence",
       summary = "Register evidence METADATA only. The artefact is not stored, fetched or verified.")
-  public EvidenceView register(
-      CommandContext ctx, @Valid @RequestBody RegisterEvidenceRequest r) {
+  public EvidenceView register(CommandContext ctx, @Valid @RequestBody RegisterEvidenceRequest r) {
     return evidence.register(
         ctx,
         new EvidenceService.RegisterEvidence(

@@ -12,6 +12,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/actors")
+@RequestMapping(path = "/api/v1/actors", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Platform")
 public class ActorController {
 
@@ -40,7 +41,9 @@ public class ActorController {
 
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
-  @Operation(operationId = "createActor", summary = "Register an actor with roles and source-system grants")
+  @Operation(
+      operationId = "createActor",
+      summary = "Register an actor with roles and source-system grants")
   public ActorView create(CommandContext ctx, @Valid @RequestBody CreateActorRequest request) {
     return actors.create(
         ctx,

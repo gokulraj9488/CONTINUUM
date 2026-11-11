@@ -13,7 +13,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-/** Migrations (V001 to V010) apply on real PostgreSQL and establish the privilege model the design relies on. */
+/**
+ * Migrations (V001 to V010) apply on real PostgreSQL and establish the privilege model the design
+ * relies on.
+ */
 class MigrationAndPrivilegeIT extends IntegrationTest {
 
   @Autowired DatabaseSecurityVerifier verifier;
@@ -31,7 +34,8 @@ class MigrationAndPrivilegeIT extends IntegrationTest {
         versions.add(rs.getString("version"));
       }
     }
-    assertThat(versions).containsExactly("001", "002", "003", "004", "005", "006", "007", "008", "009", "010");
+    assertThat(versions)
+        .containsExactly("001", "002", "003", "004", "005", "006", "007", "008", "009", "010");
   }
 
   @Test

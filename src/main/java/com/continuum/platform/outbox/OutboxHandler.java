@@ -4,9 +4,10 @@ import com.continuum.platform.authz.Action;
 import com.continuum.platform.command.CommandScope;
 
 /**
- * Consumes one event type. The worker runs {@link #handle} inside a tenant transaction as the tenant's internal
- * system actor, authorised under {@link #requiredAction()}, after recording the event as processed in the same
- * transaction. Handlers must therefore be safe to skip on redelivery, and need not de-duplicate themselves.
+ * Consumes one event type. The worker runs {@link #handle} inside a tenant transaction as the
+ * tenant's internal system actor, authorised under {@link #requiredAction()}, after recording the
+ * event as processed in the same transaction. Handlers must therefore be safe to skip on
+ * redelivery, and need not de-duplicate themselves.
  *
  * <p>Exactly one handler may be registered per event type.
  */

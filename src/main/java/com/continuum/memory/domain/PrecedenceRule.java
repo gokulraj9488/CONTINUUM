@@ -5,12 +5,12 @@ package com.continuum.memory.domain;
  *
  * <ul>
  *   <li>Higher basis rank than the existing fact: it supersedes the overlap.
- *   <li>Equal rank AND the same source relationship (a newer report from the same source, or a later assertion
- *       by the same person): it supersedes the overlap.
- *   <li>Equal rank from a different source: it does NOT supersede. Both facts are preserved and a conflict is
- *       recorded.
- *   <li>Lower rank: it never supersedes. Both facts are preserved. A claim cannot displace an observation, and an
- *       inference cannot displace anything but another inference.
+ *   <li>Equal rank AND the same source relationship (a newer report from the same source, or a
+ *       later assertion by the same person): it supersedes the overlap.
+ *   <li>Equal rank from a different source: it does NOT supersede. Both facts are preserved and a
+ *       conflict is recorded.
+ *   <li>Lower rank: it never supersedes. Both facts are preserved. A claim cannot displace an
+ *       observation, and an inference cannot displace anything but another inference.
  * </ul>
  *
  * Pure and deterministic. The SQL write path calls this for every overlapping candidate.
@@ -43,7 +43,8 @@ public final class PrecedenceRule {
     }
   }
 
-  public static Outcome decide(Basis newBasis, Basis existingBasis, boolean sameSourceRelationship) {
+  public static Outcome decide(
+      Basis newBasis, Basis existingBasis, boolean sameSourceRelationship) {
     if (newBasis.rank() > existingBasis.rank()) {
       return Outcome.SUPERSEDE_HIGHER_RANK;
     }

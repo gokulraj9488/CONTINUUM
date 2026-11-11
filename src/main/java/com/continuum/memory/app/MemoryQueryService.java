@@ -29,8 +29,8 @@ import org.springframework.stereotype.Service;
  *   <li>known time: what CONTINUUM had recorded, and not yet superseded, at an instant.
  * </ul>
  *
- * The modes name the useful combinations. Every result states its mode and both instants so a reader can never
- * mistake "as it was" for "as we knew it".
+ * The modes name the useful combinations. Every result states its mode and both instants so a
+ * reader can never mistake "as it was" for "as we knew it".
  */
 @Service
 public class MemoryQueryService {
@@ -142,7 +142,8 @@ public class MemoryQueryService {
 
   private static Instant require(Instant value, String name) {
     if (value == null) {
-      throw new ValidationException("PARAMETER_REQUIRED", "Parameter '" + name + "' is required for this mode");
+      throw new ValidationException(
+          "PARAMETER_REQUIRED", "Parameter '" + name + "' is required for this mode");
     }
     return TimeSupport.truncate(value);
   }

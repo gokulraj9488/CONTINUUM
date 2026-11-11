@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -28,7 +29,8 @@ public class PolicyRepository {
   public Set<String> roles(UUID actorId) {
     UUID tenant = TenantContext.require();
     return new HashSet<>(
-        jdbc.sql("SELECT role FROM platform.actor_role WHERE tenant_id = :tenant AND actor_id = :actor")
+        jdbc.sql(
+                "SELECT role FROM platform.actor_role WHERE tenant_id = :tenant AND actor_id = :actor")
             .param("tenant", tenant)
             .param("actor", actorId)
             .query((rs, i) -> rs.getString("role"))
@@ -52,14 +54,21 @@ public class PolicyRepository {
   /** The active policy is the tenant's highest version. */
   public ActivePolicy activePolicy() {
     UUID tenant = TenantContext.require();
-    Integer version =
-        jdbc.sql("SELECT max(version) FROM platform.policy_version WHERE tenant_id = :tenant")
+    Optional<Integer> latest =
+        jdbc.sql(
+                """
+                SELECT version FROM platform.policy_version
+                 WHERE tenant_id = :tenant
+                 ORDER BY version DESC
+                 LIMIT 1
+                """)
             .param("tenant", tenant)
-            .query((rs, i) -> (Integer) rs.getObject(1))
-            .single();
-    if (version == null) {
+            .query(Integer.class)
+            .optional();
+    if (latest.isEmpty()) {
       return new ActivePolicy(0, List.of());
     }
+    int version = latest.get();
     List<PolicyRule> rules =
         jdbc.sql(
                 """

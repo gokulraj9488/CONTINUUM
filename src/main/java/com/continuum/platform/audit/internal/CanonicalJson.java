@@ -13,12 +13,14 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Deterministic JSON serialisation for audit details (hash input must be reproducible byte for byte).
+ * Deterministic JSON serialisation for audit details (hash input must be reproducible byte for
+ * byte).
  *
- * <p>Rules: object keys sorted by UTF-16 code unit order; no insignificant whitespace; output is pure ASCII
- * (every character above 0x7E and every control character is written as a {@code \}{@code uXXXX} escape);
- * integers as plain decimal; {@code BigDecimal} as plain strings; floating point numbers are rejected because
- * they have no single canonical text form; instants are fixed-width UTC with six fractional digits.
+ * <p>Rules: object keys sorted by UTF-16 code unit order; no insignificant whitespace; output is
+ * pure ASCII (every character above 0x7E and every control character is written as a {@code
+ * \}{@code uXXXX} escape); integers as plain decimal; {@code BigDecimal} as plain strings; floating
+ * point numbers are rejected because they have no single canonical text form; instants are
+ * fixed-width UTC with six fractional digits.
  */
 public final class CanonicalJson {
 
@@ -53,7 +55,8 @@ public final class CanonicalJson {
       case Map<?, ?> m -> object(m, out);
       case Collection<?> c -> array(c, out);
       case Object[] arr -> array(java.util.Arrays.asList(arr), out);
-      default -> throw new IllegalArgumentException("unsupported canonical JSON type: " + v.getClass());
+      default ->
+          throw new IllegalArgumentException("unsupported canonical JSON type: " + v.getClass());
     }
   }
 

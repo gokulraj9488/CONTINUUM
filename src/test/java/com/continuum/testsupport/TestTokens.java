@@ -16,8 +16,9 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 /**
- * Locally signed test tokens. No identity provider exists or is assumed: a fresh RSA key is generated per run and
- * the application is given only the public key, which is exactly how it verifies real tokens.
+ * Locally signed test tokens. No identity provider exists or is assumed: a fresh RSA key is
+ * generated per run and the application is given only the public key, which is exactly how it
+ * verifies real tokens.
  */
 public final class TestTokens {
 
@@ -25,6 +26,18 @@ public final class TestTokens {
   private static final KeyPair OTHER_KEYS = generate();
 
   private TestTokens() {}
+
+  /**
+   * The trusted verification key as a PEM public key, for tests that run the real packaged
+   * application.
+   */
+  public static String publicKeyPem() {
+    String base64 =
+        java.util.Base64.getMimeEncoder(
+                64, "\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII))
+            .encodeToString(KEYS.getPublic().getEncoded());
+    return "-----BEGIN PUBLIC KEY-----\n" + base64 + "\n-----END PUBLIC KEY-----\n";
+  }
 
   public static JwtDecoder decoder() {
     return NimbusJwtDecoder.withPublicKey((RSAPublicKey) KEYS.getPublic()).build();
@@ -43,7 +56,8 @@ public final class TestTokens {
     return sign(OTHER_KEYS, issuer, tenantClaim, subject, Instant.now().plusSeconds(600));
   }
 
-  private static String sign(KeyPair keys, String issuer, String tenantClaim, String subject, Instant exp) {
+  private static String sign(
+      KeyPair keys, String issuer, String tenantClaim, String subject, Instant exp) {
     try {
       JWTClaimsSet.Builder claims =
           new JWTClaimsSet.Builder()

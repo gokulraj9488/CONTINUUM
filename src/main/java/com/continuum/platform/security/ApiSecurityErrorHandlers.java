@@ -4,8 +4,11 @@ import com.continuum.platform.web.Problems;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -20,6 +23,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class ApiSecurityErrorHandlers implements AuthenticationEntryPoint, AccessDeniedHandler {
 
+  private static final Logger log = LoggerFactory.getLogger("continuum.security");
+
   private final JsonMapper json;
 
   public ApiSecurityErrorHandlers(JsonMapper json) {
@@ -30,30 +35,45 @@ public class ApiSecurityErrorHandlers implements AuthenticationEntryPoint, Acces
   public void commence(
       HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
       throws IOException {
+    log.warn(
+        "request rejected status=401 method={} path={}",
+        request.getMethod(),
+        LogSanitiser.path(request.getRequestURI()));
     write(
         response,
         Problems.of(
-            HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Unauthenticated", "Authentication is required"));
+            HttpStatus.UNAUTHORIZED,
+            "UNAUTHENTICATED",
+            "Unauthenticated",
+            "Authentication is required"));
     response.setHeader("WWW-Authenticate", "Bearer");
   }
 
   @Override
-  public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException e)
+  public void handle(
+      HttpServletRequest request, HttpServletResponse response, AccessDeniedException e)
       throws IOException {
-    write(response, Problems.of(HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden", "Access is denied"));
+    log.warn(
+        "request rejected status=403 method={} path={}",
+        request.getMethod(),
+        LogSanitiser.path(request.getRequestURI()));
+    write(
+        response, Problems.of(HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden", "Access is denied"));
   }
 
   private void write(HttpServletResponse response, ProblemDetail p) throws IOException {
     Map<String, Object> body = new LinkedHashMap<>();
-    body.put("type", p.getType().toString());
+    body.put("type", String.valueOf(p.getType()));
     body.put("title", p.getTitle());
     body.put("status", p.getStatus());
     body.put("detail", p.getDetail());
-    if (p.getProperties() != null) {
-      body.putAll(p.getProperties());
+    Map<String, Object> properties = p.getProperties();
+    if (properties != null) {
+      body.putAll(properties);
     }
     response.setStatus(p.getStatus());
     response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-    response.getWriter().write(json.writeValueAsString(body));
+    PrintWriter writer = response.getWriter();
+    writer.write(json.writeValueAsString(body));
   }
 }

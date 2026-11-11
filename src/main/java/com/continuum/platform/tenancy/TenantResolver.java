@@ -6,8 +6,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Resolves a validated token (issuer plus tenant claim value) to a tenant. This runs before any tenant context
- * exists, so it goes through a narrow SECURITY DEFINER database function rather than reading the mapping table.
+ * Resolves a validated token (issuer plus tenant claim value) to a tenant. This runs before any
+ * tenant context exists, so it goes through a narrow SECURITY DEFINER database function rather than
+ * reading the mapping table.
  */
 @Component
 public class TenantResolver {

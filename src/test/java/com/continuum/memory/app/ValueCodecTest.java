@@ -31,17 +31,25 @@ class ValueCodecTest {
     assertThatThrownBy(() -> codec.normalise(ValueType.BOOLEAN, "yes"))
         .isInstanceOf(ValidationException.class)
         .hasMessageNotContaining("yes");
-    assertThatThrownBy(() -> codec.normalise(ValueType.STRING, 5)).isInstanceOf(ValidationException.class);
-    assertThatThrownBy(() -> codec.normalise(ValueType.INTEGER, 1.5)).isInstanceOf(ValidationException.class);
-    assertThatThrownBy(() -> codec.normalise(ValueType.DATE, "10/03/2026")).isInstanceOf(ValidationException.class);
-    assertThatThrownBy(() -> codec.normalise(ValueType.TIMESTAMP, "not a time")).isInstanceOf(ValidationException.class);
-    assertThatThrownBy(() -> codec.normalise(ValueType.DECIMAL, Double.NaN)).isInstanceOf(ValidationException.class);
+    assertThatThrownBy(() -> codec.normalise(ValueType.STRING, 5))
+        .isInstanceOf(ValidationException.class);
+    assertThatThrownBy(() -> codec.normalise(ValueType.INTEGER, 1.5))
+        .isInstanceOf(ValidationException.class);
+    assertThatThrownBy(() -> codec.normalise(ValueType.DATE, "10/03/2026"))
+        .isInstanceOf(ValidationException.class);
+    assertThatThrownBy(() -> codec.normalise(ValueType.TIMESTAMP, "not a time"))
+        .isInstanceOf(ValidationException.class);
+    assertThatThrownBy(() -> codec.normalise(ValueType.DECIMAL, Double.NaN))
+        .isInstanceOf(ValidationException.class);
   }
 
   @Test
   void blankOversizedAndMissingValuesAreRejected() {
-    assertThatThrownBy(() -> codec.normalise(ValueType.STRING, " ")).isInstanceOf(ValidationException.class);
-    assertThatThrownBy(() -> codec.normalise(ValueType.STRING, "x".repeat(4_001))).isInstanceOf(ValidationException.class);
-    assertThatThrownBy(() -> codec.normalise(ValueType.STRING, null)).isInstanceOf(ValidationException.class);
+    assertThatThrownBy(() -> codec.normalise(ValueType.STRING, " "))
+        .isInstanceOf(ValidationException.class);
+    assertThatThrownBy(() -> codec.normalise(ValueType.STRING, "x".repeat(4_001)))
+        .isInstanceOf(ValidationException.class);
+    assertThatThrownBy(() -> codec.normalise(ValueType.STRING, null))
+        .isInstanceOf(ValidationException.class);
   }
 }

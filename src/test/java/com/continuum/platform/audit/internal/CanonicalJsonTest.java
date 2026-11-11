@@ -21,7 +21,9 @@ class CanonicalJsonTest {
     Map<String, Object> b = new LinkedHashMap<>();
     b.put("a", 2);
     b.put("b", 1);
-    assertThat(CanonicalJson.write(a)).isEqualTo("{\"a\":2,\"b\":1}").isEqualTo(CanonicalJson.write(b));
+    assertThat(CanonicalJson.write(a))
+        .isEqualTo("{\"a\":2,\"b\":1}")
+        .isEqualTo(CanonicalJson.write(b));
   }
 
   @Test
@@ -58,13 +60,16 @@ class CanonicalJsonTest {
   @Test
   void floatingPointIsRejectedBecauseItHasNoSingleTextForm() {
     assertThatThrownBy(() -> CanonicalJson.write(1.5)).isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> CanonicalJson.write(1.5f)).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> CanonicalJson.write(1.5f))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void unsupportedTypesAndNonStringKeysAreRejected() {
-    assertThatThrownBy(() -> CanonicalJson.write(new Object())).isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> CanonicalJson.write(Map.of(1, "x"))).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> CanonicalJson.write(new Object()))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> CanonicalJson.write(Map.of(1, "x")))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

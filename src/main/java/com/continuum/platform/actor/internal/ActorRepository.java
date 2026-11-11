@@ -10,7 +10,10 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Explicit SQL for actors, their roles and source grants. All methods run inside a tenant transaction. */
+/**
+ * Explicit SQL for actors, their roles and source grants. All methods run inside a tenant
+ * transaction.
+ */
 @Repository
 public class ActorRepository {
 
@@ -42,7 +45,8 @@ public class ActorRepository {
     return findBySubject(subject).isPresent();
   }
 
-  public void insertActor(UUID id, ActorType type, String subject, String displayName, UUID createdBy) {
+  public void insertActor(
+      UUID id, ActorType type, String subject, String displayName, UUID createdBy) {
     UUID tenant = TenantContext.require();
     jdbc.sql(
             """

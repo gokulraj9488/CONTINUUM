@@ -15,9 +15,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Base for integration tests. Starts the full application against real PostgreSQL. The application connects as
- * {@code continuum_app}; Flyway migrates as {@code continuum_owner}; the outbox worker uses {@code
- * continuum_worker}. The worker does not start automatically, so tests drive it deterministically.
+ * Base for integration tests. Starts the full application against real PostgreSQL. The application
+ * connects as {@code continuum_app}; Flyway migrates as {@code continuum_owner}; the outbox worker
+ * uses {@code continuum_worker}. The worker does not start automatically, so tests drive it
+ * deterministically.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestConfig.class)
@@ -35,7 +36,9 @@ public abstract class IntegrationTest {
     r.add("continuum.database.worker.url", () -> url);
     r.add("continuum.database.worker.username", () -> "continuum_worker");
     r.add("continuum.database.worker.password", () -> TestDatabase.WORKER_PASSWORD);
-    r.add("spring.main.allow-bean-definition-overriding", () -> "true");  // the test clock replaces the system clock
+    r.add(
+        "spring.main.allow-bean-definition-overriding",
+        () -> "true"); // the test clock replaces the system clock
     r.add("continuum.outbox.worker-enabled", () -> "false");
     r.add("continuum.outbox.poll-interval", () -> "100ms");
     r.add("continuum.outbox.retry-backoff-base", () -> "1s");
@@ -62,13 +65,19 @@ public abstract class IntegrationTest {
 
   protected CommandContext contextFor(TenantFixture t, String subject) {
     Actor actor =
-        actorDirectory.findBySubject(t.id(), subject).orElseThrow(() -> new IllegalStateException(subject));
+        actorDirectory
+            .findBySubject(t.id(), subject)
+            .orElseThrow(() -> new IllegalStateException(subject));
     return new CommandContext(t.id(), actor, "test-" + UUID.randomUUID());
   }
 
   /** Registers an actor through the real admin path and returns its command context. */
   protected CommandContext actor(
-      TenantFixture t, String subject, ActorType type, List<String> roles, List<String> sourceGrants) {
+      TenantFixture t,
+      String subject,
+      ActorType type,
+      List<String> roles,
+      List<String> sourceGrants) {
     actorAdmin.create(
         admin(t),
         new ActorAdminService.CreateActor(type, subject, "Actor " + subject, roles, sourceGrants));

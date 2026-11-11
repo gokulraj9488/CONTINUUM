@@ -17,7 +17,11 @@ class FactResolverTest {
   private static int counter;
 
   private static FactView fact(
-      String predicate, String valueJson, Basis basis, Instant recordedAt, Instant supersededAtKnown) {
+      String predicate,
+      String valueJson,
+      Basis basis,
+      Instant recordedAt,
+      Instant supersededAtKnown) {
     return view(predicate, valueJson, basis, recordedAt, supersededAtKnown, Cardinality.ONE, null);
   }
 
@@ -63,7 +67,8 @@ class FactResolverTest {
 
   @Test
   void aSingleEffectiveFactResolves() {
-    var res = FactResolver.resolve(List.of(fact("enabled", "true", Basis.OBSERVED, before(10), null)), K);
+    var res =
+        FactResolver.resolve(List.of(fact("enabled", "true", Basis.OBSERVED, before(10), null)), K);
     assertThat(res.entries()).hasSize(1);
     assertThat(res.entries().get(0).status()).isEqualTo(ResolvedEntry.Status.RESOLVED);
     assertThat(res.entries().get(0).effective().valueJson()).isEqualTo("true");
@@ -139,8 +144,10 @@ class FactResolverTest {
   void manyCardinalityRelationshipsResolveIndependentlyPerRelatedObject() {
     UUID asset1 = UUID.randomUUID();
     UUID asset2 = UUID.randomUUID();
-    var r1 = view("grants_access_to", null, Basis.OBSERVED, before(10), null, Cardinality.MANY, asset1);
-    var r2 = view("grants_access_to", null, Basis.OBSERVED, before(9), null, Cardinality.MANY, asset2);
+    var r1 =
+        view("grants_access_to", null, Basis.OBSERVED, before(10), null, Cardinality.MANY, asset1);
+    var r2 =
+        view("grants_access_to", null, Basis.OBSERVED, before(9), null, Cardinality.MANY, asset2);
     var res = FactResolver.resolve(List.of(r1, r2), K);
     assertThat(res.entries()).hasSize(2);
     assertThat(res.entries()).allMatch(e -> e.status() == ResolvedEntry.Status.RESOLVED);
@@ -162,6 +169,7 @@ class FactResolverTest {
     var a = fact("enabled", "true", Basis.OBSERVED, before(20), null);
     var b = fact("enabled", "false", Basis.OBSERVED, before(10), null);
     var c = fact("privileged", "true", Basis.OBSERVED, before(10), null);
-    assertThat(FactResolver.resolve(List.of(a, b, c), K)).isEqualTo(FactResolver.resolve(List.of(c, b, a), K));
+    assertThat(FactResolver.resolve(List.of(a, b, c), K))
+        .isEqualTo(FactResolver.resolve(List.of(c, b, a), K));
   }
 }

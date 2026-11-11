@@ -12,8 +12,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Outbox delivery state, accessed ONLY through the worker database role. That role can see every tenant's outbox
- * rows and can update delivery-state columns of that one table, and nothing else.
+ * Outbox delivery state, accessed ONLY through the worker database role. That role can see every
+ * tenant's outbox rows and can update delivery-state columns of that one table, and nothing else.
  */
 @Repository
 public class OutboxWorkerRepository {
@@ -25,12 +25,14 @@ public class OutboxWorkerRepository {
   }
 
   /**
-   * Claims up to {@code batch} events: PENDING and due, or PROCESSING with an expired lease (a crashed
-   * worker). An event is not claimable while an earlier event with the same partition key is still pending or
-   * processing, which preserves per-partition order for a single worker instance.
+   * Claims up to {@code batch} events: PENDING and due, or PROCESSING with an expired lease (a
+   * crashed worker). An event is not claimable while an earlier event with the same partition key
+   * is still pending or processing, which preserves per-partition order for a single worker
+   * instance.
    */
   public List<OutboxEvent> claim(int batch, Instant now, Instant lockedUntil) {
-    return jdbc.sql(
+    return jdbc
+        .sql(
             """
             UPDATE platform.outbox o
                SET status = 'PROCESSING', attempts = o.attempts + 1, locked_until = :lockedUntil
@@ -86,7 +88,10 @@ public class OutboxWorkerRepository {
         .update();
   }
 
-  /** Releases an event for retry at {@code retryAt}, or parks it as DEAD when attempts are exhausted. */
+  /**
+   * Releases an event for retry at {@code retryAt}, or parks it as DEAD when attempts are
+   * exhausted.
+   */
   public void markFailed(OutboxEvent event, boolean dead, Instant retryAt, String safeError) {
     jdbc.sql(
             """
@@ -105,7 +110,8 @@ public class OutboxWorkerRepository {
 
   /** Cross-tenant counts by status, for operational metrics only. */
   public Map<String, Long> countsByStatus() {
-    return jdbc.sql("SELECT status, count(*) AS n FROM platform.outbox GROUP BY status")
+    return jdbc
+        .sql("SELECT status, count(*) AS n FROM platform.outbox GROUP BY status")
         .query((rs, i) -> Map.entry(rs.getString("status"), rs.getLong("n")))
         .list()
         .stream()

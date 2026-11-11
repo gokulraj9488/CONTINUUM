@@ -12,8 +12,8 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Writes an outbox row in the CALLER's transaction, so the event exists if and only if the business write
- * committed. Must be called inside a tenant transaction.
+ * Writes an outbox row in the CALLER's transaction, so the event exists if and only if the business
+ * write committed. Must be called inside a tenant transaction.
  */
 @Component
 public class OutboxPublisher {

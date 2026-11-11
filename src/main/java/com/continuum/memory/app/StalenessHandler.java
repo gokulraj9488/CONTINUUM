@@ -14,9 +14,10 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Flags conclusions as stale when an input fact has been superseded (FR-M-06). Nothing is recomputed or
- * deleted: the flag says "an input changed, review this". Idempotent: a conclusion is flagged at most once per
- * causing fact, and the worker records each event as processed in the same transaction.
+ * Flags conclusions as stale when an input fact has been superseded (FR-M-06). Nothing is
+ * recomputed or deleted: the flag says "an input changed, review this". Idempotent: a conclusion is
+ * flagged at most once per causing fact, and the worker records each event as processed in the same
+ * transaction.
  */
 @Component
 public class StalenessHandler implements OutboxHandler {
@@ -60,7 +61,8 @@ public class StalenessHandler implements OutboxHandler {
     UUID superseding = UUID.fromString((String) payload.get("supersedingFactId"));
     List<UUID> superseded =
         ((List<String>) payload.get("supersededFactIds")).stream().map(UUID::fromString).toList();
-    int flagged = facts.flagStale(superseded, superseding, TimeSupport.now(clock), scope.commandId());
+    int flagged =
+        facts.flagStale(superseded, superseding, TimeSupport.now(clock), scope.commandId());
     scope.detail("supersedingFactId", superseding);
     scope.detail("supersededCount", superseded.size());
     scope.detail("conclusionsFlagged", flagged);

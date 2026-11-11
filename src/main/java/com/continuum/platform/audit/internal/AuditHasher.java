@@ -13,13 +13,14 @@ import java.util.UUID;
 /**
  * Computes the hash of one audit record (hash version 1).
  *
- * <p>Input is a domain tag followed by length-prefixed fields in a fixed order, so that no combination of field
- * values can be re-parsed as a different combination. A null field is encoded with length -1. The previous
- * record's hash is part of the input, which chains the records.
+ * <p>Input is a domain tag followed by length-prefixed fields in a fixed order, so that no
+ * combination of field values can be re-parsed as a different combination. A null field is encoded
+ * with length -1. The previous record's hash is part of the input, which chains the records.
  *
- * <p>What this proves, and what it does not, is documented in PHASE2_SECURITY_REVIEW.md: it makes modification,
- * deletion or reordering of records inside the chain detectable, but it cannot by itself reveal truncation of
- * the tail or a complete rewrite of the chain by someone able to write to the database.
+ * <p>What this proves, and what it does not, is documented in PHASE2_SECURITY_REVIEW.md: it makes
+ * modification, deletion or reordering of records inside the chain detectable, but it cannot by
+ * itself reveal truncation of the tail or a complete rewrite of the chain by someone able to write
+ * to the database.
  */
 public final class AuditHasher {
 

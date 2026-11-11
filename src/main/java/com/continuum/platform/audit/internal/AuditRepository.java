@@ -13,7 +13,10 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Explicit SQL for the audit log. Every statement is scoped by tenant and runs inside a tenant transaction. */
+/**
+ * Explicit SQL for the audit log. Every statement is scoped by tenant and runs inside a tenant
+ * transaction.
+ */
 @Repository
 public class AuditRepository {
 
@@ -30,7 +33,7 @@ public class AuditRepository {
     UUID tenant = TenantContext.require();
     jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
         .param("key", "audit-chain:" + tenant)
-        .query((rs, i) -> rs.getLong(1))
+        .query((rs, i) -> Boolean.TRUE) // the function returns void; only its side effect matters
         .optional();
   }
 

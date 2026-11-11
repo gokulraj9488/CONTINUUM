@@ -18,11 +18,13 @@ import org.springframework.stereotype.Service;
 /**
  * Append-only, tenant-scoped, hash-chained audit log: one record per command.
  *
- * <p>All methods must run inside a tenant transaction (see {@code TenantTransactions}). Appends take a
- * per-tenant advisory lock for the rest of the transaction, so sequence numbers are gap-free and the chain is
- * linear even under concurrency; the record commits atomically with the command it describes.
+ * <p>All methods must run inside a tenant transaction (see {@code TenantTransactions}). Appends
+ * take a per-tenant advisory lock for the rest of the transaction, so sequence numbers are gap-free
+ * and the chain is linear even under concurrency; the record commits atomically with the command it
+ * describes.
  *
- * <p>Details must never contain personal content: record identifiers, counts, hashes and codes only.
+ * <p>Details must never contain personal content: record identifiers, counts, hashes and codes
+ * only.
  */
 @Service
 public class AuditService {
@@ -46,7 +48,8 @@ public class AuditService {
       Map<String, Object> details) {
     UUID tenant = TenantContext.require();
     if (!tenant.equals(ctx.tenantId())) {
-      throw new IllegalStateException("command context tenant does not match the transaction tenant");
+      throw new IllegalStateException(
+          "command context tenant does not match the transaction tenant");
     }
     repository.lockChain();
     var head = repository.head();
@@ -113,13 +116,20 @@ public class AuditService {
               lastHash,
               expectedSequence,
               r.sequence() > expectedSequence
-                  ? "MISSING_RECORD: expected sequence " + expectedSequence + " but found " + r.sequence()
-                  : "UNEXPECTED_SEQUENCE: expected " + expectedSequence + " but found " + r.sequence());
+                  ? "MISSING_RECORD: expected sequence "
+                      + expectedSequence
+                      + " but found "
+                      + r.sequence()
+                  : "UNEXPECTED_SEQUENCE: expected "
+                      + expectedSequence
+                      + " but found "
+                      + r.sequence());
         }
         if (!java.util.Objects.equals(r.previousHash(), expectedPrevious)) {
           return failure(checked, lastSequence, lastHash, r.sequence(), "PREVIOUS_HASH_MISMATCH");
         }
-        byte[] previous = expectedPrevious == null ? null : HexFormat.of().parseHex(expectedPrevious);
+        byte[] previous =
+            expectedPrevious == null ? null : HexFormat.of().parseHex(expectedPrevious);
         byte[] recomputed =
             AuditHasher.hash(
                 TenantContext.require(),

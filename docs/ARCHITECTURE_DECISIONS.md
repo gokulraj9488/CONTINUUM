@@ -10,6 +10,8 @@
 
 Status values: **Accepted** (recommended and considered settled for Phases 2–5 unless the user objects), **Proposed** (requires explicit approval before Phase 2), **Deferred** (deliberately not decided; trigger conditions stated). Each ADR records context, decision, alternatives, consequences, and the condition under which it should be revisited.
 
+**Phase 2 note on D-7.** The product owner approved, in the Phase 2 execution directive, the decisions recorded as revisions below (fact immutability and supersession, precedence, personal-data erasure, authorisation, audit integrity, observed-fact authorship, and the approved defaults). The formal acceptance of ADRs 001 to 009, 012 and 014 to 016 as a set (decision D-7) was **not** given and remains open. Phase 2 implemented only decisions inside the approved technology direction or explicitly approved; it implemented nothing from ADR-007, ADR-008, ADR-009 or ADR-015. Where an ADR below carries an "Implementation record", that record states what Phase 2 actually built, with evidence in [PHASE2_ACCEPTANCE_REPORT.md](PHASE2_ACCEPTANCE_REPORT.md).
+
 ---
 
 ## ADR-001 — Modular monolith with event-driven internals
@@ -29,22 +31,28 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Revisit when.** A module's scaling or team ownership diverges (e.g., ingestion throughput or AI cost isolation), or a second engineering team forms.
 
+**Implementation record (Phase 2).** One Maven module with packages `platform` and `memory`. Boundaries are enforced by ArchUnit tests that run on every build (12 rules), chosen over Spring Modulith so there is a single boundary mechanism. Only these two modules exist; none of the later modules were created.
+
 ---
 
 ## ADR-002 — Relational database with append-only, bitemporal fact tables as the memory store
 
-**Status:** Accepted
+**Status:** Accepted, revised in Phase 2 (insert-only supersession approved by the product owner)
 
 **Context.** Pillar 1 requires per-fact provenance, valid-time and transaction-time queries, immutability, strict tenancy, transactional consistency with investigations, and auditability. Pilot scale is modest (NFR-06).
 
-**Decision.** Use a mature relational database (PostgreSQL, approved in ADR-010; see ADR-013 for hosting provider) with: an entity registry; append-only fact tables carrying `valid_from/valid_to/recorded_at/superseded_at`; a conclusion-dependency table; materialised current-state views; row-level security by tenant. Bitemporal logic is encapsulated in the Memory module's query API.
+**Decision.** Use a mature relational database (PostgreSQL, approved in ADR-010; see ADR-013 for hosting provider) with: an entity registry; append-only fact tables carrying a `valid_period` (valid time) and `recorded_at` (transaction time); **supersession as a separate insert-only table recording the overlap interval** (see the revision below); a conclusion-dependency table; materialised current-state views; row-level security by tenant. Bitemporal logic is encapsulated in the Memory module's query API.
 
 **Alternatives.**
 - *Event-sourced store with projections.* Considered seriously; raw events are in fact stored append-only (FR-C-01). Rejected as the *primary* memory model because queries over facts with valid-time semantics are more natural on fact tables than on replayed event streams, and auditors reason in facts, not events.
 - *Purpose-built bitemporal database (e.g., XTDB-class systems).* Attractive semantics; rejected for now due to ecosystem maturity, operational familiarity, tenancy tooling (RLS) and hiring. Revisit if bitemporal query complexity becomes the dominant engineering cost.
 - *Document database.* Rejected: weak transactional guarantees across the investigation/memory boundary and weaker tenancy enforcement.
 
-**Consequences.** Query complexity lives in one module; fact-table growth must be managed (partitioning, retention tiers; TR-03); property-based tests required for supersession invariants.
+**Consequences.** Query complexity lives in one module; fact-table growth must be managed (partitioning, retention tiers; TR-03); differential tests against an independent reference model are required for supersession invariants.
+
+**Revision (Phase 2, approved).** The original text put `superseded_at` and `superseded_by` on the fact row. Setting them is an UPDATE, which contradicts append-only storage (P2-AC-01). The approved design: **fact rows are immutable**; the application role has no UPDATE or DELETE privilege and triggers reject mutation from any other role. Supersession is a row in `fact_supersession` naming the superseded fact, the superseding fact, the **overlap interval** and the provenance of the decision. A fact's effective validity at a known time is its own valid period minus the overlaps recorded at or before that time, so a new fact displaces only the valid time it overlaps and no remnant rows are written. Competing facts that may not supersede each other are preserved and recorded in `fact_conflict`. The single permitted exception is controlled erasure of personal content (ADR-014 revision, database design section 9).
+
+**Implementation record (Phase 2).** PostgreSQL 16, explicit SQL through `JdbcClient`, `tstzrange` valid time, row-level security forced on every tenant table. Verified by `ImmutabilityIT`, `BitemporalQueryIT` and `BitemporalReferenceModelIT` (10,197 supersessions compared with the reference model). No separate current-state view was needed.
 
 **Revisit when.** Point-in-time query latency exceeds NFR-08 at pilot scale after indexing/partitioning, or the team spends more than ~20% of Memory-module effort on temporal plumbing.
 
@@ -98,11 +106,13 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Revisit when.** Sustained throughput exceeds ~500 jobs/s, or cross-region fan-out, or external consumers need a streaming interface.
 
+**Implementation record (Phase 2).** Outbox rows are written in the business transaction. A Java worker with its own least-privilege database role claims rows with `FOR UPDATE SKIP LOCKED`, runs each handler in a tenant transaction after recording the event in `processed_event` (idempotent redelivery), retries with exponential backoff and parks failures as DEAD. **Known limitation:** ordering per partition key holds for a single worker instance; multiple instances would need a partition lease. The only consumer in Phase 2 is the conclusion-staleness handler.
+
 ---
 
 ## ADR-006 — Hash-chained, append-only audit log with external anchoring
 
-**Status:** Accepted
+**Status:** Accepted, clarified in Phase 2 (limits of a hash chain made explicit)
 
 **Context.** Tamper evidence is required (NFR-01), including against CONTINUUM operators.
 
@@ -113,6 +123,10 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 **Consequences.** Tamper *evidence*, not tamper *prevention*; anchoring frequency is a tenant setting; canonicalisation of records must be stable.
 
 **Revisit when.** A customer or regulator requires third-party timestamping or a specific ledger technology.
+
+**Clarification (Phase 2, approved).** A hash chain alone detects modification, deletion or reordering of records **inside** the chain. It does **not**, by itself, detect truncation of the tail, nor a complete rewrite of the chain by a party that can write to the database and knows the algorithm. It must therefore not be described as tamper-proof. External anchoring of the head hash, which would close both gaps, remains a post-build milestone 1 requirement.
+
+**Implementation record (Phase 2).** One record per command; SHA-256 over a domain tag and length-prefixed fields (including the previous hash); deterministic canonical JSON for details; a per-tenant advisory lock serialises appends so sequences are gap-free; no mutable head table. `AuditIT` proves detection of edits to any field, byte flips in stored hashes, deletion, reordering and forged records, including a single-byte change at the start, middle and end of a 100,000-record chain, **and** demonstrates the two undetected cases above as named `knownLimitation_*` tests.
 
 ---
 
@@ -208,19 +222,25 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Revisit when.** Hand-written SQL becomes a measurable source of defects (consider jOOQ), or a measured AI workload cannot be served in-process (consider extraction under ADR-001, which would be a new ADR).
 
+**Implementation record (Phase 2).** Maven; Java 21 enforced by Maven Enforcer (`[21,22)`) with `release 21`; Spring Boot **4.1.2**, the supported line (3.5 reached end of life on 2026-06-30), pinned exactly; Flyway, HikariCP and the PostgreSQL driver at the versions managed by that BOM; springdoc-openapi 3.2.0. Enforcer also bans Hibernate, JPA and in-memory databases. No ORM, no Python service, no microservices. Build verified on JDK 21.0.11. The JDK on this machine's `PATH` is 25; builds use `JAVA_HOME` (21).
+
 ---
 
-## ADR-011 — Authorisation as policy-as-data evaluated by a policy engine
+## ADR-011 — Authorisation as policy-as-data evaluated through a central Java authorisation boundary
 
-**Status:** Proposed — approve approach; engine selection in Phase 2
+**Status:** Accepted — decision D-3 approved by the product owner; revised in Phase 2 (supersedes the earlier "evaluated by a policy engine" draft)
 
-**Context.** Fine-grained authorisation with scopes, impact classes and relationship conditions (SEC-50..56).
+**Context.** Fine-grained authorisation with scopes, impact classes and relationship conditions (SEC-50..56), where every decision must be explicit, deterministic, testable and auditable.
 
-**Decision (approach).** Represent roles, scopes and separation-of-duty rules as versioned policy data; evaluate at the application boundary through a single policy decision point with a stable interface; log decisions for high-impact operations. Candidate engines: an embedded policy language (Cedar-class or OPA/Rego-class) or a relationship-based system (OpenFGA/Zanzibar-class). Candidate engines must offer a JVM-embeddable or low-latency integration path (ADR-010). Start with the embedded policy language for simplicity; relationship-based authorisation is a possible later step if scope hierarchies become deep.
+**Decision.** Represent roles, grants and rules as versioned **policy data** in the database. Evaluate every decision through **one central Java authorisation boundary** (`AuthorisationService`) using a pure, deterministic evaluator: a rule applies when its action matches, its role is held (or is `*`) and its stated conditions hold; any applicable DENY denies (DENY overrides ALLOW); otherwise the lowest-numbered applicable ALLOW allows; otherwise the request is denied (default deny). Conditions use a small closed vocabulary (`basis`, `actorType`, `requireSourceGrant`). Each allowing decision returns the policy version and rule that authorised it (for example `v1:r26`), which is stored on facts as authorisation information. Denials are audited.
 
-**Alternatives.** Hard-coded role checks: rejected (unauditable, drifts). Database-only RLS: insufficient for action-level and relationship conditions (RLS remains a second line of defence).
+**Not adopted.** A heavyweight policy engine (Cedar-class, OPA/Rego-class, or OpenFGA/Zanzibar-class). The final selection of one of them is **deferred**; none is justified by a demonstrated need in Phase 2. Revisit if rules need relationship traversal (deep scope hierarchies), policy authoring by non-engineers, or conditions beyond the closed vocabulary. Any candidate must offer a JVM-embeddable or low-latency integration path (ADR-010).
 
-**Consequences.** Policies are testable artefacts; a small learning curve for the policy language.
+**Alternatives.** Hard-coded role checks: rejected (unauditable, drift). Database-only RLS: insufficient for action-level and relationship conditions; RLS remains a second line of defence.
+
+**Consequences.** Policies are testable artefacts; the evaluator is a pure function with 100% explicit unit tests. Policy changes are data changes: there is **no API yet to publish a new policy version** (deferred); the default template is copied into each tenant at provisioning.
+
+**Implementation record (Phase 2).** `PolicyEvaluatorTest` (11 tests) covers default deny, DENY precedence irrespective of rule order, basis and actor-type conditions, source grants and determinism. `FactWriteIT`, `AuditIT` and `ErasureIT` exercise the policy end to end, including the rule that a human cannot write observed, derived or inferred facts even when assigned a permissive role.
 
 ---
 
@@ -235,6 +255,8 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 **Alternatives.** Dedicated-only: rejected (cost at low ARPA, operational sprawl). Pooled-only: rejected (blocks customers with hard requirements).
 
 **Consequences.** Two deployment configurations to test; tenant context plumbing is mandatory everywhere.
+
+**Implementation record (Phase 2).** The pooled tier is built and tested: a non-owner, non-superuser application role, `FORCE ROW LEVEL SECURITY` on every tenant table, a transaction-local tenant setting, fail-closed and fail-loud behaviour, and a startup self-check that refuses to run if the role model is unsafe (`TenantIsolationIT`, `TenantIsolationApiIT`, `DatabaseSecurityIT`). The dedicated tier is **not** built or tested (post-build milestone 1, POST1-AC-05). **Residual risk, stated plainly:** the application role can set the tenant setting to any value, so RLS protects against missing or incorrect code paths, not against a fully compromised application process.
 
 ---
 
@@ -252,7 +274,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 ## ADR-014 — Claims are not observations: basis precedence and verification independence
 
-**Status:** Accepted (domain decision)
+**Status:** Accepted (domain decision), precedence algorithm clarified in Phase 2 (approved)
 
 **Context.** Pillar 3's core promise.
 
@@ -261,6 +283,14 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 **Alternatives.** Treat completion claims as state (the ticketing-system model): rejected; it is the failure mode the product exists to address.
 
 **Consequences.** Some friction for action owners; this friction is the feature. UX must make the pending-verification state feel normal, not accusatory.
+
+**Clarification (Phase 2, approved).** Precedence is `observed > derived > asserted > inferred`. A new fact supersedes an existing fact of the same key over their valid-time overlap **only** when its rank is higher, or when its rank is equal **and** it comes from the same source relationship (a newer report from the same source system; for assertions, a later assertion by the same person). Equal-ranked facts from different sources do **not** supersede each other, and lower-ranked facts never supersede higher-ranked ones; in both cases both facts are preserved, a conflict is recorded, and reads expose unresolved conflicts. Facts are never discarded to simplify current-state reads. (This replaces the Stage 1 draft rule "greater than or equal".)
+
+**Observed facts (approved).** Only explicitly authorised source-system actors may write OBSERVED facts, and only for a source system they hold a grant for. A human assertion never becomes an observed fact. Every fact retains actor identity, source provenance and the policy rule that authorised the write.
+
+**Personal-data erasure (approved).** Erasure is a narrowly scoped, authorised, audited database function; application roles receive no general UPDATE or DELETE. It clears personal content in applicable live storage and preserves structure and non-personal audit metadata. Limits (backups, WAL, replicas, dead tuples before vacuum, logs, external copies) are documented and demonstrated by test, not claimed away.
+
+**Implementation record (Phase 2).** `PrecedenceRuleTest` covers all 32 combinations of new basis, existing basis and source relationship; `FactWriteIT` exercises each rule through the real write path; `BitemporalReferenceModelIT` verifies the whole behaviour against an independent model.
 
 ---
 
@@ -288,6 +318,8 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Consequences.** Straightforward integration; temporal query parameters must be explicit and documented.
 
+**Implementation record (Phase 2).** REST under `/api/v1`, 14 operations, code-first OpenAPI with a committed snapshot ([api/openapi.json](api/openapi.json)), RFC 9457 problem responses. Every operation is exercised by a contract test that validates real requests and responses, including errors, against the generated document (`OpenApiContractIT`). Outbound webhooks are not built (Phase 3).
+
 ---
 
 ## Decision summary
@@ -295,18 +327,18 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 | ADR | Topic | Status |
 |---|---|---|
 | 001 | Modular monolith, event-driven internals | Accepted |
-| 002 | Relational bitemporal fact store | Accepted |
+| 002 | Relational bitemporal fact store | Accepted, revised (Phase 2: immutable facts, insert-only supersession) |
 | 003 | No graph database initially | Accepted |
 | 004 | No vector store initially | Accepted |
 | 005 | Outbox + DB-backed queue | Accepted |
-| 006 | Hash-chained audit with anchoring | Accepted |
-| 007 | Model-provider abstraction | Accepted |
-| 008 | No agent framework | Accepted |
-| 009 | CloudEvents envelope | Accepted |
+| 006 | Hash-chained audit with anchoring | Accepted, clarified (Phase 2: limits stated; anchoring deferred) |
+| 007 | Model-provider abstraction | Accepted; not implemented in Phase 2 |
+| 008 | No agent framework | Accepted; not implemented in Phase 2 |
+| 009 | CloudEvents envelope | Accepted; not implemented in Phase 2 |
 | 010 | Language/runtime: Java 21 + Spring Boot, PostgreSQL, Next.js + TypeScript frontend | Accepted (user-approved) |
-| 011 | Policy-as-data authorisation | **Proposed — approve approach** |
+| 011 | Policy-as-data authorisation, central Java boundary | Accepted (D-3 approved); engine selection deferred |
 | 012 | Pooled + dedicated tenancy | Accepted |
 | 013 | Cloud provider/regions | Deferred |
-| 014 | Claims ≠ observations; independence | Accepted |
-| 015 | Declarative rule language | Accepted |
+| 014 | Claims ≠ observations; independence | Accepted, precedence clarified (Phase 2) |
+| 015 | Declarative rule language | Accepted; not implemented in Phase 2 |
 | 016 | REST + webhooks | Accepted |

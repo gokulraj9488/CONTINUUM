@@ -5,9 +5,10 @@ import java.util.List;
 /**
  * The outcome of recomputing a tenant's audit chain.
  *
- * <p>{@code valid = true} means every stored record is internally consistent with its predecessor and has
- * consecutive sequence numbers. It does NOT prove that no records were removed from the end of the chain, nor
- * that the whole chain was not rewritten by someone with database write access. See {@link #limitations()}.
+ * <p>{@code valid = true} means every stored record is internally consistent with its predecessor
+ * and has consecutive sequence numbers. It does NOT prove that no records were removed from the end
+ * of the chain, nor that the whole chain was not rewritten by someone with database write access.
+ * See {@link #limitations()}.
  */
 public record AuditVerificationResult(
     boolean valid,

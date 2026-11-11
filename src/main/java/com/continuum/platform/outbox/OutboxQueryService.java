@@ -12,7 +12,10 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
-/** Failure visibility: events that exhausted their retries stay listed for the owning tenant's administrators. */
+/**
+ * Failure visibility: events that exhausted their retries stay listed for the owning tenant's
+ * administrators.
+ */
 @Service
 public class OutboxQueryService {
 

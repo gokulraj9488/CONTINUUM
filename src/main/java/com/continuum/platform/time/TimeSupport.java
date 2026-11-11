@@ -7,8 +7,9 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 
 /**
- * PostgreSQL stores timestamps with microsecond precision. Every instant that is hashed or persisted is
- * truncated to microseconds first, so that values read back from the database equal the values that were hashed.
+ * PostgreSQL stores timestamps with microsecond precision. Every instant that is hashed or
+ * persisted is truncated to microseconds first, so that values read back from the database equal
+ * the values that were hashed.
  */
 public final class TimeSupport {
 

@@ -2,8 +2,8 @@ package com.continuum.platform.tenancy;
 
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.springframework.stereotype.Component;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -12,10 +12,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * The only place that opens tenant-scoped database transactions (SEC-12).
  *
- * <p>The first statement of every transaction sets {@code app.tenant_id} with {@code is_local = true}, so
- * PostgreSQL row-level security applies and the setting disappears when the transaction ends. A pooled
- * connection therefore cannot carry one tenant's context into the next transaction. Nested tenant
- * transactions are forbidden: a command runs in exactly one transaction for exactly one tenant.
+ * <p>The first statement of every transaction sets {@code app.tenant_id} with {@code is_local =
+ * true}, so PostgreSQL row-level security applies and the setting disappears when the transaction
+ * ends. A pooled connection therefore cannot carry one tenant's context into the next transaction.
+ * Nested tenant transactions are forbidden: a command runs in exactly one transaction for exactly
+ * one tenant.
  */
 @Component
 public class TenantTransactions {
@@ -41,10 +42,13 @@ public class TenantTransactions {
   }
 
   public void executeVoid(UUID tenantId, Runnable work) {
-    run(readWrite, tenantId, () -> {
-      work.run();
-      return null;
-    });
+    run(
+        readWrite,
+        tenantId,
+        () -> {
+          work.run();
+          return null;
+        });
   }
 
   public <T> T executeReadOnly(UUID tenantId, Supplier<T> work) {

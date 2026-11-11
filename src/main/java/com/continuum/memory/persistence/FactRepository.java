@@ -2,8 +2,8 @@ package com.continuum.memory.persistence;
 
 import com.continuum.memory.domain.Basis;
 import com.continuum.memory.domain.Cardinality;
-import com.continuum.memory.domain.ConflictView;
 import com.continuum.memory.domain.Confidence;
+import com.continuum.memory.domain.ConflictView;
 import com.continuum.memory.domain.FactKind;
 import com.continuum.memory.domain.FactView;
 import com.continuum.memory.domain.StaleConclusion;
@@ -25,9 +25,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Explicit SQL for immutable bitemporal facts, supersession and conflicts. There is no ORM and no UPDATE or
- * DELETE anywhere in this class: facts are only ever inserted, and supersession is an inserted row naming the
- * overlap range. Every statement carries the tenant explicitly, in addition to database row-level security.
+ * Explicit SQL for immutable bitemporal facts, supersession and conflicts. There is no ORM and no
+ * UPDATE or DELETE anywhere in this class: facts are only ever inserted, and supersession is an
+ * inserted row naming the overlap range. Every statement carries the tenant explicitly, in addition
+ * to database row-level security.
  */
 @Repository
 public class FactRepository {
@@ -93,26 +94,31 @@ public class FactRepository {
 
   // ---------------------------------------------------------------- locks
 
-  /** Serialises writes that could supersede each other: one writer per (subject, predicate) at a time. */
+  /**
+   * Serialises writes that could supersede each other: one writer per (subject, predicate) at a
+   * time.
+   */
   public void lockKey(UUID subjectEntityId, String predicate) {
     advisoryLock("fact-key:" + TenantContext.require() + ":" + subjectEntityId + ":" + predicate);
   }
 
   /** Serialises concurrent writes that reuse the same idempotency key. */
   public void lockIdempotency(String sourceRelationship, String idempotencyKey) {
-    advisoryLock("fact-idem:" + TenantContext.require() + ":" + sourceRelationship + ":" + idempotencyKey);
+    advisoryLock(
+        "fact-idem:" + TenantContext.require() + ":" + sourceRelationship + ":" + idempotencyKey);
   }
 
   private void advisoryLock(String key) {
     jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
         .param("key", key)
-        .query((rs, i) -> rs.getLong(1))
+        .query((rs, i) -> Boolean.TRUE) // the function returns void; only its side effect matters
         .optional();
   }
 
   // ---------------------------------------------------------------- writes (insert-only)
 
-  public Optional<ExistingByKey> findByIdempotency(String sourceRelationship, String idempotencyKey) {
+  public Optional<ExistingByKey> findByIdempotency(
+      String sourceRelationship, String idempotencyKey) {
     return jdbc.sql(
             """
             SELECT fact_id, content_hash FROM memory.fact
@@ -121,7 +127,9 @@ public class FactRepository {
         .param("tenant", TenantContext.require())
         .param("rel", sourceRelationship)
         .param("key", idempotencyKey)
-        .query((rs, i) -> new ExistingByKey(rs.getObject("fact_id", UUID.class), rs.getBytes("content_hash")))
+        .query(
+            (rs, i) ->
+                new ExistingByKey(rs.getObject("fact_id", UUID.class), rs.getBytes("content_hash")))
         .optional();
   }
 
@@ -167,11 +175,14 @@ public class FactRepository {
   }
 
   /**
-   * Existing facts of the same key that overlap {@code period} in EFFECTIVE valid time (their own valid time
-   * minus everything already superseded), one row per contiguous overlapping piece. Excludes the new fact itself.
+   * Existing facts of the same key that overlap {@code period} in EFFECTIVE valid time (their own
+   * valid time minus everything already superseded), one row per contiguous overlapping piece.
+   * Excludes the new fact itself.
    *
-   * @param objectKey restricts the key to one related object for MANY-cardinality relationships; null otherwise
-   * @param signatureJson the new fact's value (or related object id) as JSON, to detect disagreement
+   * @param objectKey restricts the key to one related object for MANY-cardinality relationships;
+   *     null otherwise
+   * @param signatureJson the new fact's value (or related object id) as JSON, to detect
+   *     disagreement
    */
   public List<Candidate> overlappingCandidates(
       UUID subjectEntityId,
@@ -306,7 +317,8 @@ public class FactRepository {
     if (factIds.isEmpty()) {
       return 0;
     }
-    return jdbc.sql("SELECT count(*) FROM memory.fact WHERE tenant_id = :tenant AND fact_id IN (:ids)")
+    return jdbc.sql(
+            "SELECT count(*) FROM memory.fact WHERE tenant_id = :tenant AND fact_id IN (:ids)")
         .param("tenant", TenantContext.require())
         .param("ids", factIds)
         .query(Long.class)
@@ -328,28 +340,13 @@ public class FactRepository {
   // ---------------------------------------------------------------- reads
 
   /**
-   * Facts of an entity whose VALID time contains {@code validAt}, whenever they were recorded, each annotated
-   * with when it was superseded for that instant as of {@code knownAt} and after {@code knownAt}.
-   * Classification and resolution happen in {@code FactResolver}.
+   * Facts of an entity whose VALID time contains {@code validAt}, whenever they were recorded, each
+   * annotated with when it was superseded for that instant as of {@code knownAt} and after {@code
+   * knownAt}. Classification and resolution happen in {@code FactResolver}.
    */
-  public List<FactView> pointInTime(UUID entityId, boolean incoming, Instant validAt, Instant knownAt) {
-    String entityPredicate = incoming ? "f.object_entity_id = :entity" : "f.subject_entity_id = :entity";
-    String sql =
-        "SELECT "
-            + FACT_COLUMNS
-            + ", (SELECT min(s.recorded_at) FROM memory.fact_supersession s"
-            + "     WHERE s.tenant_id = f.tenant_id AND s.superseded_fact_id = f.fact_id"
-            + "       AND s.overlap @> CAST(:validAt AS timestamptz) AND s.recorded_at <= CAST(:knownAt AS timestamptz))"
-            + "   AS superseded_at_known"
-            + ", (SELECT min(s.recorded_at) FROM memory.fact_supersession s"
-            + "     WHERE s.tenant_id = f.tenant_id AND s.superseded_fact_id = f.fact_id"
-            + "       AND s.overlap @> CAST(:validAt AS timestamptz) AND s.recorded_at > CAST(:knownAt AS timestamptz))"
-            + "   AS superseded_later_at "
-            + FACT_JOIN
-            + " WHERE f.tenant_id = :tenant AND "
-            + entityPredicate
-            + " AND f.valid_period @> CAST(:validAt AS timestamptz)"
-            + " ORDER BY f.recorded_at, f.fact_id";
+  public List<FactView> pointInTime(
+      UUID entityId, boolean incoming, Instant validAt, Instant knownAt) {
+    String sql = pointInTimeSql(incoming);
     return jdbc.sql(sql)
         .param("tenant", TenantContext.require())
         .param("entity", entityId)
@@ -359,9 +356,38 @@ public class FactRepository {
         .list();
   }
 
+  /**
+   * The point-in-time query for one entity (outgoing: the entity is the subject; incoming: it is
+   * the object). Public so that the benchmark can run EXPLAIN on exactly the SQL that production
+   * executes. Named parameters: tenant, entity, validAt, knownAt.
+   */
+  public static String pointInTimeSql(boolean incoming) {
+    String entityPredicate =
+        incoming ? "f.object_entity_id = :entity" : "f.subject_entity_id = :entity";
+    return "SELECT "
+        + FACT_COLUMNS
+        + ", (SELECT min(s.recorded_at) FROM memory.fact_supersession s"
+        + "     WHERE s.tenant_id = f.tenant_id AND s.superseded_fact_id = f.fact_id"
+        + "       AND s.overlap @> CAST(:validAt AS timestamptz) AND s.recorded_at <= CAST(:knownAt AS timestamptz))"
+        + "   AS superseded_at_known"
+        + ", (SELECT min(s.recorded_at) FROM memory.fact_supersession s"
+        + "     WHERE s.tenant_id = f.tenant_id AND s.superseded_fact_id = f.fact_id"
+        + "       AND s.overlap @> CAST(:validAt AS timestamptz) AND s.recorded_at > CAST(:knownAt AS timestamptz))"
+        + "   AS superseded_later_at "
+        + FACT_JOIN
+        + " WHERE f.tenant_id = :tenant AND "
+        + entityPredicate
+        + " AND f.valid_period @> CAST(:validAt AS timestamptz)"
+        + " ORDER BY f.recorded_at, f.fact_id";
+  }
+
   public Optional<FactView> findById(UUID factId) {
     String sql =
-        "SELECT " + FACT_COLUMNS + " " + FACT_JOIN + " WHERE f.tenant_id = :tenant AND f.fact_id = :id";
+        "SELECT "
+            + FACT_COLUMNS
+            + " "
+            + FACT_JOIN
+            + " WHERE f.tenant_id = :tenant AND f.fact_id = :id";
     return jdbc.sql(sql)
         .param("tenant", TenantContext.require())
         .param("id", factId)
@@ -469,8 +495,9 @@ public class FactRepository {
   }
 
   /**
-   * Flags every conclusion that depends on any of the superseded facts. One set-based, idempotent statement
-   * (a conclusion is flagged at most once per cause), so a thousand dependents cost one round trip.
+   * Flags every conclusion that depends on any of the superseded facts. One set-based, idempotent
+   * statement (a conclusion is flagged at most once per cause), so a thousand dependents cost one
+   * round trip.
    */
   public int flagStale(
       Collection<UUID> supersededFactIds, UUID causeFactId, Instant recordedAt, UUID commandId) {

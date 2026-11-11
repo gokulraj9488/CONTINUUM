@@ -1,0 +1,66 @@
+# Changelog
+
+All notable changes to CONTINUUM. Dates are in ISO format. This project has no released version yet; Phase 2 is
+implemented and awaiting acceptance.
+
+## [Unreleased] - Phase 2: Persistent Memory Core and Platform
+
+### Added
+- **Application foundation:** Spring Boot 4.1.2 / Java 21 modular monolith with `platform` and `memory` modules;
+  Maven with Enforcer rules (Java 21 only; no Hibernate, JPA or in-memory databases); validated configuration with
+  `local` and `prod` profiles; health and readiness endpoints; RFC 9457 problem responses; correlation ids;
+  structured logging in production.
+- **PostgreSQL foundation:** database roles script (`ops/db/00-roles.sql`); Flyway migrations V001 to V010;
+  HikariCP pools for the application and worker roles; startup self-check that refuses to run with an unsafe role.
+- **Tenant isolation:** forced row-level security on every tenant table; transaction-local tenant context;
+  fail-closed and fail-loud behaviour; tenant resolved from a validated token claim; operator-only provisioning
+  function.
+- **Persistent memory:** immutable bitemporal facts; insert-only supersession recording the overlap interval;
+  conflict records; basis precedence (`observed > derived > asserted > inferred`) with same-source supersession for
+  equal rank; point-in-time reads in four modes; provenance on every fact; evidence metadata (no blob store);
+  conclusion dependencies and staleness flags; 13 entity types and a predicate catalogue.
+- **Write path:** authorisation by basis and source grant, validation, idempotency, supersession, outbox event and
+  audit in one transaction.
+- **Audit:** per-tenant hash chain with deterministic canonical details and a verification endpoint; one record per
+  command including denied, rejected and failed commands.
+- **Authorisation:** policy-as-data evaluated by a pure, deterministic Java evaluator; default deny; DENY overrides.
+- **Controlled erasure:** narrowly scoped database function, authorised role, audited.
+- **Transactional outbox:** atomic with the business write; worker with its own least-privilege role; retry with
+  backoff; dead-event visibility; idempotent consumption.
+- **REST API:** 14 operations under `/api/v1`, OpenAPI with a committed snapshot.
+- **Tests:** unit, architecture (12 ArchUnit rules), PostgreSQL integration, adversarial tenant isolation, reference-model
+  differential, audit tamper, erasure, outbox, API contract; benchmark harness and deterministic synthetic data generator.
+- **Tooling:** Spotless formatting check; SpotBugs; OSV dependency scan script.
+- **Documentation:** Phase 2 implementation notes, database design, security review, test report, acceptance report;
+  README.
+
+### Changed
+- ADR-002 (immutable facts, insert-only supersession), ADR-006 (limits of the hash chain stated), ADR-011 (policy-as-data
+  through a central Java boundary; no policy engine), ADR-014 (precedence algorithm) revised to the decisions approved in the
+  Phase 2 directive. Decisions D-1, D-3, D-4, D-5 and D-6 recorded as approved.
+- Domain model and system architecture updated: supersession is a separate insert-only record, not a field of the fact.
+- NFR-01 wording corrected: a hash chain alone does not detect tail truncation or a consistent rewrite.
+
+### Fixed during implementation (found by the tests)
+- Advisory-lock statements read a `void` result as a number, which would have failed every command.
+- Controllers returned persistence row types (caught by an architecture rule); read models moved to the domain package.
+- OpenAPI did not declare JSON responses, the 201/200 duplicate response, or nullable fields (caught by contract tests);
+  controllers now declare JSON, both responses are documented, and absent optional values are omitted.
+
+### Not implemented (by decision)
+AI and LLM integration, change-intelligence rules, investigations, production connectors, frontend, dashboards, a GRC
+register, write-back, a blob store, a message broker, audit anchoring, dedicated tenancy.
+
+### Known limitations
+See [docs/PHASE2_SECURITY_REVIEW.md](docs/PHASE2_SECURITY_REVIEW.md) (erasure and backups, hash-chain limits, no real
+identity provider) and [docs/PHASE2_ACCEPTANCE_REPORT.md](docs/PHASE2_ACCEPTANCE_REPORT.md).
+
+## [0.2.1] - 2026-11-12 - Phase 1 documentation
+- Specification v0.2.1: five-phase roadmap with two post-build milestones; Java 21 and Spring Boot approved; Phase 2
+  Stage 1 review.
+
+## [0.2.0] - 2026-11-12 - Phase 1 decision update
+- ADR-010 finalised; roadmap reconciled.
+
+## [0.1.0] - 2026-11-12 - Phase 1 documentation
+- Nine specification documents.

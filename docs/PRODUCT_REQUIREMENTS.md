@@ -190,7 +190,7 @@ Each journey is written as a sequence that the product must support. Journeys J1
 
 | ID | Requirement | Target (initial) | Pri |
 |---|---|---|---|
-| NFR-01 | **Auditability**: all state changes in investigations, actions, verifications, approvals and configuration are recorded in an append-only, tamper-evident audit log. | Hash-chained log; verification tool detects any modification. | M |
+| NFR-01 | **Auditability**: all state changes in investigations, actions, verifications, approvals and configuration are recorded in an append-only, tamper-evident audit log. | Hash-chained log; the verification tool detects modification, deletion or reordering of records **inside** the chain. Detecting tail truncation or a complete rewrite by someone with database write access requires external anchoring of the head hash (post-build milestone 1). The chain is not claimed to be tamper-proof on its own. *(Wording revised in Phase 2.)* | M |
 | NFR-02 | **Tenant isolation**: no query path can return another tenant's data. | Enforced at data layer (row-level security) and application layer; automated isolation tests in CI. | M |
 | NFR-03 | **Event durability**: no accepted event is lost. | At-least-once delivery with idempotent processing; raw event persisted before acknowledgement. | M |
 | NFR-04 | **Latency** (event to finding) for rule-only paths. | p95 < 5 minutes at pilot scale. | S |

@@ -177,30 +177,39 @@ A property-graph database is **not** used initially (ADR-003). The relationship 
 
 A vector store is **not** required for Pillar 1 (ADR-004). "Similar historical findings" in enrichment is initially served by structured similarity (same rule, same entity types, same controls) and full-text search. Embedding-based retrieval over policy documents is deferred to when document-heavy obligations enter scope.
 
-### 4.2 Fact table shape (conceptual)
+### 4.2 Fact and supersession tables (implemented in Phase 2)
+
+> **Revised in Phase 2 (approved).** The earlier draft placed `superseded_at` and `superseded_by` on the fact row. That is an UPDATE and contradicts append-only storage, so it was replaced by an insert-only supersession table that records the overlap interval. The authoritative description is [PHASE2_DATABASE_DESIGN.md](PHASE2_DATABASE_DESIGN.md); the migrations are the source of truth.
 
 ```
-fact(
-  fact_id, tenant_id,
-  subject_entity_id, object_entity_id (nullable, for relationships),
-  predicate, value_type, value_json,
-  valid_from, valid_to,
-  recorded_at, superseded_at, superseded_by,
-  basis, confidence, time_precision,
-  source_system_id, source_record_ref, connector_version, mapping_version,
-  normalised_event_id, recorded_by_actor, evidence_refs[]
-)
+fact(                                   -- immutable
+  tenant_id, fact_id, kind,
+  subject_entity_id, subject_type, predicate, object_entity_id, object_type, value jsonb,
+  valid_period tstzrange,               -- valid time, half-open [from, to), finite start
+  recorded_at,                          -- transaction time
+  basis, basis_rank, confidence, time_precision,
+  source_system_key, source_relationship, source_record_ref, idempotency_key,
+  actor_id, actor_type, authorisation_ref, command_id, content_hash,
+  erased_at, erasure_request_id)        -- only ever set by the controlled erasure function
+
+fact_supersession(                      -- insert-only
+  superseded_fact_id, superseding_fact_id, overlap tstzrange, reason, recorded_at,
+  actor_id, authorisation_ref, command_id)
+
+fact_conflict(existing_fact_id, new_fact_id, overlap, kind, recorded_at, command_id)   -- insert-only
 ```
 
-Indexes: `(tenant_id, subject_entity_id, predicate, valid_to, superseded_at)` for current-state lookup; `(tenant_id, subject_entity_id, predicate, valid_from, recorded_at)` for as-of queries; partial index on `superseded_at IS NULL`.
+Connector and mapping version columns and the normalised-event reference arrive with connectors in Phase 3.
+
+Indexes: `(tenant_id, subject_entity_id, predicate)` for entity-centric reads and the write-path candidate lookup; `(tenant_id, object_entity_id)` for incoming relationships; a partial unique index for idempotency; `(tenant_id, superseded_fact_id)` on supersession. No further index was required by the Phase 2 benchmark.
 
 ### 4.3 Point-in-time query semantics
 
-`QueryAsOf(validAt, knownAt)` returns facts where `valid_from <= validAt < coalesce(valid_to, ∞)` and `recorded_at <= knownAt < coalesce(superseded_at, ∞)`. Convenience modes: `current()` = `(now, now)`; `worldAt(T)` = `(T, now)` (what we now know was true at T); `knewAt(T)` = `(T, T)` (what we believed at T). Results always label which mode was used (FR-M-04).
+`QueryAsOf(validAt, knownAt)` classifies facts whose `valid_period` contains `validAt`: **effective** when recorded at or before `knownAt` and no supersession recorded at or before `knownAt` has an overlap containing `validAt`; **superseded** when such a supersession exists; **learned later** when recorded after `knownAt`. Convenience modes: `CURRENT` = `(now, now)`; `WORLD_AT(T)` = `(T, now)` (what we now know was true at T); `KNEW_AT(T)` = `(T, T)` (what we believed at T); `AS_OF(valid, known)`. Results always label which mode was used (FR-M-04) and expose unresolved conflicts.
 
 ### 4.4 Conclusion dependency index
 
-`conclusion_dependency(tenant_id, conclusion_fact_id, input_fact_id)`. On `FactSuperseded`, a job marks dependents stale and emits `ConclusionStale`. Rule-derived conclusions are re-evaluated by the Change Intelligence module; AI-inferred ones are queued for human review.
+`conclusion_dependency(tenant_id, conclusion_fact_id, input_fact_id)`. When a fact is superseded the command publishes `memory.fact.superseded` through the outbox in the same transaction; a worker handler inserts a `conclusion_stale_flag` for every dependent conclusion (implemented and tested in Phase 2). Re-evaluation of rule-derived conclusions by the Change Intelligence module, and human review of AI-inferred ones, belong to later phases.
 
 ### 4.5 Evidence
 

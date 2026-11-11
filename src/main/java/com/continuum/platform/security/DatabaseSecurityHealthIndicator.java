@@ -7,8 +7,9 @@ import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
 
 /**
- * Readiness contributor: DOWN when the database privilege model is violated. The result is cached briefly so
- * frequent probes do not hammer the catalog. Violation details are not exposed on the health endpoint.
+ * Readiness contributor: DOWN when the database privilege model is violated. The result is cached
+ * briefly so frequent probes do not hammer the catalog. Violation details are not exposed on the
+ * health endpoint.
  */
 @Component("databaseSecurity")
 public class DatabaseSecurityHealthIndicator implements HealthIndicator {

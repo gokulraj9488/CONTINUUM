@@ -35,15 +35,16 @@ import org.springframework.stereotype.Component;
 /**
  * Reliable background processing for the transactional outbox (ADR-005).
  *
- * <p>Delivery is at-least-once. Exactly-once <em>effect</em> comes from idempotent consumption: the handler runs
- * in the same tenant transaction that records {@code (consumer, event)} in {@code processed_event}, so a
- * redelivered event is recognised and skipped. A failed event is retried with exponential backoff and, after the
- * configured number of attempts, parked as DEAD where it stays visible through the API and metrics.
+ * <p>Delivery is at-least-once. Exactly-once <em>effect</em> comes from idempotent consumption: the
+ * handler runs in the same tenant transaction that records {@code (consumer, event)} in {@code
+ * processed_event}, so a redelivered event is recognised and skipped. A failed event is retried
+ * with exponential backoff and, after the configured number of attempts, parked as DEAD where it
+ * stays visible through the API and metrics.
  *
  * <p>Ordering per partition key holds for a single worker instance (documented limitation).
  */
 @Component
-public class OutboxWorker implements SmartLifecycle {
+public final class OutboxWorker implements SmartLifecycle {
 
   private static final Logger log = LoggerFactory.getLogger(OutboxWorker.class);
   static final String SYSTEM_SUBJECT = "system:continuum";
@@ -83,7 +84,8 @@ public class OutboxWorker implements SmartLifecycle {
     this.clock = clock;
     for (OutboxHandler h : handlerBeans) {
       if (handlers.put(h.eventType(), h) != null) {
-        throw new IllegalStateException("More than one handler registered for event type " + h.eventType());
+        throw new IllegalStateException(
+            "More than one handler registered for event type " + h.eventType());
       }
     }
     this.processed = meters.counter("continuum.outbox.processed");
@@ -102,8 +104,9 @@ public class OutboxWorker implements SmartLifecycle {
   }
 
   /**
-   * Claims and processes one batch. Returns the number of events claimed. Safe to call from tests; concurrent
-   * calls are collapsed so a batch is never processed by two overlapping polls of the same instance.
+   * Claims and processes one batch. Returns the number of events claimed. Safe to call from tests;
+   * concurrent calls are collapsed so a batch is never processed by two overlapping polls of the
+   * same instance.
    */
   public int pollOnce() {
     if (!polling.compareAndSet(false, true)) {
@@ -129,7 +132,8 @@ public class OutboxWorker implements SmartLifecycle {
         throw new IllegalStateException("No handler for event type " + event.eventType());
       }
       CommandContext ctx =
-          new CommandContext(event.tenantId(), systemActor(event.tenantId()), event.correlationId());
+          new CommandContext(
+              event.tenantId(), systemActor(event.tenantId()), event.correlationId());
       runner.execute(
           ctx,
           handler.commandType(),
@@ -170,7 +174,8 @@ public class OutboxWorker implements SmartLifecycle {
 
   private void handleFailure(OutboxEvent event, RuntimeException e) {
     boolean exhausted = event.attempts() >= config.maxAttempts();
-    Duration backoff = config.retryBackoffBase().multipliedBy(1L << Math.min(event.attempts() - 1, 10));
+    Duration backoff =
+        config.retryBackoffBase().multipliedBy(1L << Math.min(event.attempts() - 1, 10));
     Instant now = TimeSupport.now(clock);
     try {
       repository.markFailed(event, exhausted, now.plus(backoff), safeError(e));
@@ -201,7 +206,10 @@ public class OutboxWorker implements SmartLifecycle {
     }
   }
 
-  /** Class name and SQLState only. Exception messages can embed row values, so they are never stored. */
+  /**
+   * Class name and SQLState only. Exception messages can embed row values, so they are never
+   * stored.
+   */
   static String safeError(Throwable e) {
     StringBuilder out = new StringBuilder(e.getClass().getSimpleName());
     for (Throwable t = e; t != null; t = t.getCause()) {
@@ -281,7 +289,10 @@ public class OutboxWorker implements SmartLifecycle {
     return running.get();
   }
 
-  /** The worker is started automatically only when enabled by configuration; tests start it explicitly. */
+  /**
+   * The worker is started automatically only when enabled by configuration; tests start it
+   * explicitly.
+   */
   @Override
   public boolean isAutoStartup() {
     return config.workerEnabled();

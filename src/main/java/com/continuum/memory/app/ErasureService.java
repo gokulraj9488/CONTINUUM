@@ -14,12 +14,14 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /**
- * Controlled personal-data erasure (WP10). Explicitly authorised (privacy_admin only), audited as one command,
- * and executed by a narrowly scoped database function. The reason and legal-basis reference are stored in the
- * insert-only erasure request. The audit record holds identifiers and counts only, never the erased content.
+ * Controlled personal-data erasure (WP10). Explicitly authorised (privacy_admin only), audited as
+ * one command, and executed by a narrowly scoped database function. The reason and legal-basis
+ * reference are stored in the insert-only erasure request. The audit record holds identifiers and
+ * counts only, never the erased content.
  *
- * <p>Limits (documented in PHASE2_SECURITY_REVIEW.md): erasure clears content in the live tables. It does not
- * reach backups, WAL archives, replicas, tuples awaiting vacuum, application logs or external systems.
+ * <p>Limits (documented in PHASE2_SECURITY_REVIEW.md): erasure clears content in the live tables.
+ * It does not reach backups, WAL archives, replicas, tuples awaiting vacuum, application logs or
+ * external systems.
  */
 @Service
 public class ErasureService {
@@ -54,7 +56,8 @@ public class ErasureService {
         scope -> {
           authorisation.require(ctx, Action.ERASURE_EXECUTE);
           if (reason == null || reason.isBlank() || reason.length() > 1000) {
-            throw new ValidationException("REASON_REQUIRED", "reason is required (1 to 1000 characters)");
+            throw new ValidationException(
+                "REASON_REQUIRED", "reason is required (1 to 1000 characters)");
           }
           if (legalBasisReference == null
               || legalBasisReference.isBlank()
@@ -63,9 +66,12 @@ public class ErasureService {
                 "LEGAL_BASIS_REQUIRED", "legalBasisReference is required (1 to 500 characters)");
           }
           var subject =
-              entities.find(subjectEntityId).orElseThrow(() -> new NotFoundException("Entity not found"));
+              entities
+                  .find(subjectEntityId)
+                  .orElseThrow(() -> new NotFoundException("Entity not found"));
           if (!"PERSON".equals(subject.type())) {
-            throw new ValidationException("SUBJECT_NOT_PERSON", "Only a PERSON can be erased as a data subject");
+            throw new ValidationException(
+                "SUBJECT_NOT_PERSON", "Only a PERSON can be erased as a data subject");
           }
           UUID requestId =
               erasures.insertRequest(

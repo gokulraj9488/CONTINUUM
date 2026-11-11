@@ -8,7 +8,10 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Explicit SQL for the entity registry. Entities carry identity only; everything descriptive is a fact. */
+/**
+ * Explicit SQL for the entity registry. Entities carry identity only; everything descriptive is a
+ * fact.
+ */
 @Repository
 public class EntityRepository {
 
@@ -20,8 +23,11 @@ public class EntityRepository {
     this.jdbc = jdbc;
   }
 
-  /** Inserts the entity unless one with the same id exists. Returns true when a row was inserted. */
-  public boolean insertIfAbsent(UUID id, String type, Instant createdAt, UUID createdBy, UUID commandId) {
+  /**
+   * Inserts the entity unless one with the same id exists. Returns true when a row was inserted.
+   */
+  public boolean insertIfAbsent(
+      UUID id, String type, Instant createdAt, UUID createdBy, UUID commandId) {
     int n =
         jdbc.sql(
                 """

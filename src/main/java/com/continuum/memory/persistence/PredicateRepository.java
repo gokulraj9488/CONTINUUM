@@ -10,8 +10,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Reads the predicate catalogue. The catalogue is global platform data seeded by migrations (not tenant data),
- * so results are cached for the life of the process; a catalogue change ships with a deployment.
+ * Reads the predicate catalogue. The catalogue is global platform data seeded by migrations (not
+ * tenant data), so results are cached for the life of the process; a catalogue change ships with a
+ * deployment.
  */
 @Repository
 public class PredicateRepository {
@@ -62,9 +63,9 @@ public class PredicateRepository {
 
   public boolean entityTypeExists(String code) {
     return jdbc.sql("SELECT count(*) FROM memory.entity_type WHERE code = :code")
-        .param("code", code)
-        .query(Long.class)
-        .single()
+            .param("code", code)
+            .query(Long.class)
+            .single()
         > 0;
   }
 }

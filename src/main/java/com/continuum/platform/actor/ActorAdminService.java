@@ -15,9 +15,9 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 /**
- * Registers actors in a tenant. Actors are append-only in Phase 2: there is no update or deactivation
- * (deactivation is controlled by the identity provider that issues tokens), and the internal
- * {@code platform_system} role can never be granted through this service.
+ * Registers actors in a tenant. Actors are append-only in Phase 2: there is no update or
+ * deactivation (deactivation is controlled by the identity provider that issues tokens), and the
+ * internal {@code platform_system} role can never be granted through this service.
  */
 @Service
 public class ActorAdminService {
@@ -61,11 +61,13 @@ public class ActorAdminService {
           scope.detail("actorType", cmd.type());
           scope.detail("roles", new TreeSet<>(cmd.roles()));
           if (repository.subjectExists(cmd.subject())) {
-            throw new ConflictException("ACTOR_EXISTS", "An actor with this subject already exists");
+            throw new ConflictException(
+                "ACTOR_EXISTS", "An actor with this subject already exists");
           }
           UUID id = UUID.randomUUID();
           scope.detail("actorId", id);
-          repository.insertActor(id, cmd.type(), cmd.subject(), cmd.displayName(), ctx.actor().id());
+          repository.insertActor(
+              id, cmd.type(), cmd.subject(), cmd.displayName(), ctx.actor().id());
           for (String role : new TreeSet<>(cmd.roles())) {
             repository.insertRole(id, role, ctx.actor().id());
           }
@@ -100,16 +102,19 @@ public class ActorAdminService {
     }
     if (c.subject().startsWith("system:")) {
       throw new ValidationException(
-          "ACTOR_SUBJECT_RESERVED", "Subjects beginning with 'system:' are reserved for internal processes");
+          "ACTOR_SUBJECT_RESERVED",
+          "Subjects beginning with 'system:' are reserved for internal processes");
     }
     if (c.displayName() == null || c.displayName().isBlank() || c.displayName().length() > 200) {
-      throw new ValidationException("ACTOR_NAME_INVALID", "Display name must be 1 to 200 characters");
+      throw new ValidationException(
+          "ACTOR_NAME_INVALID", "Display name must be 1 to 200 characters");
     }
     Set<String> allowed = c.type() == ActorType.HUMAN ? HUMAN_ROLES : SYSTEM_ROLES;
     for (String role : c.roles()) {
       if (!allowed.contains(role)) {
         throw new ValidationException(
-            "ROLE_NOT_ALLOWED", "Role '" + role + "' cannot be granted to a " + c.type() + " actor");
+            "ROLE_NOT_ALLOWED",
+            "Role '" + role + "' cannot be granted to a " + c.type() + " actor");
       }
     }
     if (c.type() == ActorType.HUMAN && !c.sourceSystemGrants().isEmpty()) {

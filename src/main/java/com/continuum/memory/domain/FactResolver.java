@@ -10,7 +10,8 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * Classifies facts relative to a known time and resolves the effective ones per key. Pure and deterministic.
+ * Classifies facts relative to a known time and resolves the effective ones per key. Pure and
+ * deterministic.
  *
  * <p>Classification of a fact that is valid at the requested valid time:
  *
@@ -20,8 +21,9 @@ import java.util.stream.Collectors;
  *   <li>otherwise EFFECTIVE.
  * </ul>
  *
- * Resolution never discards a fact. If the highest-ranked effective facts disagree, the key is DISPUTED and all
- * of them are returned; lower-ranked facts that disagree with a resolved winner are reported as contested.
+ * Resolution never discards a fact. If the highest-ranked effective facts disagree, the key is
+ * DISPUTED and all of them are returned; lower-ranked facts that disagree with a resolved winner
+ * are reported as contested.
  */
 public final class FactResolver {
 
@@ -67,7 +69,9 @@ public final class FactResolver {
   private static String key(FactView f) {
     return f.predicate()
         + "|"
-        + (f.cardinality() == Cardinality.MANY && f.objectEntityId() != null ? f.objectEntityId() : "");
+        + (f.cardinality() == Cardinality.MANY && f.objectEntityId() != null
+            ? f.objectEntityId()
+            : "");
   }
 
   private static ResolvedEntry resolveKey(List<FactView> group) {
@@ -89,12 +93,19 @@ public final class FactResolver {
     String winnerSignature = winner.signature();
     List<FactView> corroborating =
         group.stream()
-            .filter(f -> !f.factId().equals(winner.factId()) && f.signature().equals(winnerSignature))
+            .filter(
+                f -> !f.factId().equals(winner.factId()) && f.signature().equals(winnerSignature))
             .sorted(BY_RECORDED)
             .collect(Collectors.toList());
     List<FactView> contested =
         lower.stream().filter(f -> !f.signature().equals(winnerSignature)).toList();
     return new ResolvedEntry(
-        first.predicate(), objectId, ResolvedEntry.Status.RESOLVED, winner, List.of(), corroborating, contested);
+        first.predicate(),
+        objectId,
+        ResolvedEntry.Status.RESOLVED,
+        winner,
+        List.of(),
+        corroborating,
+        contested);
   }
 }

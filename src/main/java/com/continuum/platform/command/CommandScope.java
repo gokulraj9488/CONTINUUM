@@ -6,8 +6,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Handed to a command body so it can contribute to the command's single audit record. The command id also
- * labels every row the command writes (facts, supersessions, entities), tying data back to the audit log.
+ * Handed to a command body so it can contribute to the command's single audit record. The command
+ * id also labels every row the command writes (facts, supersessions, entities), tying data back to
+ * the audit log.
  *
  * <p>Details must be identifiers, counts, hashes and codes. Never put personal content here.
  */
@@ -26,7 +27,9 @@ public final class CommandScope {
     return this;
   }
 
-  /** Marks the command as an ignored duplicate (or another non-failure outcome) before it returns. */
+  /**
+   * Marks the command as an ignored duplicate (or another non-failure outcome) before it returns.
+   */
   public void outcome(AuditOutcome outcome) {
     this.outcome = outcome;
   }

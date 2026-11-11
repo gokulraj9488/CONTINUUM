@@ -11,8 +11,8 @@ import java.util.Set;
  * Pure, deterministic policy evaluation. No I/O, no clock, no randomness.
  *
  * <ol>
- *   <li>A rule applies when its action matches, its role is {@code *} or held by the actor, and every
- *       condition it states is satisfied by the request.
+ *   <li>A rule applies when its action matches, its role is {@code *} or held by the actor, and
+ *       every condition it states is satisfied by the request.
  *   <li>Any applicable DENY rule denies (DENY overrides ALLOW).
  *   <li>Otherwise the lowest-numbered applicable ALLOW rule allows.
  *   <li>Otherwise the request is denied (default deny).
@@ -42,7 +42,8 @@ public final class PolicyEvaluator {
         continue;
       }
       if (rule.effect() == PolicyRule.Effect.DENY) {
-        return Decision.deny("explicit deny by policy v" + policyVersion + " rule " + rule.ruleNo());
+        return Decision.deny(
+            "explicit deny by policy v" + policyVersion + " rule " + rule.ruleNo());
       }
       if (firstAllow == null || rule.ruleNo() < firstAllow.ruleNo()) {
         firstAllow = rule;

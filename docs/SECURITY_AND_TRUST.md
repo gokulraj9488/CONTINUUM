@@ -26,6 +26,8 @@ CONTINUUM will hold some of the most sensitive data a customer has: who was fire
 | T8. Privacy non-compliance (data subject rights, retention) | Legal | Tombstoning, retention classes, residency (SEC-70..74) |
 | T9. Supply chain (dependencies, model providers, connectors) | Platform integrity | SBOM, dependency scanning, signed builds, provider review (SEC-80..82) |
 
+> **Threat model review (Phase 2, P2-AC-10).** Threats T1 to T9 were reviewed against the implemented code, schema and tests. T1 (cross-tenant exposure), T3 (tampering with history), T6 (over-privileged users) and T8 (privacy) have implemented controls with executed evidence. T2 (connector credentials), T4 and T5 (AI-related) are not applicable until connectors and AI exist. T7 (loss of memory) and T9 (supply chain) are only partly covered: no backup or restore drill and no signed builds yet. Residual risks and findings are recorded in [PHASE2_SECURITY_REVIEW.md](PHASE2_SECURITY_REVIEW.md). New residual risks identified in Phase 2: a compromised application process can set any tenant context (SR-01); erasure does not reach backups, replicas or dead tuples before vacuum (SR-02); a hash chain alone does not detect tail truncation or a consistent rewrite (SR-03).
+
 ## 2. Security principles
 
 1. **Tenant is the first key.** Every table, every query, every cache key, every log line, every AI context package starts with the tenant.
@@ -110,6 +112,8 @@ Roles are granted with scopes: organisational unit subtree, entity classes (e.g.
 | SEC-30 | The audit log is append-only at the database level (no UPDATE/DELETE grants to application roles) and hash-chained per tenant: each record stores the hash of the previous record and of its own content. |
 | SEC-31 | Anchor hashes (e.g., the chain head) are periodically exported to customer-controlled storage or a customer-visible location so the customer can detect operator tampering (ADR-006). |
 | SEC-32 | A verification utility recomputes the chain and reports the first divergence; it is runnable by `auditor_readonly`. |
+
+> **Phase 2 status (see [PHASE2_SECURITY_REVIEW.md](PHASE2_SECURITY_REVIEW.md)).** SEC-30, SEC-32, SEC-33 and SEC-35 are implemented and tested. SEC-31 (external anchoring) is **not** implemented. A hash chain alone detects modification, deletion and reordering inside the chain but **not** tail truncation or a consistent full rewrite by someone able to write to the database; those limits are demonstrated by tests and are why SEC-31 remains a post-build milestone 1 requirement.
 | SEC-33 | Raw events, evidence blobs and reasoning traces are write-once; content hashes are recorded in the audit log at creation. |
 | SEC-34 | Approval decision packages are snapshotted as evidence so later memory changes cannot alter what an approver saw. |
 | SEC-35 | Audit records include: actor, actor type (human / named process), tenant, operation, subject references, timestamp, correlation ID, reason (where supplied), and before/after references (not full copies of PII). |

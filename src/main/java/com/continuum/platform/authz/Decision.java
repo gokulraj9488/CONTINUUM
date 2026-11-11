@@ -1,8 +1,9 @@
 package com.continuum.platform.authz;
 
 /**
- * An explainable authorisation decision. {@code policyRef} identifies the policy version and rule that allowed
- * the action (stored on facts as authorisation information); {@code reason} explains a denial for the audit log.
+ * An explainable authorisation decision. {@code policyRef} identifies the policy version and rule
+ * that allowed the action (stored on facts as authorisation information); {@code reason} explains a
+ * denial for the audit log.
  */
 public record Decision(boolean allowed, String policyRef, String reason) {
 

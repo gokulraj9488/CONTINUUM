@@ -1,6 +1,8 @@
 package com.continuum.platform.error;
 
-/** The actor is not authorised for the action under the tenant's active policy. Maps to HTTP 403. */
+/**
+ * The actor is not authorised for the action under the tenant's active policy. Maps to HTTP 403.
+ */
 public class AuthorisationDeniedException extends RuntimeException {
 
   private final String action;

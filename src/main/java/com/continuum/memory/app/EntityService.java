@@ -17,7 +17,10 @@ import java.time.Instant;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
-/** Creates and reads identity-only entities. Descriptive state is recorded as facts, never on the entity. */
+/**
+ * Creates and reads identity-only entities. Descriptive state is recorded as facts, never on the
+ * entity.
+ */
 @Service
 public class EntityService {
 
@@ -46,8 +49,8 @@ public class EntityService {
   }
 
   /**
-   * Creates an entity. A caller-supplied id makes creation idempotent: repeating the same id and type is
-   * recognised as a duplicate; the same id with a different type is a conflict.
+   * Creates an entity. A caller-supplied id makes creation idempotent: repeating the same id and
+   * type is recognised as a duplicate; the same id with a different type is a conflict.
    */
   public EntityView create(CommandContext ctx, String type, UUID requestedId) {
     return runner.execute(
@@ -62,11 +65,13 @@ public class EntityService {
           Instant now = TimeSupport.now(clock);
           scope.detail("entityId", id);
           scope.detail("entityType", type);
-          boolean inserted = entities.insertIfAbsent(id, type, now, ctx.actor().id(), scope.commandId());
+          boolean inserted =
+              entities.insertIfAbsent(id, type, now, ctx.actor().id(), scope.commandId());
           var row = entities.find(id).orElseThrow();
           if (!inserted) {
             if (!row.type().equals(type)) {
-              throw new ConflictException("ENTITY_ID_IN_USE", "The entity id is already used by another type");
+              throw new ConflictException(
+                  "ENTITY_ID_IN_USE", "The entity id is already used by another type");
             }
             scope.outcome(AuditOutcome.DUPLICATE);
           }
@@ -79,8 +84,7 @@ public class EntityService {
         ctx.tenantId(),
         () -> {
           authorisation.require(ctx, Action.ENTITY_READ);
-          var row =
-              entities.find(id).orElseThrow(() -> new NotFoundException("Entity not found"));
+          var row = entities.find(id).orElseThrow(() -> new NotFoundException("Entity not found"));
           return new EntityView(row.id(), row.type(), row.createdAt());
         });
   }

@@ -278,9 +278,9 @@ Every fact, whether attribute or relationship, has this shape:
 | `subject` | Entity reference (attribute fact) or (from, to) pair (relationship fact). |
 | `predicate` | Attribute name or relationship type. |
 | `value` | Typed value (attribute fact) or null (relationship fact; existence is the value). |
-| `valid_from`, `valid_to` | Valid time interval. `valid_to` open (null) if currently true. |
+| `valid_period` | Valid time: a half-open interval `[from, to)` with a finite start. An open end means "still true". |
 | `recorded_at` | Transaction time. Immutable. |
-| `superseded_at`, `superseded_by` | Set when a newer fact replaces this one. The fact remains queryable. |
+| supersession | **Not a field of the fact.** A fact is never edited. Supersession is a separate insert-only record naming the superseded fact, the superseding fact and the overlap interval (revised in Phase 2; see below). The superseded fact remains queryable. |
 | `basis` | `observed`, `asserted`, `derived`, `inferred`. |
 | `confidence` | Class: `certain` (system of record read), `high`, `medium`, `low`. For `observed` facts this is normally `certain`; for entity-resolution-dependent facts it inherits the match confidence. |
 | `provenance` | Source system, source record ref, connector + mapping version, normalised event ref (if any), recording actor/process, evidence refs. |
@@ -306,16 +306,19 @@ Between 14:30 and 15:05 on 10 March the account was in fact disabled, but CONTIN
 
 ### 5.3 Supersession rules
 
-1. A new fact with the same `tenant`, `subject`, `predicate` and overlapping valid time supersedes the prior fact *for the overlapping interval*; non-overlapping history stays intact.
-2. Supersession is by basis precedence when times are equal: `observed` > `derived` > `asserted` > `inferred`. A claim never supersedes an observation. An AI inference never supersedes anything but a prior inference.
-3. Facts from different sources about the same predicate with different values and overlapping valid time create a **conflict**, which is itself recorded and surfaced; rules may treat conflicts as findings.
-4. Correction of a recording error (the source was mis-mapped) is a supersession with reason `correction`, not an edit.
+> **Revised in Phase 2 (approved).** The earlier rule 2 ("by basis precedence when times are equal") was ambiguous. The rules below are the implemented and tested ones.
+
+1. A new fact N of the same key (`tenant`, `subject`, `predicate`, plus the related object for many-valued relationships) supersedes an existing fact O **only for the overlap of their effective valid time**; non-overlapping history stays intact. Supersession is recorded as an insert-only row with the overlap interval; O is never edited.
+2. Precedence is `observed (4) > derived (3) > asserted (2) > inferred (1)`. N supersedes O when its rank is **higher**, or when its rank is **equal and it comes from the same source relationship** (a newer report from the same source system; for assertions, a later assertion by the same person).
+3. Equal-ranked facts from **different** sources do not supersede each other, and a **lower-ranked** fact never supersedes a higher-ranked one. In both cases both facts are preserved, a **conflict** is recorded, and every read exposes unresolved conflicts (status DISPUTED, or the lower-ranked fact listed as contested). Facts are never discarded to simplify current-state reads.
+4. A claim never supersedes an observation. An AI inference never supersedes anything but an inference from the same source.
+5. Correction of a recording error is a new fact (and, where precedence allows, a supersession), never an edit. Personal-data erasure is the single controlled exception to immutability and clears content, never structure.
 
 ### 5.4 Conclusions and staleness
 
 A conclusion is a `derived` or `inferred` fact plus a dependency list. The runtime maintains an index from fact → dependent conclusions. On supersession of a fact:
 
-- Each dependent conclusion is marked `stale_since = now`, with `stale_reason = superseding fact id`.
+- Each dependent conclusion receives an insert-only stale flag recording the causing (superseding) fact; flags are unique per conclusion and cause, so flagging is idempotent.
 - If the conclusion was produced by a rule that is still active, the rule is re-evaluated; the new evaluation supersedes the conclusion and the stale flag is cleared or the conclusion is confirmed.
 - If the conclusion was produced by AI, it stays flagged until a human or a subsequent rule evaluation resolves it. AI is not automatically re-run on staleness in the initial phases (cost and loop-risk control; see ADR-008).
 
@@ -418,7 +421,7 @@ sequenceDiagram
 
 These hold at all times and are enforced in code and tested:
 
-1. No fact is ever deleted; `superseded_at` is the only way a fact leaves the current view.
+1. No fact is ever deleted or edited. A fact leaves the current view only because an insert-only supersession row covers its valid time; the single exception to immutability is the controlled clearing of personal content during erasure, which never changes structure, time, basis or actor.
 2. A `Claim` never produces an `observed` fact.
 3. An `inferred` fact never supersedes an `observed`, `derived` or `asserted` fact.
 4. An investigation with outcome `resolved_verified` has all required verifications `verified`, and the verification sources satisfy their independence rules.

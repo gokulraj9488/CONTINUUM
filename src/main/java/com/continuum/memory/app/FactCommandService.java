@@ -45,10 +45,12 @@ import org.springframework.stereotype.Service;
  * <ol>
  *   <li>the actor is authorised for the basis and, for observed facts, for the named source system;
  *   <li>the predicate, entity types, value, valid period, source and references are validated;
- *   <li>a repeated source event (same source relationship and idempotency key) is recognised and ignored;
+ *   <li>a repeated source event (same source relationship and idempotency key) is recognised and
+ *       ignored;
  *   <li>the new fact is inserted with full provenance;
  *   <li>overlapping existing facts are superseded or preserved according to {@link PrecedenceRule};
- *   <li>an outbox event announces supersession in the same transaction; one audit record is written.
+ *   <li>an outbox event announces supersession in the same transaction; one audit record is
+ *       written.
  * </ol>
  */
 @Service
@@ -122,9 +124,11 @@ public class FactCommandService {
     scope.detail("basis", basis);
     scope.detail("sourceSystemKey", sourceKey);
 
-    // 1. Authorisation: basis and source identity are part of the decision (observed facts need a source grant).
+    // 1. Authorisation: basis and source identity are part of the decision (observed facts need a
+    // source grant).
     Decision decision =
-        authorisation.require(ctx, Action.FACT_WRITE, AuthzContext.forFactWrite(basis.name(), sourceKey));
+        authorisation.require(
+            ctx, Action.FACT_WRITE, AuthzContext.forFactWrite(basis.name(), sourceKey));
 
     // 2. Validation.
     if (cmd.entityId() == null) {
@@ -164,26 +168,34 @@ public class FactCommandService {
     }
     ValidPeriod period = new ValidPeriod(cmd.validFrom(), cmd.validTo());
     Confidence confidence = cmd.confidence() == null ? Confidence.CERTAIN : cmd.confidence();
-    TimePrecision precision = cmd.timePrecision() == null ? TimePrecision.INSTANT : cmd.timePrecision();
+    TimePrecision precision =
+        cmd.timePrecision() == null ? TimePrecision.INSTANT : cmd.timePrecision();
     String idempotencyKey = cmd.idempotencyKey();
     if (idempotencyKey != null && (idempotencyKey.isBlank() || idempotencyKey.length() > 200)) {
-      throw new ValidationException("IDEMPOTENCY_KEY_INVALID", "idempotencyKey must be 1 to 200 characters");
+      throw new ValidationException(
+          "IDEMPOTENCY_KEY_INVALID", "idempotencyKey must be 1 to 200 characters");
     }
     String sourceRef = cmd.sourceRecordRef();
     if (sourceRef != null && (sourceRef.isBlank() || sourceRef.length() > 500)) {
-      throw new ValidationException("SOURCE_REF_INVALID", "sourceRecordRef must be 1 to 500 characters");
+      throw new ValidationException(
+          "SOURCE_REF_INVALID", "sourceRecordRef must be 1 to 500 characters");
     }
-    Set<UUID> evidenceIds = new LinkedHashSet<>(cmd.evidenceIds() == null ? List.of() : cmd.evidenceIds());
-    Set<UUID> dependsOn = new LinkedHashSet<>(cmd.dependsOnFactIds() == null ? List.of() : cmd.dependsOnFactIds());
+    Set<UUID> evidenceIds =
+        new LinkedHashSet<>(cmd.evidenceIds() == null ? List.of() : cmd.evidenceIds());
+    Set<UUID> dependsOn =
+        new LinkedHashSet<>(cmd.dependsOnFactIds() == null ? List.of() : cmd.dependsOnFactIds());
     if (!dependsOn.isEmpty() && basis != Basis.DERIVED && basis != Basis.INFERRED) {
       throw new ValidationException(
-          "DEPENDENCY_NOT_ALLOWED", "Only DERIVED or INFERRED facts (conclusions) can declare dependencies");
+          "DEPENDENCY_NOT_ALLOWED",
+          "Only DERIVED or INFERRED facts (conclusions) can declare dependencies");
     }
     if (facts.countExistingEvidence(evidenceIds) != evidenceIds.size()) {
-      throw new ValidationException("EVIDENCE_NOT_FOUND", "One or more evidence references do not exist");
+      throw new ValidationException(
+          "EVIDENCE_NOT_FOUND", "One or more evidence references do not exist");
     }
     if (facts.countExisting(dependsOn) != dependsOn.size()) {
-      throw new ValidationException("DEPENDENCY_NOT_FOUND", "One or more dependency facts do not exist");
+      throw new ValidationException(
+          "DEPENDENCY_NOT_FOUND", "One or more dependency facts do not exist");
     }
 
     String sourceRelationship = SourceRelationship.of(basis, sourceKey, ctx.actor().id());
@@ -208,7 +220,8 @@ public class FactCommandService {
       if (existing.isPresent()) {
         if (!java.util.Arrays.equals(existing.get().contentHash(), contentHash)) {
           throw new ConflictException(
-              "IDEMPOTENCY_KEY_REUSED", "The idempotency key was already used for different content");
+              "IDEMPOTENCY_KEY_REUSED",
+              "The idempotency key was already used for different content");
         }
         var original = facts.findById(existing.get().factId()).orElseThrow();
         scope.outcome(AuditOutcome.DUPLICATE);
@@ -262,7 +275,8 @@ public class FactCommandService {
     String signatureJson = def.kind() == FactKind.ATTRIBUTE ? valueJson : "\"" + object.id() + "\"";
     UUID objectKey = def.cardinality() == Cardinality.MANY && object != null ? object.id() : null;
     List<FactRepository.Candidate> candidates =
-        facts.overlappingCandidates(subject.id(), def.predicate(), objectKey, factId, period, signatureJson);
+        facts.overlappingCandidates(
+            subject.id(), def.predicate(), objectKey, factId, period, signatureJson);
     Set<UUID> superseded = new LinkedHashSet<>();
     Set<UUID> conflicting = new LinkedHashSet<>();
     for (FactRepository.Candidate c : candidates) {
@@ -282,7 +296,13 @@ public class FactCommandService {
         superseded.add(c.factId());
       } else if (c.differs() && !c.erased()) {
         facts.insertConflict(
-            c.factId(), factId, c.overlapFrom(), c.overlapTo(), outcome.code(), recordedAt, scope.commandId());
+            c.factId(),
+            factId,
+            c.overlapFrom(),
+            c.overlapTo(),
+            outcome.code(),
+            recordedAt,
+            scope.commandId());
         conflicting.add(c.factId());
       }
     }
@@ -295,7 +315,8 @@ public class FactCommandService {
           factId.toString(),
           "memory.fact.superseded",
           subject.id().toString(),
-          Map.of("supersedingFactId", factId.toString(), "supersededFactIds", toStrings(superseded)));
+          Map.of(
+              "supersedingFactId", factId.toString(), "supersededFactIds", toStrings(superseded)));
     }
 
     scope.detail("factId", factId);
@@ -322,7 +343,8 @@ public class FactCommandService {
       case ASSERTED -> {
         if (requested != null && !SourceRelationship.MANUAL.equals(requested)) {
           throw new ValidationException(
-              "SOURCE_KEY_NOT_ALLOWED", "Asserted facts are attributed to 'manual', not to a source system");
+              "SOURCE_KEY_NOT_ALLOWED",
+              "Asserted facts are attributed to 'manual', not to a source system");
         }
         yield SourceRelationship.MANUAL;
       }

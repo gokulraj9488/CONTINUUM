@@ -8,9 +8,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Records an erasure request (insert-only) and invokes the narrowly scoped database function that physically
- * clears personal content. The application role has no UPDATE or DELETE privilege; only that function, owned by
- * the dedicated erasure role, can clear the permitted columns.
+ * Records an erasure request (insert-only) and invokes the narrowly scoped database function that
+ * physically clears personal content. The application role has no UPDATE or DELETE privilege; only
+ * that function, owned by the dedicated erasure role, can clear the permitted columns.
  */
 @Repository
 public class ErasureRepository {
@@ -51,7 +51,8 @@ public class ErasureRepository {
   }
 
   public ErasureCounts execute(UUID requestId) {
-    return jdbc.sql("SELECT entities_in_scope, facts_cleared, evidence_cleared FROM memory.erase_subject(:id)")
+    return jdbc.sql(
+            "SELECT entities_in_scope, facts_cleared, evidence_cleared FROM memory.erase_subject(:id)")
         .param("id", requestId)
         .query(
             (rs, i) ->

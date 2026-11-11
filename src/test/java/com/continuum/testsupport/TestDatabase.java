@@ -13,12 +13,14 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * One real PostgreSQL 16 server shared by every integration test in the JVM (no H2, no in-memory substitute).
+ * One real PostgreSQL 16 server shared by every integration test in the JVM (no H2, no in-memory
+ * substitute).
  *
- * <p>The roles are created by running the SAME {@code ops/db/00-roles.sql} that a real deployment uses, with
- * random passwords generated per run. Tests then connect exactly as the application does: as {@code
- * continuum_app}, a non-owner, non-superuser role without BYPASSRLS. The superuser connection exists only to
- * simulate a privileged attacker or to inspect physical storage, and is never used by application code.
+ * <p>The roles are created by running the SAME {@code ops/db/00-roles.sql} that a real deployment
+ * uses, with random passwords generated per run. Tests then connect exactly as the application
+ * does: as {@code continuum_app}, a non-owner, non-superuser role without BYPASSRLS. The superuser
+ * connection exists only to simulate a privileged attacker or to inspect physical storage, and is
+ * never used by application code.
  */
 public final class TestDatabase {
 
@@ -39,7 +41,8 @@ public final class TestDatabase {
             .withUsername("postgres")
             .withPassword(SUPERUSER_PASSWORD);
     POSTGRES.start();
-    try (Connection c = superuserConnection(); Statement s = c.createStatement()) {
+    try (Connection c = superuserConnection();
+        Statement s = c.createStatement()) {
       String sql =
           Files.readString(Path.of("ops", "db", "00-roles.sql"))
               .replace("__OWNER_PASSWORD__", OWNER_PASSWORD)
@@ -58,8 +61,14 @@ public final class TestDatabase {
     return POSTGRES.getJdbcUrl();
   }
 
+  /** For tests of the startup self-check, which must connect as a superuser on purpose. */
+  public static String superuserPassword() {
+    return SUPERUSER_PASSWORD;
+  }
+
   public static String serverVersion() {
-    try (Connection c = superuserConnection(); Statement s = c.createStatement()) {
+    try (Connection c = superuserConnection();
+        Statement s = c.createStatement()) {
       var rs = s.executeQuery("select version()");
       rs.next();
       return rs.getString(1);
@@ -87,7 +96,8 @@ public final class TestDatabase {
   }
 
   public static Connection provisionerConnection() throws SQLException {
-    return DriverManager.getConnection(POSTGRES.getJdbcUrl(), "continuum_provisioner", PROVISIONER_PASSWORD);
+    return DriverManager.getConnection(
+        POSTGRES.getJdbcUrl(), "continuum_provisioner", PROVISIONER_PASSWORD);
   }
 
   public static DataSource appDataSource() {

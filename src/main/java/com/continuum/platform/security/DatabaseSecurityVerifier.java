@@ -10,18 +10,21 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Verifies, at startup and on every readiness probe, that the database privilege model the whole tenant
- * isolation design depends on is actually in place for THIS application's connection:
+ * Verifies, at startup and on every readiness probe, that the database privilege model the whole
+ * tenant isolation design depends on is actually in place for THIS application's connection:
  *
  * <ul>
- *   <li>the role is neither a superuser nor BYPASSRLS, and owns no tables (owners are exempt from RLS unless
- *       forced, and a misconfigured deployment using the owner or a superuser would silently disable isolation);
- *   <li>every table carrying {@code tenant_id}, and the tenant registry, has row-level security enabled AND forced;
- *   <li>the role holds no UPDATE, DELETE or TRUNCATE privilege on any table in the application schemas
- *       (append-only enforcement). Erasure and outbox delivery go through other roles.
+ *   <li>the role is neither a superuser nor BYPASSRLS, and owns no tables (owners are exempt from
+ *       RLS unless forced, and a misconfigured deployment using the owner or a superuser would
+ *       silently disable isolation);
+ *   <li>every table carrying {@code tenant_id}, and the tenant registry, has row-level security
+ *       enabled AND forced;
+ *   <li>the role holds no UPDATE, DELETE or TRUNCATE privilege on any table in the application
+ *       schemas (append-only enforcement). Erasure and outbox delivery go through other roles.
  * </ul>
  *
- * With {@code continuum.startup.verify-database-roles=true} (the default) a violation stops the application.
+ * With {@code continuum.startup.verify-database-roles=true} (the default) a violation stops the
+ * application.
  */
 @Component
 @DependsOnDatabaseInitialization
@@ -40,8 +43,10 @@ public class DatabaseSecurityVerifier implements ApplicationRunner {
     List<String> violations = new ArrayList<>();
 
     var role =
-        jdbc.sql("SELECT rolsuper, rolbypassrls, current_user AS name FROM pg_roles WHERE rolname = current_user")
-            .query((rs, i) -> new boolean[] {rs.getBoolean("rolsuper"), rs.getBoolean("rolbypassrls")})
+        jdbc.sql(
+                "SELECT rolsuper, rolbypassrls, current_user AS name FROM pg_roles WHERE rolname = current_user")
+            .query(
+                (rs, i) -> new boolean[] {rs.getBoolean("rolsuper"), rs.getBoolean("rolbypassrls")})
             .single();
     if (role[0]) {
       violations.add("application database role is a superuser");

@@ -7,11 +7,11 @@ import com.continuum.platform.error.AuthorisationDeniedException;
 import org.springframework.stereotype.Service;
 
 /**
- * The single authorisation decision point (D-3). Policies are data in the database; evaluation is plain,
- * deterministic Java ({@link PolicyEvaluator}). No external policy engine is used.
+ * The single authorisation decision point (D-3). Policies are data in the database; evaluation is
+ * plain, deterministic Java ({@link PolicyEvaluator}). No external policy engine is used.
  *
- * <p>Roles and grants are read fresh inside the command's own tenant transaction, so a revoked or added role
- * takes effect on the next command. Must be called inside a tenant transaction.
+ * <p>Roles and grants are read fresh inside the command's own tenant transaction, so a revoked or
+ * added role takes effect on the next command. Must be called inside a tenant transaction.
  */
 @Service
 public class AuthorisationService {

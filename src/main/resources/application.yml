@@ -2,6 +2,9 @@
 spring:
   application:
     name: continuum
+  jackson:
+    # Absent optional values are omitted rather than sent as null, so the OpenAPI schemas stay accurate.
+    default-property-inclusion: non_null
   threads:
     virtual:
       enabled: false

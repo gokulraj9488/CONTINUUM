@@ -24,8 +24,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * One consistent error shape for the whole API (RFC 9457 problem details with a stable {@code code} and the
- * request {@code correlationId}). Unexpected errors return a generic message; details stay in the server log.
+ * One consistent error shape for the whole API (RFC 9457 problem details with a stable {@code code}
+ * and the request {@code correlationId}). Unexpected errors return a generic message; details stay
+ * in the server log.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -55,44 +56,71 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(ConstraintViolationException.class)
   ProblemDetail constraint(ConstraintViolationException e) {
     ProblemDetail p =
-        Problems.of(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request", "Request validation failed");
+        Problems.of(
+            HttpStatus.BAD_REQUEST,
+            "VALIDATION_FAILED",
+            "Invalid request",
+            "Request validation failed");
     p.setProperty(
-        "violations", e.getConstraintViolations().stream().map(v -> v.getPropertyPath() + ": " + v.getMessage()).sorted().toList());
+        "violations",
+        e.getConstraintViolations().stream()
+            .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+            .sorted()
+            .toList());
     return p;
   }
 
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
   ProblemDetail typeMismatch(MethodArgumentTypeMismatchException e) {
     return Problems.of(
-        HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "Invalid request", "Parameter '" + e.getName() + "' is invalid");
+        HttpStatus.BAD_REQUEST,
+        "INVALID_PARAMETER",
+        "Invalid request",
+        "Parameter '" + e.getName() + "' is invalid");
   }
 
   @ExceptionHandler(MissingTenantContextException.class)
   ProblemDetail missingTenant(MissingTenantContextException e) {
     log.error("Tenant context was missing for a tenant-scoped operation");
     return Problems.of(
-        HttpStatus.INTERNAL_SERVER_ERROR, "TENANT_CONTEXT_MISSING", "Server error", "The request could not be processed");
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        "TENANT_CONTEXT_MISSING",
+        "Server error",
+        "The request could not be processed");
   }
 
   @ExceptionHandler(DataAccessException.class)
   ProblemDetail dataAccess(DataAccessException e) {
     log.error("Database error: {}", e.getClass().getSimpleName());
     return Problems.of(
-        HttpStatus.INTERNAL_SERVER_ERROR, "DATABASE_ERROR", "Server error", "The request could not be processed");
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        "DATABASE_ERROR",
+        "Server error",
+        "The request could not be processed");
   }
 
   @ExceptionHandler(Exception.class)
   ProblemDetail unexpected(Exception e) {
     log.error("Unexpected error: {}", e.getClass().getName());
     return Problems.of(
-        HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Server error", "The request could not be processed");
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        "INTERNAL_ERROR",
+        "Server error",
+        "The request could not be processed");
   }
 
   @Override
   protected ResponseEntity<Object> handleMethodArgumentNotValid(
-      MethodArgumentNotValidException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+      MethodArgumentNotValidException e,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
     ProblemDetail p =
-        Problems.of(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request", "Request validation failed");
+        Problems.of(
+            HttpStatus.BAD_REQUEST,
+            "VALIDATION_FAILED",
+            "Invalid request",
+            "Request validation failed");
     List<String> violations =
         e.getBindingResult().getFieldErrors().stream()
             .map(f -> f.getField() + ": " + f.getDefaultMessage())
@@ -104,9 +132,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   @Override
   protected ResponseEntity<Object> handleHttpMessageNotReadable(
-      HttpMessageNotReadableException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+      HttpMessageNotReadableException e,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
     ProblemDetail p =
-        Problems.of(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Invalid request", "The request body is malformed");
+        Problems.of(
+            HttpStatus.BAD_REQUEST,
+            "MALFORMED_REQUEST",
+            "Invalid request",
+            "The request body is malformed");
     return ResponseEntity.badRequest().headers(headers).body(p);
   }
 }

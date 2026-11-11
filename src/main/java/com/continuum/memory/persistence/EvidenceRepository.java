@@ -12,8 +12,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Explicit SQL for evidence METADATA. A row records that an actor refers to an artefact. It does not mean the
- * artefact was stored, fetched or verified, and the schema forbids saying otherwise.
+ * Explicit SQL for evidence METADATA. A row records that an actor refers to an artefact. It does
+ * not mean the artefact was stored, fetched or verified, and the schema forbids saying otherwise.
  */
 @Repository
 public class EvidenceRepository {

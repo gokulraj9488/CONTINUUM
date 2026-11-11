@@ -7,9 +7,10 @@ import java.security.NoSuchAlgorithmException;
 import java.util.UUID;
 
 /**
- * A SHA-256 digest of a fact's material content, using length-prefixed fields so that distinct contents can
- * never produce the same byte stream. It lets a repeated source event be recognised as identical (idempotency),
- * and detects an idempotency key reused for different content. It is cleared on erasure.
+ * A SHA-256 digest of a fact's material content, using length-prefixed fields so that distinct
+ * contents can never produce the same byte stream. It lets a repeated source event be recognised as
+ * identical (idempotency), and detects an idempotency key reused for different content. It is
+ * cleared on erasure.
  */
 public final class FactContentHash {
 

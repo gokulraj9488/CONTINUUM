@@ -17,7 +17,8 @@ import org.springframework.transaction.PlatformTransactionManager;
  * Two pools with two different database roles (SEC-10, ADR-012):
  *
  * <ul>
- *   <li>the application pool connects as {@code continuum_app}: not the owner, not a superuser, no BYPASSRLS;
+ *   <li>the application pool connects as {@code continuum_app}: not the owner, not a superuser, no
+ *       BYPASSRLS;
  *   <li>the worker pool connects as {@code continuum_worker} and can only claim outbox rows.
  * </ul>
  *

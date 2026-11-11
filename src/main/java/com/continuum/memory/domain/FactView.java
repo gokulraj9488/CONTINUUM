@@ -5,10 +5,11 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * A stored fact as read, with provenance. {@code valueJson} is null for relationship facts and for facts whose
- * personal content has been erased. {@code supersededAtKnown} is when the fact was superseded at the point of
- * the query's known time (null if not); {@code supersededLaterAt} is when it was superseded AFTER that time
- * (null if never): the difference between "what we believed then" and "what we learned since".
+ * A stored fact as read, with provenance. {@code valueJson} is null for relationship facts and for
+ * facts whose personal content has been erased. {@code supersededAtKnown} is when the fact was
+ * superseded at the point of the query's known time (null if not); {@code supersededLaterAt} is
+ * when it was superseded AFTER that time (null if never): the difference between "what we believed
+ * then" and "what we learned since".
  */
 public record FactView(
     UUID factId,
@@ -36,7 +37,10 @@ public record FactView(
     Instant supersededAtKnown,
     Instant supersededLaterAt) {
 
-  /** What two facts must agree on to not be in conflict. Erased values never compare equal to anything real. */
+  /**
+   * What two facts must agree on to not be in conflict. Erased values never compare equal to
+   * anything real.
+   */
   public String signature() {
     if (kind == FactKind.RELATIONSHIP) {
       return "rel:" + objectEntityId;

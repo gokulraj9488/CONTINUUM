@@ -1,0 +1,22 @@
+# Local development PostgreSQL only. This is not a deployment descriptor.
+# Usage: copy .env.example to .env, set POSTGRES_PASSWORD, then `docker compose up -d postgres`.
+# Role creation (ops/db/00-roles.sql) is a separate, deliberate step: see docs/PHASE2_IMPLEMENTATION.md.
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_DB: continuum
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - continuum-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d continuum"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  continuum-pgdata:
