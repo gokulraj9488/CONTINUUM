@@ -81,6 +81,8 @@ gantt
 | P2-AC-09 | OpenAPI document validates and every endpoint is covered by contract tests. | CI gate. |
 | P2-AC-10 | Threat model (SECURITY_AND_TRUST §1) reviewed and updated; no open critical findings. | Review record. |
 
+**Status (Phase 2 build complete, awaiting acceptance).** Implemented and verified; see [PHASE2_ACCEPTANCE_REPORT.md](PHASE2_ACCEPTANCE_REPORT.md). The criteria below are unchanged. Evidence status: P2-AC-01, 02, 03, 04, 06, 07, 08, 09, 10 COMPLETE; **P2-AC-05 PARTIAL** (entity scale and latency measured, the 100,000 events/day rate not generated; needs a product-owner ruling). Exit gate approval and ADR set acceptance (D-7) remain with the product owner. Phase 3 has not started.
+
 **Exit gate.** All P2-AC pass; architecture review confirms module boundaries hold; approval to proceed.
 
 ---

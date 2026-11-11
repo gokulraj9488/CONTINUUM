@@ -119,7 +119,7 @@ memory.fact(
 ```
 
 **Immutability.** The application role has no `UPDATE` or `DELETE`. Triggers reject mutation from every other role, with
-one controlled exception (section 9). `supersession never edits a fact`: a unit test of the stored row's hash before and
+one controlled exception (section 9). `supersession never edits a fact`: an integration test (ImmutabilityIT) of the stored row's hash before and
 after supersession proves it.
 
 **Integrity constraints** enforced by the database itself: the valid period is non-empty, half-open and has a finite
@@ -268,5 +268,5 @@ been applied gets a new forward migration; none has been edited after applicatio
 | `supersession_by_superseded`, `supersession_by_superseding` | Effective-time computation and provenance |
 | `outbox_claimable`, `outbox_partition`, `outbox_dead` (partial) | Worker claim, ordering, failure listing |
 
-Measured query plans and latencies are in [PHASE2_TEST_REPORT.md](PHASE2_TEST_REPORT.md). No migration V011 was needed:
+Measured query plans and latencies are in [PHASE2_TEST_REPORT.md](PHASE2_TEST_REPORT.md). No migration V011 was needed (confirmed by the 11.1 million-fact benchmark):
 the benchmark did not require further indexes.

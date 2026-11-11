@@ -30,7 +30,7 @@ output. Nothing is estimated. Where something was not tested, it says so.
 | 1 | `mvn -B clean verify` | **BUILD SUCCESS**. Enforcer rules passed (Java 21; Maven 3.9; no Hibernate, JPA or in-memory databases). Compilation with `-Xlint:all` produced no warnings. Spotless format check passed. SpotBugs reported `BugInstance size is 0`. **270 tests executed (110 unit and architecture, 160 integration on real PostgreSQL), 0 failed.** |
 | 2 | `mvn -B dependency:list -DincludeScope=runtime` then `python tools/osv_scan.py` | 93 distinct runtime dependency coordinates checked against osv.dev: **no advisories reported** |
 | 3 | `mvn -B dependency:list -DincludeScope=test` then `python tools/osv_scan.py` | 174 coordinates (runtime plus test): initially **one advisory** (GHSA-xxph-c9ww-hj94, Guava 32.1.3, a test-scope transitive of the contract-test library). Pinned to 33.8.0-jre; rescan: **no advisories reported**; contract tests rerun and pass |
-| 4 | `mvn -B verify -Pbenchmark -Dit.test=MemoryBenchmarkIT -Dbench.tenants=10 -Dbench.fullTenants=10 -Dbench.persons=10000 -Dbench.accounts=50000` | See section 6 |
+| 4 | `mvn verify -Pbenchmark ... -Dbench.tenants=10 -Dbench.fullTenants=10 -Dbench.persons=10000 -Dbench.accounts=50000` | **BUILD SUCCESS**. See section 6: highest p95 41.9 ms at 10 tenants, 11.1 million facts |
 
 Limits of the scans: the advisory check is coordinate-based against one public database. It does not analyse
 reachability and reports only what OSV currently knows. SpotBugs runs on main code only.
@@ -100,7 +100,69 @@ Note on P2-AC-04: an earlier run on an otherwise idle machine measured **303 ms*
 
 ## 6. P2-AC-05 benchmark
 
-@@BENCHMARK@@
+**Command** (run from a frozen copy of the project, so concurrent work could not alter the classes under test):
+
+```
+mvn verify -Pbenchmark -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=MemoryBenchmarkIT \
+    -Dbench.tenants=10 -Dbench.fullTenants=10 -Dbench.persons=10000 -Dbench.accounts=50000 -Dbench.runs=2000
+```
+
+Result: **BUILD SUCCESS**, 1 test. Raw outputs, including the full query plans, are committed:
+[benchmarks/p2-ac-05-report.txt](benchmarks/p2-ac-05-report.txt) and [benchmarks/p2-ac-05-latency.json](benchmarks/p2-ac-05-latency.json).
+
+### 6.1 What was measured, and on what
+
+| Item | Value |
+|---|---|
+| Data | Deterministic synthetic organisation (seed 20260301). No real data. |
+| Tenants | **10**, each at the NFR-06 entity scale: **10,000 persons and 50,000 identity accounts** |
+| Entities | 609,000 (60,900 per tenant: persons, accounts, assets, org units, controls, risks, policies, obligations) |
+| Facts | **11,105,261** (about 1.11 million per tenant) |
+| Supersessions | **6,066,556** |
+| Recorded conflicts | 6,760 (human claims contradicting observations; two sources disagreeing) |
+| History | **Five years** (2021-11-02 to 2026-11-01); accounts toggled up to four times, 12 last-login observations each, access grants and holders |
+| Database size | `fact` 4,344 MB, `fact_supersession` 2,170 MB, `entity` 169 MB (including indexes): about 6.7 GB in a Docker VM with 3.5 GiB of RAM, so the data does **not** fit in memory and queries read from disk (see the plan: `read=691` buffers) |
+| Load | 2,149 s for all ten tenants by bulk `COPY` |
+| Where the queries ran | Through the **real service**: authorisation, a read-only repeatable-read transaction, row-level security as `continuum_app`, explicit SQL, resolution. 300 warm-up and 2,000 measured queries per workload, single-threaded, random entity and random time each |
+
+### 6.2 Is the loaded data correct?
+
+The bulk loader writes rows with the shapes the real write path produces, so it was checked rather than trusted: **600
+random (account, valid time) probes of the bulk-loaded data, read through the real service, matched the generator's own
+expected state.** Zero discrepancies.
+
+### 6.3 Latency
+
+| Workload (entity-centric point-in-time) | n | p50 | p95 | p99 | max |
+|---|---:|---:|---:|---:|---:|
+| CURRENT (account) | 2,000 | 23.7 ms | **41.9 ms** | 71.4 ms | 157.3 ms |
+| CURRENT (person) | 2,000 | 17.2 ms | **24.2 ms** | 36.5 ms | 258.0 ms |
+| WORLD_AT(T) (account) | 2,000 | 14.1 ms | **20.4 ms** | 23.9 ms | 56.9 ms |
+| KNEW_AT(T) (account) | 2,000 | 12.1 ms | **17.1 ms** | 19.3 ms | 22.3 ms |
+| AS_OF(T, T+3 days) (person) | 2,000 | 13.4 ms | **18.7 ms** | 22.2 ms | 84.1 ms |
+| *Supplementary:* incoming WORLD_AT(T) for an asset (reads about 500 granting accounts) | 500 | 26.5 ms | 42.5 ms | 62.1 ms | 129.9 ms |
+| *Write path:* an observed fact that supersedes the previous one (authorisation, validation, insert, supersession, outbox event, audit) | 1,000 | 23.3 ms | 32.5 ms | 37.5 ms | 108.3 ms |
+
+The criterion is a p95 below 2,000 ms. **The highest p95 measured was 41.9 ms.**
+
+Query plans (`EXPLAIN (ANALYZE, BUFFERS)` of the production SQL): a typical account executes in 3.1 ms using
+`fact_by_subject` and `supersession_by_superseded`; an asset with 502 incoming grants executes in 35.3 ms using
+`fact_by_object`. Both plans use indexes; no sequential scan of a large table occurs. No migration V011 was needed.
+
+### 6.4 What this does and does not show (read before relying on it)
+
+- **Met:** p95 far below 2 s at the NFR-06 entity scale (10 tenants, 10,000 persons and 50,000 accounts each) over a
+  five-year history of 11.1 million facts, measured end to end through the real service on a memory-constrained machine.
+- **Not generated: the NFR-06 event rate.** NFR-06 also lists 100,000 events a day per tenant. Taken as five years of
+  history that would be about 180 million facts per tenant (about 1.8 billion in total), which cannot be generated or stored
+  on this machine and is not representative of a pilot. The history actually tested is about 770 facts a day per tenant.
+  Query latency here depends on the history of the entity queried, which is bounded, and on index depth, which grows slowly
+  with table size; but that is reasoning, **not a measurement**, so P2-AC-05 is marked PARTIAL in the acceptance report
+  pending the product owner's ruling on whether the NFR-06 event rate describes history size or ingest rate. (The roadmap's P3-AC-02 already treats 100,000 events/day as an ingest load, which suggests the second reading.) Ingest rate is
+  untested in Phase 2 (there are no connectors); the write path measured above is single-threaded.
+- **Single-threaded and sequential.** No concurrent-load test of reads was run.
+- **One machine, synthetic data.** Latencies depend on this hardware and on a loader that writes consistent, but
+  generated, histories. A real organisation's access patterns will differ.
 
 ## 7. Static analysis and dependency scan
 

@@ -1,0 +1,9 @@
+{
+  "point-in-time CURRENT (account)": {"n": 2000, "p50_ms": 23.680, "p95_ms": 41.892, "p99_ms": 71.426, "max_ms": 157.343},
+  "point-in-time CURRENT (person)": {"n": 2000, "p50_ms": 17.167, "p95_ms": 24.191, "p99_ms": 36.465, "max_ms": 257.967},
+  "point-in-time WORLD_AT(T) (account)": {"n": 2000, "p50_ms": 14.088, "p95_ms": 20.370, "p99_ms": 23.925, "max_ms": 56.887},
+  "point-in-time KNEW_AT(T) (account)": {"n": 2000, "p50_ms": 12.114, "p95_ms": 17.087, "p99_ms": 19.349, "max_ms": 22.297},
+  "point-in-time AS_OF(T, T+3d) (person)": {"n": 2000, "p50_ms": 13.365, "p95_ms": 18.708, "p99_ms": 22.247, "max_ms": 84.085},
+  "SUPPLEMENTARY incoming WORLD_AT(T) (asset)": {"n": 500, "p50_ms": 26.489, "p95_ms": 42.530, "p99_ms": 62.091, "max_ms": 129.850},
+  "write path: observed fact superseding the previous": {"n": 1000, "p50_ms": 23.281, "p95_ms": 32.507, "p99_ms": 37.457, "max_ms": 108.297}
+}
