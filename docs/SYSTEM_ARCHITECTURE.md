@@ -1,0 +1,417 @@
+# CONTINUUM — System Architecture
+
+| Field | Value |
+|---|---|
+| Document | SYSTEM_ARCHITECTURE.md |
+| Status | Phase 1 decision update 1 applied, awaiting approval |
+| Version | 0.2.0 |
+| Date | 2026-11-12 |
+| Related | [DOMAIN_MODEL.md](DOMAIN_MODEL.md), [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md), [PHASE_ROADMAP.md](PHASE_ROADMAP.md) |
+
+This document describes the proposed modular, vendor-neutral architecture. Major decisions are recorded with rationale and alternatives in [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md); this document references them as ADR-nnn and does not repeat the trade-off analysis.
+
+---
+
+## 1. Architectural drivers
+
+Derived from [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md), in priority order:
+
+| # | Driver | Consequence for architecture |
+|---|---|---|
+| D1 | Bitemporal, provenance-per-fact memory with point-in-time queries (FR-M-02..06) | A transactional store with strong consistency and expressive temporal querying. Append-only fact tables. |
+| D2 | Tamper-evident audit and strict tenant isolation (NFR-01, NFR-02) | Hash-chained audit log; tenant_id on every row with row-level security; isolation tests in CI. |
+| D3 | Deterministic rules separated from probabilistic AI (Vision §8) | Rule engine and AI reasoning service are separate modules with separate inputs/outputs; AI cannot call state transitions. |
+| D4 | Event-driven, durable, idempotent processing (FR-C-01, NFR-03) | Transactional outbox; at-least-once delivery; idempotency keys on events and commands. |
+| D5 | Vendor neutrality for sources and model providers (FR-X-01, FR-E-04) | Canonical connector contract; canonical event envelope; model-provider abstraction with stub provider. |
+| D6 | Human-in-the-loop with fine-grained authorisation (FR-I-11, FR-A-02) | Authorisation decided at the application boundary by a policy engine; approvals as first-class records. |
+| D7 | Achievable initial implementation by a small team | Modular monolith with enforced module boundaries, deployable as one unit, splittable later (ADR-001). |
+| D8 | Observability (NFR-10) | OpenTelemetry-style tracing across ingestion → rule → AI → investigation; per-tenant metrics. |
+
+## 2. Architectural style
+
+**Modular monolith, event-driven internally, API-first externally** (ADR-001).
+
+- One deployable application (plus workers) containing well-bounded modules with explicit interfaces.
+- Modules communicate through an in-process command/event bus backed by a durable outbox; the same events can be published externally.
+- Module boundaries follow the three pillars plus platform concerns, so that any module can be extracted into a service when scale or team structure requires, without changing contracts.
+- No module reaches into another's tables. Cross-module reads go through the module's query API.
+
+This is chosen over microservices-first because the team is small, the domain is still being learned, and the most difficult problems (temporal semantics, verification semantics, authorisation) are *domain* problems, not scaling problems. It is chosen over an unstructured monolith because the pillars have different consistency and scaling profiles and we expect to separate them.
+
+## 2.1 Implementation stack (ADR-010)
+
+| Area | Choice | Notes |
+|---|---|---|
+| Backend | Java 21, Spring Boot | One modular monolith; API and workers share the codebase. |
+| Database | PostgreSQL | Bitemporal fact tables, RLS, outbox and job queue (ADR-002, ADR-005). |
+| Data access | Explicit SQL via Spring `JdbcClient`, Flyway migrations; no ORM for temporal, investigation, verification or audit data | Bitemporal SQL must stay visible and reviewable. Optional jOOQ later. |
+| API | REST with OpenAPI (ADR-016) | OpenAPI is the contract between backend and frontend. |
+| Background processing | Java workers using the transactional outbox | PostgreSQL-backed queue; no broker in Phases 2–5 (ADR-005). |
+| Frontend | Next.js + TypeScript, separate client | Introduced in Phase 4; consumes the public REST API like any other client. |
+| AI | In-process inside the monolith behind the provider abstraction | No separate Python AI service, no microservices in Phase 2 (ADR-010). |
+
+The stack choice does not change the domain model, security requirements, acceptance criteria or pillars.
+
+## 3. Logical architecture
+
+```mermaid
+flowchart TB
+  subgraph External["Customer estate"]
+    HRIS[HRIS]
+    IDP[Identity provider]
+    GRCP[GRC platform]
+    ITSM[Ticketing / ITSM]
+    SIEM[Security tooling]
+  end
+
+  subgraph Edge["Edge"]
+    GW[API gateway<br/>authn, rate limits, tenant routing]
+    WH[Webhook receiver]
+  end
+
+  subgraph Core["CONTINUUM core (modular monolith)"]
+    direction TB
+    subgraph Integ["Integration module"]
+      CONN[Connector runtime<br/>+ connector SDK]
+      NORM[Normaliser<br/>canonical event schema]
+      RB[Read-back service]
+    end
+    subgraph Mem["Memory module (Pillar 1)"]
+      FACT[Fact store<br/>bitemporal, append-only]
+      ENTR[Entity registry +<br/>entity resolution]
+      CONC[Conclusion and<br/>dependency index]
+      EVS[Evidence store<br/>metadata + object refs]
+      PIT[Point-in-time query API]
+    end
+    subgraph CI["Change intelligence module (Pillar 2)"]
+      RULE[Deterministic rule engine<br/>versioned rules, dry-run, replay]
+      FIND[Finding service<br/>dedup, severity]
+      AIR[AI reasoning service<br/>enrichment, bounded, cited]
+    end
+    subgraph Inv["Investigation module (Pillar 3)"]
+      INVS[Investigation service<br/>state machine, guards]
+      ACTS[Action and approval service]
+      VERS[Verification service<br/>independence rules, scheduling]
+    end
+    subgraph Plat["Platform module"]
+      AUTHZ[Authorisation policy engine]
+      AUD[Audit log<br/>hash-chained]
+      TEN[Tenant and config service]
+      JOBS[Job scheduler and<br/>outbox dispatcher]
+      LLM[Model-provider abstraction]
+      OBS[Observability]
+    end
+  end
+
+  subgraph Data["Data plane"]
+    PG[(Relational store<br/>per-tenant RLS)]
+    OBJ[(Object store<br/>evidence blobs, encrypted)]
+    Q[(Durable queue /<br/>outbox tables)]
+    SEC[(Secrets manager)]
+  end
+
+  subgraph Clients["Clients"]
+    UI[Operator console / UI]
+    API[Public REST API + outbound webhooks]
+    EXT[Customer tools<br/>GRC, ITSM]
+  end
+
+  HRIS --> WH
+  IDP --> WH
+  GRCP --> WH
+  ITSM --> WH
+  SIEM --> WH
+  WH --> CONN
+  CONN <--> HRIS
+  CONN <--> IDP
+  CONN --> NORM --> FACT
+  RB <--> CONN
+  FACT --> ENTR
+  FACT --> CONC
+  FACT --> RULE --> FIND --> AIR
+  AIR --> LLM
+  FIND --> INVS
+  INVS --> ACTS
+  INVS --> VERS --> RB
+  VERS --> FACT
+  INVS --> AUD
+  ACTS --> AUD
+  VERS --> AUD
+  RULE --> AUD
+  AIR --> AUD
+  AUTHZ -.enforces.-> GW
+  GW --> API
+  UI --> GW
+  EXT --> API
+  API --> EXT
+  Core --> PG
+  EVS --> OBJ
+  JOBS --> Q
+  CONN --> SEC
+  LLM --> SEC
+```
+
+### 3.1 Module responsibilities and interfaces
+
+| Module | Owns | Exposes (commands / queries / events) | Never does |
+|---|---|---|---|
+| **Integration** | Connector runtime and SDK, raw event log, normalisation, read-back, (later) write-back | `IngestRawEvent`, `ReadBack(entityRef, predicate)`, events `RawEventReceived`, `EventNormalised` | Interpret business meaning; create findings |
+| **Memory** | Entities, facts, relationships, conclusions, evidence metadata, entity resolution, point-in-time query | `RecordFact`, `SupersedeFact`, `RecordConclusion`, `ResolveEntity`, `QueryAsOf(validTime, txTime)`, events `FactRecorded`, `FactSuperseded`, `ConclusionStale` | Evaluate rules; call AI |
+| **Change intelligence** | Rules, rule evaluations, findings, AI enrichment | `EvaluateRules(trigger)`, `DryRunRule`, `ReplayEvents`, `EnrichFinding`, events `FindingCreated`, `EnrichmentAttached` | Mutate investigations; perform actions |
+| **Investigation** | Investigations, actions, claims, approvals, verification requirements/results, outcomes | `CreateInvestigation`, `RequestAction`, `ClaimAction`, `RequestApproval`, `Decide`, `RunVerification`, `RecordOutcome`, `Reopen`, events `InvestigationStateChanged`, `VerificationCompleted` | Call AI directly for transitions; write observed facts (it asks Memory via Verification → Read-back) |
+| **Platform** | Tenants, users, roles, authorisation policy, audit, jobs/outbox, model-provider abstraction, observability | `Authorise(actor, action, resource)`, `AppendAudit`, `Schedule`, `Invoke(model, prompt, context)` | Contain domain logic |
+
+### 3.2 Enforcing boundaries in a monolith
+
+- Each module is a separate Java package (or Maven/Gradle module) with a published interface; an architecture test (ArchUnit and/or Spring Modulith verification, selected in Phase 2) fails the build on cross-module use of internals.
+- Each module owns its schema namespace; foreign keys across modules reference opaque IDs only, with referential integrity enforced within modules and via events across them.
+- Integration tests run each module against the others' published contracts.
+
+## 4. Pillar 1 — Memory architecture
+
+### 4.1 Storage choice
+
+A relational database with append-only fact tables and bitemporal columns (ADR-002). Entities are rows in a registry; attributes and relationships are rows in fact tables. Current-state views are materialised for performance; history is the source of truth.
+
+A property-graph database is **not** used initially (ADR-003). The relationship model in [DOMAIN_MODEL.md §4](DOMAIN_MODEL.md#4-relationships) has shallow traversal depth for the Phase 2–5 use cases (typically ≤ 3 hops: Person → Account → Asset → Control), which relational joins handle well, and the bitemporal and tenancy requirements are far better served by a mature transactional store. A graph projection can be derived from the fact tables later if traversal needs grow (trigger conditions in ADR-003).
+
+A vector store is **not** required for Pillar 1 (ADR-004). "Similar historical findings" in enrichment is initially served by structured similarity (same rule, same entity types, same controls) and full-text search. Embedding-based retrieval over policy documents is deferred to when document-heavy obligations enter scope.
+
+### 4.2 Fact table shape (conceptual)
+
+```
+fact(
+  fact_id, tenant_id,
+  subject_entity_id, object_entity_id (nullable, for relationships),
+  predicate, value_type, value_json,
+  valid_from, valid_to,
+  recorded_at, superseded_at, superseded_by,
+  basis, confidence, time_precision,
+  source_system_id, source_record_ref, connector_version, mapping_version,
+  normalised_event_id, recorded_by_actor, evidence_refs[]
+)
+```
+
+Indexes: `(tenant_id, subject_entity_id, predicate, valid_to, superseded_at)` for current-state lookup; `(tenant_id, subject_entity_id, predicate, valid_from, recorded_at)` for as-of queries; partial index on `superseded_at IS NULL`.
+
+### 4.3 Point-in-time query semantics
+
+`QueryAsOf(validAt, knownAt)` returns facts where `valid_from <= validAt < coalesce(valid_to, ∞)` and `recorded_at <= knownAt < coalesce(superseded_at, ∞)`. Convenience modes: `current()` = `(now, now)`; `worldAt(T)` = `(T, now)` (what we now know was true at T); `knewAt(T)` = `(T, T)` (what we believed at T). Results always label which mode was used (FR-M-04).
+
+### 4.4 Conclusion dependency index
+
+`conclusion_dependency(tenant_id, conclusion_fact_id, input_fact_id)`. On `FactSuperseded`, a job marks dependents stale and emits `ConclusionStale`. Rule-derived conclusions are re-evaluated by the Change Intelligence module; AI-inferred ones are queued for human review.
+
+### 4.5 Evidence
+
+Evidence metadata lives in the relational store; blobs live in an object store with server-side encryption and per-tenant key scoping. Every blob is content-hashed; the hash is in the metadata row and in the audit record that introduced it.
+
+## 5. Pillar 2 — Change intelligence pipeline
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Connector
+  participant I as Ingestion (Integration)
+  participant M as Memory
+  participant R as Rule engine
+  participant F as Finding service
+  participant A as AI reasoning
+  participant O as Outbox / jobs
+
+  C->>I: event (webhook or poll)
+  I->>I: persist RawEvent (immutable), ack to source
+  I->>I: normalise (mapping vN) → NormalisedEvent
+  I->>M: RecordFact with provenance
+  M-->>O: FactRecorded
+  O->>R: trigger rules subscribed to predicate/entity type
+  R->>M: QueryAsOf(current) for rule inputs
+  alt freshness policy requires live state
+    R->>I: ReadBack(entity, predicate)
+    I->>C: query
+    C-->>I: snapshot
+    I->>M: RecordFact (observed) + Evidence(snapshot)
+  end
+  R->>R: evaluate (deterministic) → RuleEvaluation trace
+  R->>F: condition met → CreateFinding
+  F->>F: dedup against open findings/investigations
+  F-->>O: FindingCreated
+  O->>A: EnrichFinding (async, bounded budget)
+  A->>M: structured context retrieval (facts, relationships, history)
+  A->>A: model invocation via provider abstraction, validate citations
+  A->>F: attach Enrichment (cited statements, hypotheses, uncertainty)
+```
+
+### 5.1 Deterministic rule engine
+
+- Rules are declarative documents (initially JSON/YAML; a small DSL may follow) with: trigger (predicates/entity types), condition (a constrained query over memory with time functions), freshness policy, severity, linked GRC object selectors, verification template, and dedup key.
+- Rule definitions are versioned; each evaluation records the version.
+- Dry-run and replay evaluate rules against historical events without emitting live findings (FR-C-11).
+- The rule language is intentionally **not** Turing-complete in Phase 3; complex logic is implemented as named, tested "rule functions" in code, referenced by rules. This keeps rule authoring safe for administrators and keeps evaluation reproducible (NFR-12).
+
+Example (conceptual) for `R-ACCESS-001`:
+
+```yaml
+rule: R-ACCESS-001
+version: 3
+trigger:
+  - fact: Person.employment_status
+condition:
+  all:
+    - Person.employment_status == "terminated"
+    - now() >= Person.employment_end + grace("24h")
+    - exists IdentityAccount a where Person holds a and a.enabled == true
+freshness:
+  IdentityAccount.enabled: { max_age: "1h", else: readback }
+severity: high
+links:
+  controls: [ by_tag("access-revocation") ]
+  obligations: via controls
+  risks: via controls
+verification_template:
+  predicate: "IdentityAccount.enabled == false"
+  method: connector_readback
+  independence: source_not_claimant
+  timing: immediate
+  periodic: { every: "7d", for: "30d" }
+dedup_key: [Person.id, IdentityAccount.id, rule]
+```
+
+### 5.2 AI reasoning service
+
+Scope: enrichment only (consequence analysis, similar cases, scope suggestions, draft narratives). Properties:
+
+- **Bounded context**: the service builds a structured context package from memory (entity neighbourhood, linked GRC objects, recent findings) with explicit size budgets; it never receives raw connector payloads containing unnecessary PII.
+- **Citation validation**: model output is required in a structured schema where each statement carries fact/evidence IDs or `hypothesis: true`. A post-processor rejects statements citing IDs not in the context package. Rejected statements are logged, not shown.
+- **No side effects**: the service has read access to memory and write access only to `Enrichment` records.
+- **Provider abstraction** (ADR-007): prompts are templates versioned in the repo; invocation goes through a provider interface with implementations for at least two providers and a deterministic stub for tests.
+- **Budgeting**: per-tenant token and cost budgets; enrichment degrades gracefully (finding stands without enrichment) when budget or provider is unavailable.
+- **No agent framework** (ADR-008): the enrichment flow is a fixed, auditable sequence (retrieve → prompt → validate → store), not an autonomous loop. Multi-step tool use may be introduced later for specific, bounded tasks with recorded traces.
+
+## 6. Integration and connector model
+
+### 6.1 Connector contract
+
+A connector implements some or all of:
+
+| Capability | Interface | Notes |
+|---|---|---|
+| `events` | push (webhook into receiver) or pull (scheduled poll with cursor) | Must supply a dedup key per event. |
+| `readback` | `read(entityType, externalRef, predicates[]) → snapshot` | Must return observation time and raw payload; stored as Evidence. |
+| `writeback` | `perform(actionType, params) → receipt` | Disabled by default; not before Post-build Milestone 1 and subject to approval (D-5); always behind approval policy (FR-X-04). |
+| `health` | `probe() → status, lastSuccess, lag` | Feeds freshness statements. |
+| `mapping` | declarative mapping from source schema to canonical event/fact types, versioned | Changing a mapping creates a new version; old events keep their version. |
+
+### 6.2 Canonical event envelope
+
+Events are wrapped in a CloudEvents-compatible envelope (ADR-009) with CONTINUUM extensions: `tenant_id`, `source_system_id`, `connector_version`, `dedup_key`, `occurred_at`, `received_at`, `subject_refs[]` (source record references), `canonical_type` (e.g., `person.employment.terminated`, `identity.account.state_changed`), and `payload`.
+
+Canonical event types for Phases 2–5 (initial set): `person.employment.started|changed|terminated`, `identity.account.created|state_changed|entitlement_changed|deleted`, `grc.control.changed`, `grc.risk.changed`, `grc.obligation.changed`, `ticket.created|closed`.
+
+### 6.3 Synthetic connectors
+
+Phases 2–5 use synthetic HR and IdP connectors (FR-X-02): deterministic, scriptable scenario players that implement the full contract (events, read-back, health). They are not mocks; they are reference implementations of the contract and part of the test suite.
+
+## 7. Pillar 3 — Investigation and verification runtime
+
+- The Investigation service implements the state machine in [DOMAIN_MODEL.md §6](DOMAIN_MODEL.md#6-investigation-lifecycle-state-machine) with guards evaluated in code (deterministic) and authorisation checks per transition.
+- The Verification service subscribes to `ActionClaimed` and to scheduled triggers; it resolves the verification requirement's predicate into a read-back or an attestation task; it enforces independence rules by comparing actor identities and source identities; it writes `VerificationResult` and, for read-backs, records the observed fact into Memory via the normal fact path (so verification evidence is also memory).
+- Approvals capture a **decision package snapshot**: the set of evidence and summary rendered to the approver at decision time, stored as Evidence, so that later changes to memory cannot retroactively alter what the approver saw.
+
+## 8. Platform services
+
+| Service | Design |
+|---|---|
+| **Authorisation** | Policy decision point evaluating (actor, action, resource, context) with tenant-scoped RBAC and attribute conditions (impact class, scope). Policies as data, versioned. See [SECURITY_AND_TRUST.md §5](SECURITY_AND_TRUST.md#5-authorisation-model) and ADR-011. |
+| **Audit log** | Append-only table per tenant with sequence number and hash chain (`hash = H(prev_hash ‖ record)`); periodic anchor hashes exported to customer-controlled storage (ADR-006). Verification tool recomputes the chain. |
+| **Jobs and outbox** | Transactional outbox pattern: domain writes and outbox rows commit together; a dispatcher publishes to a durable queue; workers process with idempotency keys. Initial queue is database-backed; a dedicated broker is introduced when throughput requires (ADR-005). |
+| **Model-provider abstraction** | Interface `invoke(templateId, templateVersion, context, constraints) → structured output + trace`. Providers configured per tenant. Stub provider for CI. |
+| **Tenant and config** | Tenant registry; isolation tier (pooled with RLS by default, dedicated database for an upper tier, ADR-012); retention and AI policy per tenant. |
+| **Observability** | Traces span connector → memory → rule → AI → investigation with tenant and correlation IDs; metrics for latency (NFR-04/05), rule evaluation counts, finding rates, verification outcomes, AI cost and citation rejection rate; structured logs with PII redaction. |
+
+## 9. Deployment view
+
+```mermaid
+flowchart LR
+  subgraph Region["Cloud region (per data-residency choice)"]
+    LB[Load balancer / WAF]
+    subgraph App["Application tier (stateless, autoscaled)"]
+      API1[API + UI backend]
+      WRK[Workers: ingestion, rules, AI, verification, scheduler]
+    end
+    subgraph DataTier["Data tier"]
+      PGP[(Primary relational DB<br/>pooled tenants, RLS)]
+      PGD[(Dedicated DBs<br/>upper-tier tenants)]
+      OBJ[(Object store)]
+      KMS[(KMS / secrets)]
+    end
+    MON[Telemetry backend]
+  end
+  Internet((Customers and connectors)) --> LB --> API1
+  API1 --> PGP
+  API1 --> PGD
+  WRK --> PGP
+  WRK --> PGD
+  WRK --> OBJ
+  API1 --> KMS
+  WRK --> KMS
+  App --> MON
+  WRK <--> ModelProviders((Model providers<br/>via abstraction))
+```
+
+- Single-region per tenant; regions added per residency demand (NFR-13).
+- Stateless app tier; all state in the data tier.
+- Workers are Java processes from the same Spring Boot codebase with different entrypoints, so module boundaries remain in-process until extraction is justified.
+- Cloud provider is not fixed in Phase 1 (ADR-013); the design uses only commodity services (managed relational DB, object storage, KMS, queue) available from all major providers.
+
+## 10. Data flow and consistency
+
+- **Ingestion is the only writer of `observed` facts** (through Memory's API). Verification read-backs go through ingestion so that verification evidence and memory stay consistent.
+- **Rules read a consistent snapshot** (transaction-time cut) so that evaluation is reproducible.
+- **AI reads, never writes domain facts.** It writes `Enrichment` and `inferred` conclusions explicitly marked as such.
+- **Investigations are strongly consistent** within the relational store; cross-module effects (e.g., outcome → memory update) go through the outbox and are eventually consistent within seconds, with idempotent handlers.
+
+## 11. Cross-cutting: explainability trace
+
+Every finding and enrichment can render a trace tree:
+
+```
+Finding F-123 (R-ACCESS-001 v3, severity high)
+├── RuleEvaluation RE-9 at 2026-03-10T09:02Z
+│   ├── input Fact f-1 Person E.employment_status=terminated (observed, HRIS, event ev-77)
+│   ├── input Fact f-2 Person E holds IdentityAccount A (derived, resolution conf=high)
+│   ├── input Fact f-3 A.enabled=true (observed, IdP read-back, snapshot S1 09:01Z)
+│   └── linked Control C-AC-07, Obligation O-SOX-302, Risk R-12 (GRC import 2026-01-15)
+└── Enrichment EN-4 (provider X, model vY, template consequence/v2)
+    ├── "A grants access to Asset X (critical)" → cites f-5, f-6
+    ├── "E held privileged role until 2026-03-09" → cites f-7
+    ├── "2 similar findings in last 90 days" → cites F-88, F-101
+    └── hypothesis: "HR→IdP sync lag; check connector health" (uncited)
+```
+
+## 12. Technical risks and trade-offs
+
+| ID | Risk / trade-off | Mitigation |
+|---|---|---|
+| TR-01 | **Bitemporal complexity** leaks into every query and bug surface. | Encapsulate in Memory module; single query API with explicit modes; property-based tests on supersession invariants. |
+| TR-02 | **Entity resolution errors** cause wrong findings (false positives harm trust). | Confidence-gated: low confidence → review finding, not access finding (OQ-D3); human-confirmed matches stored as asserted facts. |
+| TR-03 | **Fact-table growth** (every attribute change is a row). | Partition by tenant and time; materialised current-state views; retention tiers; measured at pilot scale (NFR-06). |
+| TR-04 | **Rule language expressiveness vs safety.** | Non-Turing-complete declarative rules + named rule functions in code; replay testing. |
+| TR-05 | **AI hallucination or uncited claims.** | Structured output with mandatory citations; post-validation rejects uncited non-hypothesis statements; enrichment never affects severity or state. |
+| TR-06 | **Verification loops** (inconclusive forever). | Retry policy with escalation to human; connector health surfaced; approver-recorded substitution path. |
+| TR-07 | **Pooled multi-tenancy breach via a query bug.** | RLS at DB level as a second line; tenant context mandatory in every repository call; automated cross-tenant tests. |
+| TR-08 | **Modular monolith erodes into a ball of mud.** | Build-time boundary enforcement; module contract tests; extraction readiness review each phase. |
+| TR-09 | **Database-backed queue becomes a bottleneck.** | Outbox abstraction allows swapping to a broker; throughput thresholds defined in ADR-005. |
+| TR-10 | **Model-provider dependency** (pricing, deprecation, availability). | Abstraction with two providers and a stub; graceful degradation. |
+| TR-11 | **Connector brittleness** against real systems. | Contract-first with synthetic reference implementations; connector conformance suite; health and freshness as first-class data. |
+| TR-12 | **Write-back temptation** (customers want CONTINUUM to "just fix it"). | Explicit non-goal until Post-build Milestone 1 at the earliest; approval policy and audit mandatory when introduced. |
+
+## 13. What is deliberately not decided yet
+
+| Item | Reason | Decide by |
+|---|---|---|
+| Programming language / runtime | **Decided**: Java 21 + Spring Boot, PostgreSQL, Next.js + TypeScript frontend (ADR-010, Accepted). | Decided |
+| Cloud provider | Commodity services only; choice depends on design-partner residency and commercial factors. | Before Post-build Milestone 1 (Pilot Readiness and Hardening) |
+| Dedicated message broker | Not needed at pilot scale; outbox abstraction keeps the option. | When ADR-005 thresholds are reached |
+| Graph projection | Not needed for ≤3-hop queries. | When ADR-003 triggers are reached |
+| UI framework | **Decided**: Next.js + TypeScript as a separate client (ADR-010), introduced in Phase 4 for the minimal operator console. | Decided |
