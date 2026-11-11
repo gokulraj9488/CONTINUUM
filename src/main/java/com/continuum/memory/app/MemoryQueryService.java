@@ -1,0 +1,149 @@
+package com.continuum.memory.app;
+
+import com.continuum.memory.domain.ConflictView;
+import com.continuum.memory.domain.FactResolver;
+import com.continuum.memory.domain.FactView;
+import com.continuum.memory.domain.PointInTimeView;
+import com.continuum.memory.domain.StaleConclusion;
+import com.continuum.memory.domain.SupersessionView;
+import com.continuum.memory.persistence.EntityRepository;
+import com.continuum.memory.persistence.FactRepository;
+import com.continuum.platform.actor.CommandContext;
+import com.continuum.platform.authz.Action;
+import com.continuum.platform.authz.AuthorisationService;
+import com.continuum.platform.error.NotFoundException;
+import com.continuum.platform.error.ValidationException;
+import com.continuum.platform.tenancy.TenantTransactions;
+import com.continuum.platform.time.TimeSupport;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+
+/**
+ * Point-in-time reconstruction (WP7). Two independent time axes:
+ *
+ * <ul>
+ *   <li>valid time: what was true in the world at an instant;
+ *   <li>known time: what CONTINUUM had recorded, and not yet superseded, at an instant.
+ * </ul>
+ *
+ * The modes name the useful combinations. Every result states its mode and both instants so a reader can never
+ * mistake "as it was" for "as we knew it".
+ */
+@Service
+public class MemoryQueryService {
+
+  public enum Mode {
+    /** Now, as known now. */
+    CURRENT,
+    /** As the world was at T, using everything we know now (including what we learned later). */
+    WORLD_AT,
+    /** As we believed it at T about T: what an auditor means by "what did you know then". */
+    KNEW_AT,
+    /** Explicit valid time and explicit known time. */
+    AS_OF
+  }
+
+  public record FactDetail(
+      FactView fact,
+      List<SupersessionView> supersessions,
+      List<ConflictView> conflicts,
+      List<UUID> dependsOn,
+      List<UUID> evidenceIds) {}
+
+  private final TenantTransactions transactions;
+  private final AuthorisationService authorisation;
+  private final EntityRepository entities;
+  private final FactRepository facts;
+  private final Clock clock;
+
+  public MemoryQueryService(
+      TenantTransactions transactions,
+      AuthorisationService authorisation,
+      EntityRepository entities,
+      FactRepository facts,
+      Clock clock) {
+    this.transactions = transactions;
+    this.authorisation = authorisation;
+    this.entities = entities;
+    this.facts = facts;
+    this.clock = clock;
+  }
+
+  public PointInTimeView query(
+      CommandContext ctx,
+      UUID entityId,
+      Mode mode,
+      Instant validAtParam,
+      Instant knownAtParam,
+      boolean incoming) {
+    Instant now = TimeSupport.now(clock);
+    Instant validAt;
+    Instant knownAt;
+    switch (mode) {
+      case CURRENT -> {
+        validAt = now;
+        knownAt = now;
+      }
+      case WORLD_AT -> {
+        validAt = require(validAtParam, "validAt");
+        knownAt = now;
+      }
+      case KNEW_AT -> {
+        validAt = require(validAtParam, "validAt");
+        knownAt = validAt;
+      }
+      case AS_OF -> {
+        validAt = require(validAtParam, "validAt");
+        knownAt = require(knownAtParam, "knownAt");
+      }
+      default -> throw new IllegalStateException("unreachable");
+    }
+    Instant v = validAt;
+    Instant k = knownAt;
+    return transactions.executeReadOnly(
+        ctx.tenantId(),
+        () -> {
+          authorisation.require(ctx, Action.FACT_READ);
+          entities.find(entityId).orElseThrow(() -> new NotFoundException("Entity not found"));
+          List<FactView> rows = facts.pointInTime(entityId, incoming, v, k);
+          FactResolver.Resolution r = FactResolver.resolve(rows, k);
+          return new PointInTimeView(
+              entityId, mode.name(), v, k, r.entries(), r.superseded(), r.learnedLater());
+        });
+  }
+
+  public FactDetail factDetail(CommandContext ctx, UUID factId) {
+    return transactions.executeReadOnly(
+        ctx.tenantId(),
+        () -> {
+          authorisation.require(ctx, Action.FACT_READ);
+          FactView fact =
+              facts.findById(factId).orElseThrow(() -> new NotFoundException("Fact not found"));
+          return new FactDetail(
+              fact,
+              facts.supersessionsInvolving(factId),
+              facts.conflictsInvolving(factId),
+              facts.dependencies(factId),
+              facts.evidenceOf(factId));
+        });
+  }
+
+  public List<StaleConclusion> staleConclusions(CommandContext ctx, int limit) {
+    return transactions.executeReadOnly(
+        ctx.tenantId(),
+        () -> {
+          authorisation.require(ctx, Action.CONCLUSION_READ);
+          return facts.staleConclusions(Math.min(Math.max(limit, 1), 1_000));
+        });
+  }
+
+  private static Instant require(Instant value, String name) {
+    if (value == null) {
+      throw new ValidationException("PARAMETER_REQUIRED", "Parameter '" + name + "' is required for this mode");
+    }
+    return TimeSupport.truncate(value);
+  }
+}

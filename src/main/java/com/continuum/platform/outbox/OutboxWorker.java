@@ -1,0 +1,289 @@
+package com.continuum.platform.outbox;
+
+import com.continuum.platform.actor.Actor;
+import com.continuum.platform.actor.ActorType;
+import com.continuum.platform.actor.CommandContext;
+import com.continuum.platform.audit.AuditOutcome;
+import com.continuum.platform.authz.AuthorisationService;
+import com.continuum.platform.command.CommandRunner;
+import com.continuum.platform.config.ContinuumProperties;
+import com.continuum.platform.outbox.internal.OutboxWorkerRepository;
+import com.continuum.platform.tenancy.TenantContext;
+import com.continuum.platform.tenancy.TenantTransactions;
+import com.continuum.platform.time.TimeSupport;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.SmartLifecycle;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * Reliable background processing for the transactional outbox (ADR-005).
+ *
+ * <p>Delivery is at-least-once. Exactly-once <em>effect</em> comes from idempotent consumption: the handler runs
+ * in the same tenant transaction that records {@code (consumer, event)} in {@code processed_event}, so a
+ * redelivered event is recognised and skipped. A failed event is retried with exponential backoff and, after the
+ * configured number of attempts, parked as DEAD where it stays visible through the API and metrics.
+ *
+ * <p>Ordering per partition key holds for a single worker instance (documented limitation).
+ */
+@Component
+public class OutboxWorker implements SmartLifecycle {
+
+  private static final Logger log = LoggerFactory.getLogger(OutboxWorker.class);
+  static final String SYSTEM_SUBJECT = "system:continuum";
+
+  private final OutboxWorkerRepository repository;
+  private final CommandRunner runner;
+  private final AuthorisationService authorisation;
+  private final TenantTransactions transactions;
+  private final JdbcClient appJdbc;
+  private final ContinuumProperties.Outbox config;
+  private final Clock clock;
+  private final Map<String, OutboxHandler> handlers = new HashMap<>();
+  private final Map<UUID, Actor> systemActors = new ConcurrentHashMap<>();
+  private final Counter processed;
+  private final Counter failed;
+  private final Counter dead;
+  private final AtomicBoolean running = new AtomicBoolean(false);
+  private final AtomicBoolean polling = new AtomicBoolean(false);
+  private ScheduledExecutorService executor;
+
+  public OutboxWorker(
+      OutboxWorkerRepository repository,
+      CommandRunner runner,
+      AuthorisationService authorisation,
+      TenantTransactions transactions,
+      JdbcClient appJdbc,
+      ContinuumProperties properties,
+      Clock clock,
+      List<OutboxHandler> handlerBeans,
+      MeterRegistry meters) {
+    this.repository = repository;
+    this.runner = runner;
+    this.authorisation = authorisation;
+    this.transactions = transactions;
+    this.appJdbc = appJdbc;
+    this.config = properties.outbox();
+    this.clock = clock;
+    for (OutboxHandler h : handlerBeans) {
+      if (handlers.put(h.eventType(), h) != null) {
+        throw new IllegalStateException("More than one handler registered for event type " + h.eventType());
+      }
+    }
+    this.processed = meters.counter("continuum.outbox.processed");
+    this.failed = meters.counter("continuum.outbox.failed");
+    this.dead = meters.counter("continuum.outbox.dead");
+    meters.gauge("continuum.outbox.pending", this, w -> w.statusCount("PENDING"));
+    meters.gauge("continuum.outbox.dead.current", this, w -> w.statusCount("DEAD"));
+  }
+
+  private double statusCount(String status) {
+    try {
+      return repository.countsByStatus().getOrDefault(status, 0L);
+    } catch (RuntimeException e) {
+      return Double.NaN;
+    }
+  }
+
+  /**
+   * Claims and processes one batch. Returns the number of events claimed. Safe to call from tests; concurrent
+   * calls are collapsed so a batch is never processed by two overlapping polls of the same instance.
+   */
+  public int pollOnce() {
+    if (!polling.compareAndSet(false, true)) {
+      return 0;
+    }
+    try {
+      Instant now = TimeSupport.now(clock);
+      List<OutboxEvent> batch =
+          repository.claim(config.batchSize(), now, now.plus(config.lockDuration()));
+      for (OutboxEvent event : batch) {
+        process(event);
+      }
+      return batch.size();
+    } finally {
+      polling.set(false);
+    }
+  }
+
+  private void process(OutboxEvent event) {
+    OutboxHandler handler = handlers.get(event.eventType());
+    try {
+      if (handler == null) {
+        throw new IllegalStateException("No handler for event type " + event.eventType());
+      }
+      CommandContext ctx =
+          new CommandContext(event.tenantId(), systemActor(event.tenantId()), event.correlationId());
+      runner.execute(
+          ctx,
+          handler.commandType(),
+          scope -> {
+            scope.detail("outboxEventId", event.id());
+            scope.detail("eventType", event.eventType());
+            scope.detail("attempt", event.attempts());
+            authorisation.require(ctx, handler.requiredAction());
+            if (!markProcessed(handler.consumer(), event.id())) {
+              scope.outcome(AuditOutcome.DUPLICATE);
+              return null;
+            }
+            handler.handle(event, scope);
+            return null;
+          });
+      repository.markDone(event, TimeSupport.now(clock));
+      processed.increment();
+    } catch (RuntimeException e) {
+      handleFailure(event, e);
+    }
+  }
+
+  private boolean markProcessed(String consumer, UUID eventId) {
+    return appJdbc
+            .sql(
+                """
+                INSERT INTO platform.processed_event (tenant_id, consumer, event_id, processed_at)
+                VALUES (:tenant, :consumer, :event, :now)
+                ON CONFLICT DO NOTHING
+                """)
+            .param("tenant", TenantContext.require())
+            .param("consumer", consumer)
+            .param("event", eventId)
+            .param("now", TimeSupport.toDb(TimeSupport.now(clock)))
+            .update()
+        == 1;
+  }
+
+  private void handleFailure(OutboxEvent event, RuntimeException e) {
+    boolean exhausted = event.attempts() >= config.maxAttempts();
+    Duration backoff = config.retryBackoffBase().multipliedBy(1L << Math.min(event.attempts() - 1, 10));
+    Instant now = TimeSupport.now(clock);
+    try {
+      repository.markFailed(event, exhausted, now.plus(backoff), safeError(e));
+    } catch (RuntimeException updateFailure) {
+      log.error(
+          "Could not record failure of outbox event {} (tenant {}): {}",
+          event.id(),
+          event.tenantId(),
+          updateFailure.getClass().getSimpleName());
+    }
+    failed.increment();
+    if (exhausted) {
+      dead.increment();
+      log.error(
+          "Outbox event {} of type {} for tenant {} is DEAD after {} attempts: {}",
+          event.id(),
+          event.eventType(),
+          event.tenantId(),
+          event.attempts(),
+          safeError(e));
+    } else {
+      log.warn(
+          "Outbox event {} of type {} failed on attempt {}: {}",
+          event.id(),
+          event.eventType(),
+          event.attempts(),
+          safeError(e));
+    }
+  }
+
+  /** Class name and SQLState only. Exception messages can embed row values, so they are never stored. */
+  static String safeError(Throwable e) {
+    StringBuilder out = new StringBuilder(e.getClass().getSimpleName());
+    for (Throwable t = e; t != null; t = t.getCause()) {
+      if (t instanceof SQLException sql && sql.getSQLState() != null) {
+        out.append(" sqlstate=").append(sql.getSQLState());
+        break;
+      }
+    }
+    return out.toString();
+  }
+
+  private Actor systemActor(UUID tenantId) {
+    return systemActors.computeIfAbsent(
+        tenantId,
+        t ->
+            transactions.executeReadOnly(
+                t,
+                () -> {
+                  UUID id =
+                      appJdbc
+                          .sql(
+                              """
+                              SELECT id FROM platform.actor
+                               WHERE tenant_id = :tenant AND subject = :subject AND actor_type = 'SYSTEM'
+                              """)
+                          .param("tenant", t)
+                          .param("subject", SYSTEM_SUBJECT)
+                          .query((rs, i) -> rs.getObject("id", UUID.class))
+                          .single();
+                  return new Actor(id, ActorType.SYSTEM, SYSTEM_SUBJECT);
+                }));
+  }
+
+  @Override
+  public void start() {
+    if (!running.compareAndSet(false, true)) {
+      return;
+    }
+    executor =
+        Executors.newSingleThreadScheduledExecutor(
+            r -> {
+              Thread t = new Thread(r, "continuum-outbox-worker");
+              t.setDaemon(true);
+              return t;
+            });
+    executor.scheduleWithFixedDelay(
+        () -> {
+          try {
+            pollOnce();
+          } catch (RuntimeException e) {
+            log.error("Outbox poll failed: {}", e.getClass().getSimpleName());
+          }
+        },
+        0,
+        config.pollInterval().toMillis(),
+        TimeUnit.MILLISECONDS);
+  }
+
+  @Override
+  public void stop() {
+    if (!running.compareAndSet(true, false)) {
+      return;
+    }
+    executor.shutdown();
+    try {
+      if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
+        executor.shutdownNow();
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      executor.shutdownNow();
+    }
+  }
+
+  @Override
+  public boolean isRunning() {
+    return running.get();
+  }
+
+  /** The worker is started automatically only when enabled by configuration; tests start it explicitly. */
+  @Override
+  public boolean isAutoStartup() {
+    return config.workerEnabled();
+  }
+}

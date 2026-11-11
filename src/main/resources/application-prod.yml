@@ -1,0 +1,30 @@
+# Production profile. Every credential and endpoint is required from the environment; there are no defaults,
+# so a misconfigured deployment fails to start instead of running with weak settings.
+spring:
+  flyway:
+    url: ${CONTINUUM_DB_URL}
+    user: ${CONTINUUM_DB_OWNER_USER}
+    password: ${CONTINUUM_DB_OWNER_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${CONTINUUM_OIDC_ISSUER_URI}
+
+continuum:
+  database:
+    app:
+      url: ${CONTINUUM_DB_URL}
+      username: ${CONTINUUM_DB_APP_USER}
+      password: ${CONTINUUM_DB_APP_PASSWORD}
+    worker:
+      url: ${CONTINUUM_DB_URL}
+      username: ${CONTINUUM_DB_WORKER_USER}
+      password: ${CONTINUUM_DB_WORKER_PASSWORD}
+  security:
+    public-api-docs: false
+
+logging:
+  structured:
+    format:
+      console: logstash

@@ -1,0 +1,32 @@
+# Local development profile. Credentials and the token verification key come from the environment.
+# See .env.example and docs/PHASE2_IMPLEMENTATION.md.
+spring:
+  flyway:
+    url: ${CONTINUUM_DB_URL:jdbc:postgresql://localhost:5432/continuum}
+    user: continuum_owner
+    password: ${CONTINUUM_DB_OWNER_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Path to a PEM public key used to verify local development tokens (no identity provider needed).
+          public-key-location: ${CONTINUUM_OIDC_PUBLIC_KEY_LOCATION}
+
+continuum:
+  database:
+    app:
+      url: ${CONTINUUM_DB_URL:jdbc:postgresql://localhost:5432/continuum}
+      username: continuum_app
+      password: ${CONTINUUM_DB_APP_PASSWORD}
+    worker:
+      url: ${CONTINUUM_DB_URL:jdbc:postgresql://localhost:5432/continuum}
+      username: continuum_worker
+      password: ${CONTINUUM_DB_WORKER_PASSWORD}
+  security:
+    public-api-docs: true
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%X{correlationId:-}] [tenant=%X{tenantId:-}] %logger{36} - %msg%n"
+  level:
+    com.continuum: DEBUG

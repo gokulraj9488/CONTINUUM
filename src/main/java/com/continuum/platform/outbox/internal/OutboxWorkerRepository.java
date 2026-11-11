@@ -1,0 +1,114 @@
+package com.continuum.platform.outbox.internal;
+
+import com.continuum.platform.outbox.OutboxEvent;
+import com.continuum.platform.time.TimeSupport;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * Outbox delivery state, accessed ONLY through the worker database role. That role can see every tenant's outbox
+ * rows and can update delivery-state columns of that one table, and nothing else.
+ */
+@Repository
+public class OutboxWorkerRepository {
+
+  private final JdbcClient jdbc;
+
+  public OutboxWorkerRepository(@Qualifier("workerJdbcClient") JdbcClient jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  /**
+   * Claims up to {@code batch} events: PENDING and due, or PROCESSING with an expired lease (a crashed
+   * worker). An event is not claimable while an earlier event with the same partition key is still pending or
+   * processing, which preserves per-partition order for a single worker instance.
+   */
+  public List<OutboxEvent> claim(int batch, Instant now, Instant lockedUntil) {
+    return jdbc.sql(
+            """
+            UPDATE platform.outbox o
+               SET status = 'PROCESSING', attempts = o.attempts + 1, locked_until = :lockedUntil
+             WHERE (o.tenant_id, o.id) IN (
+               SELECT c.tenant_id, c.id
+                 FROM platform.outbox c
+                WHERE ((c.status = 'PENDING' AND c.available_at <= :now)
+                       OR (c.status = 'PROCESSING' AND c.locked_until < :now))
+                  AND NOT EXISTS (
+                        SELECT 1 FROM platform.outbox p
+                         WHERE p.tenant_id = c.tenant_id
+                           AND p.partition_key = c.partition_key
+                           AND p.seq < c.seq
+                           AND p.status IN ('PENDING', 'PROCESSING'))
+                ORDER BY c.seq
+                LIMIT :batch
+                FOR UPDATE SKIP LOCKED)
+            RETURNING o.tenant_id, o.id, o.seq, o.aggregate_type, o.aggregate_id, o.event_type,
+                      o.partition_key, o.payload::text AS payload, o.correlation_id, o.attempts
+            """)
+        .param("now", TimeSupport.toDb(now))
+        .param("lockedUntil", TimeSupport.toDb(lockedUntil))
+        .param("batch", batch)
+        .query(
+            (rs, i) ->
+                new OutboxEvent(
+                    rs.getObject("tenant_id", UUID.class),
+                    rs.getObject("id", UUID.class),
+                    rs.getLong("seq"),
+                    rs.getString("aggregate_type"),
+                    rs.getString("aggregate_id"),
+                    rs.getString("event_type"),
+                    rs.getString("partition_key"),
+                    rs.getString("payload"),
+                    rs.getString("correlation_id"),
+                    rs.getInt("attempts")))
+        .list()
+        .stream()
+        .sorted(Comparator.comparingLong(OutboxEvent::seq))
+        .toList();
+  }
+
+  public void markDone(OutboxEvent event, Instant now) {
+    jdbc.sql(
+            """
+            UPDATE platform.outbox
+               SET status = 'DONE', processed_at = :now, locked_until = NULL, last_error = NULL
+             WHERE tenant_id = :tenant AND id = :id AND status = 'PROCESSING'
+            """)
+        .param("now", TimeSupport.toDb(now))
+        .param("tenant", event.tenantId())
+        .param("id", event.id())
+        .update();
+  }
+
+  /** Releases an event for retry at {@code retryAt}, or parks it as DEAD when attempts are exhausted. */
+  public void markFailed(OutboxEvent event, boolean dead, Instant retryAt, String safeError) {
+    jdbc.sql(
+            """
+            UPDATE platform.outbox
+               SET status = CASE WHEN :dead THEN 'DEAD' ELSE 'PENDING' END,
+                   available_at = :retryAt, locked_until = NULL, last_error = :error
+             WHERE tenant_id = :tenant AND id = :id AND status = 'PROCESSING'
+            """)
+        .param("dead", dead)
+        .param("retryAt", TimeSupport.toDb(retryAt))
+        .param("error", safeError)
+        .param("tenant", event.tenantId())
+        .param("id", event.id())
+        .update();
+  }
+
+  /** Cross-tenant counts by status, for operational metrics only. */
+  public Map<String, Long> countsByStatus() {
+    return jdbc.sql("SELECT status, count(*) AS n FROM platform.outbox GROUP BY status")
+        .query((rs, i) -> Map.entry(rs.getString("status"), rs.getLong("n")))
+        .list()
+        .stream()
+        .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+  }
+}

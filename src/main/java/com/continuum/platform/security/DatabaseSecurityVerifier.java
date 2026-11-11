@@ -1,0 +1,113 @@
+package com.continuum.platform.security;
+
+import com.continuum.platform.config.ContinuumProperties;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * Verifies, at startup and on every readiness probe, that the database privilege model the whole tenant
+ * isolation design depends on is actually in place for THIS application's connection:
+ *
+ * <ul>
+ *   <li>the role is neither a superuser nor BYPASSRLS, and owns no tables (owners are exempt from RLS unless
+ *       forced, and a misconfigured deployment using the owner or a superuser would silently disable isolation);
+ *   <li>every table carrying {@code tenant_id}, and the tenant registry, has row-level security enabled AND forced;
+ *   <li>the role holds no UPDATE, DELETE or TRUNCATE privilege on any table in the application schemas
+ *       (append-only enforcement). Erasure and outbox delivery go through other roles.
+ * </ul>
+ *
+ * With {@code continuum.startup.verify-database-roles=true} (the default) a violation stops the application.
+ */
+@Component
+@DependsOnDatabaseInitialization
+public class DatabaseSecurityVerifier implements ApplicationRunner {
+
+  private final JdbcClient jdbc;
+  private final boolean enforce;
+
+  public DatabaseSecurityVerifier(JdbcClient jdbc, ContinuumProperties properties) {
+    this.jdbc = jdbc;
+    this.enforce = properties.startup().verifyDatabaseRoles();
+  }
+
+  /** Returns human-readable violations; an empty list means the privilege model holds. */
+  public List<String> verify() {
+    List<String> violations = new ArrayList<>();
+
+    var role =
+        jdbc.sql("SELECT rolsuper, rolbypassrls, current_user AS name FROM pg_roles WHERE rolname = current_user")
+            .query((rs, i) -> new boolean[] {rs.getBoolean("rolsuper"), rs.getBoolean("rolbypassrls")})
+            .single();
+    if (role[0]) {
+      violations.add("application database role is a superuser");
+    }
+    if (role[1]) {
+      violations.add("application database role has BYPASSRLS");
+    }
+
+    long owned =
+        jdbc.sql(
+                """
+                SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname IN ('platform', 'memory') AND c.relkind IN ('r', 'p')
+                   AND pg_get_userbyid(c.relowner) = current_user
+                """)
+            .query(Long.class)
+            .single();
+    if (owned > 0) {
+      violations.add("application database role owns " + owned + " table(s)");
+    }
+
+    List<String> weak =
+        jdbc.sql(
+                """
+                SELECT n.nspname || '.' || c.relname
+                  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname IN ('platform', 'memory') AND c.relkind IN ('r', 'p')
+                   AND (c.relname = 'tenant'
+                        OR EXISTS (SELECT 1 FROM pg_attribute a
+                                    WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
+                   AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
+                 ORDER BY 1
+                """)
+            .query(String.class)
+            .list();
+    for (String table : weak) {
+      violations.add("row-level security is not enabled and forced on " + table);
+    }
+
+    List<String> mutable =
+        jdbc.sql(
+                """
+                SELECT n.nspname || '.' || c.relname
+                  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname IN ('platform', 'memory') AND c.relkind IN ('r', 'p')
+                   AND (has_table_privilege(c.oid, 'UPDATE') OR has_table_privilege(c.oid, 'DELETE')
+                        OR has_table_privilege(c.oid, 'TRUNCATE') OR has_any_column_privilege(c.oid, 'UPDATE'))
+                 ORDER BY 1
+                """)
+            .query(String.class)
+            .list();
+    for (String table : mutable) {
+      violations.add("application role can UPDATE, DELETE or TRUNCATE " + table);
+    }
+    return violations;
+  }
+
+  @Override
+  public void run(ApplicationArguments args) {
+    if (!enforce) {
+      return;
+    }
+    List<String> violations = verify();
+    if (!violations.isEmpty()) {
+      throw new IllegalStateException(
+          "Database security model violated; refusing to start: " + String.join("; ", violations));
+    }
+  }
+}
