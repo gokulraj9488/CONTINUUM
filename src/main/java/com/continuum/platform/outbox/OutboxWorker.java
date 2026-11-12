@@ -146,7 +146,7 @@ public final class OutboxWorker implements SmartLifecycle {
               scope.outcome(AuditOutcome.DUPLICATE);
               return null;
             }
-            handler.handle(event, scope);
+            handler.handle(event, scope, ctx);
             return null;
           });
       repository.markDone(event, TimeSupport.now(clock));

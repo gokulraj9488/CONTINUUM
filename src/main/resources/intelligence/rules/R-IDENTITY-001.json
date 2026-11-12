@@ -1,0 +1,18 @@
+{
+  "ruleKey": "R-IDENTITY-001",
+  "title": "An identity match needs human review",
+  "rootType": "IDENTITY_ACCOUNT",
+  "triggers": [
+    {"predicate": "account_identifier", "root": "self"},
+    {"predicate": "@match-decision", "root": "self"},
+    {"predicate": "holds", "root": "object"}
+  ],
+  "conditions": [
+    {"op": "function", "name": "entity_resolution_review_required", "version": "1"}
+  ],
+  "output": {
+    "findingType": "IDENTITY_MATCH_REVIEW_REQUIRED",
+    "severity": {"base": "LOW"},
+    "affected": ["root"]
+  }
+}

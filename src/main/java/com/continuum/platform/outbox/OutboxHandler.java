@@ -24,4 +24,13 @@ public interface OutboxHandler {
   Action requiredAction();
 
   void handle(OutboxEvent event, CommandScope scope);
+
+  /**
+   * Handlers that need to act as the internal system actor (read memory, write derived facts)
+   * override this variant. The default ignores the context.
+   */
+  default void handle(
+      OutboxEvent event, CommandScope scope, com.continuum.platform.actor.CommandContext ctx) {
+    handle(event, scope);
+  }
 }

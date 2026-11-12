@@ -1,0 +1,25 @@
+{
+  "ruleKey": "R-VENDOR-001",
+  "title": "Vendor contract ended while an integration is still active",
+  "rootType": "VENDOR",
+  "triggers": [
+    {"predicate": "contract_end", "root": "self"},
+    {"predicate": "provided_by", "root": "object"}
+  ],
+  "freshness": {"contract_end": "P90D"},
+  "conditions": [
+    {"op": "fact", "entity": "root", "predicate": "contract_end", "test": {"before": "EVALUATION_TIME"}},
+    {"op": "related", "bind": "assets", "from": "root", "predicate": "provided_by", "direction": "in"},
+    {"op": "related", "bind": "accounts", "from": "assets", "predicate": "grants_access_to", "direction": "in"},
+    {"op": "fact", "bind": "activeAccounts", "entity": "accounts", "predicate": "enabled", "test": {"eq": true}}
+  ],
+  "output": {
+    "findingType": "VENDOR_CONTRACT_ENDED_ACTIVE_INTEGRATION",
+    "severity": {"base": "HIGH"},
+    "affected": ["root", "assets"],
+    "consequence": [
+      {"name": "controls", "from": "assets", "predicate": "protects", "direction": "in", "unknownIfEmpty": "NO_CONTROL_LINKED"},
+      {"name": "risks", "from": "controls", "predicate": "mitigates", "direction": "out"}
+    ]
+  }
+}

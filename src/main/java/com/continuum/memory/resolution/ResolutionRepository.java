@@ -201,17 +201,21 @@ public class ResolutionRepository {
         .list();
   }
 
-  public int pendingReviewCountFor(UUID subjectEntityId) {
+  /** Proposals about the entity that were open at the given known time. */
+  public int pendingReviewCountFor(UUID subjectEntityId, Instant knownAt) {
     return jdbc.sql(
             """
             SELECT count(*) FROM memory.entity_match m
              WHERE m.tenant_id = :tenant AND m.subject_entity_id = :subject
                AND m.classification IN ('STRONG','AMBIGUOUS','WEAK')
+               AND m.recorded_at <= :known
                AND NOT EXISTS (SELECT 1 FROM memory.entity_match_decision d
-                                WHERE d.tenant_id = m.tenant_id AND d.match_id = m.match_id)
+                                WHERE d.tenant_id = m.tenant_id AND d.match_id = m.match_id
+                                  AND d.recorded_at <= :known)
             """)
         .param("tenant", tenant())
         .param("subject", subjectEntityId)
+        .param("known", TimeSupport.toDb(knownAt))
         .query(Integer.class)
         .single();
   }

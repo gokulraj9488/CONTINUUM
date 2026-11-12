@@ -1,0 +1,28 @@
+{
+  "ruleKey": "R-ACCESS-001",
+  "title": "Terminated person with an enabled identity account",
+  "rootType": "PERSON",
+  "triggers": [
+    {"predicate": "employment_status", "root": "self"},
+    {"predicate": "holds", "root": "self"},
+    {"predicate": "enabled", "root": {"via": "holds", "direction": "in"}}
+  ],
+  "freshness": {"enabled": "PT24H", "employment_status": "P7D"},
+  "conditions": [
+    {"op": "fact", "entity": "root", "predicate": "employment_status", "test": {"eq": "TERMINATED"}},
+    {"op": "related", "bind": "accounts", "from": "root", "predicate": "holds", "direction": "out"},
+    {"op": "fact", "bind": "enabledAccounts", "entity": "accounts", "predicate": "enabled", "test": {"eq": true}, "unknownIfMissing": true}
+  ],
+  "output": {
+    "findingType": "ACCESS_NOT_REVOKED",
+    "severity": {"base": "HIGH", "escalate": [{"entity": "enabledAccounts", "predicate": "privileged", "eq": true, "to": "CRITICAL"}]},
+    "affected": ["root", "enabledAccounts"],
+    "consequence": [
+      {"name": "assets", "from": "enabledAccounts", "predicate": "grants_access_to", "direction": "out", "unknownIfEmpty": "NO_ASSET_LINKED"},
+      {"name": "controls", "from": "assets", "predicate": "protects", "direction": "in", "unknownIfEmpty": "NO_CONTROL_LINKED"},
+      {"name": "risks", "from": "controls", "predicate": "mitigates", "direction": "out", "unknownIfEmpty": "NO_RISK_LINKED"},
+      {"name": "policies", "from": "controls", "predicate": "implements", "direction": "out"},
+      {"name": "obligations", "from": "policies", "predicate": "satisfies", "direction": "out", "unknownIfEmpty": "NO_OBLIGATION_LINKED"}
+    ]
+  }
+}

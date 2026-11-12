@@ -1,0 +1,26 @@
+{
+  "ruleKey": "R-ACCESS-002",
+  "title": "Privileged enabled account with no holder",
+  "rootType": "IDENTITY_ACCOUNT",
+  "triggers": [
+    {"predicate": "privileged", "root": "self"},
+    {"predicate": "enabled", "root": "self"},
+    {"predicate": "holds", "root": "object"}
+  ],
+  "freshness": {"enabled": "PT24H"},
+  "conditions": [
+    {"op": "fact", "entity": "root", "predicate": "privileged", "test": {"eq": true}},
+    {"op": "fact", "entity": "root", "predicate": "enabled", "test": {"eq": true}, "unknownIfMissing": true},
+    {"op": "related", "from": "root", "predicate": "holds", "direction": "in", "quantifier": "none"}
+  ],
+  "output": {
+    "findingType": "PRIVILEGED_ACCOUNT_WITHOUT_HOLDER",
+    "severity": {"base": "HIGH"},
+    "affected": ["root"],
+    "consequence": [
+      {"name": "assets", "from": "root", "predicate": "grants_access_to", "direction": "out", "unknownIfEmpty": "NO_ASSET_LINKED"},
+      {"name": "controls", "from": "assets", "predicate": "protects", "direction": "in", "unknownIfEmpty": "NO_CONTROL_LINKED"},
+      {"name": "risks", "from": "controls", "predicate": "mitigates", "direction": "out"}
+    ]
+  }
+}

@@ -25,11 +25,17 @@ public class StalenessHandler implements OutboxHandler {
   public static final String EVENT_TYPE = "memory.fact.superseded";
 
   private final FactRepository facts;
+  private final com.continuum.platform.outbox.OutboxPublisher outbox;
   private final JsonMapper json;
   private final Clock clock;
 
-  public StalenessHandler(FactRepository facts, JsonMapper json, Clock clock) {
+  public StalenessHandler(
+      FactRepository facts,
+      com.continuum.platform.outbox.OutboxPublisher outbox,
+      JsonMapper json,
+      Clock clock) {
     this.facts = facts;
+    this.outbox = outbox;
     this.json = json;
     this.clock = clock;
   }
@@ -63,6 +69,21 @@ public class StalenessHandler implements OutboxHandler {
         ((List<String>) payload.get("supersededFactIds")).stream().map(UUID::fromString).toList();
     int flagged =
         facts.flagStale(superseded, superseding, TimeSupport.now(clock), scope.commandId());
+    if (flagged > 0) {
+      // Announce the flagged conclusions so that whatever owns them can reassess them.
+      List<String> ids =
+          facts.conclusionsFlaggedBy(superseding, scope.commandId()).stream()
+              .map(UUID::toString)
+              .toList();
+      outbox.publish(
+          event.correlationId(),
+          "fact",
+          superseding.toString(),
+          "memory.conclusion.flagged",
+          event.partitionKey(),
+          Map.of("causeFactId", superseding.toString(), "conclusionFactIds", ids),
+          null);
+    }
     scope.detail("supersedingFactId", superseding);
     scope.detail("supersededCount", superseded.size());
     scope.detail("conclusionsFlagged", flagged);

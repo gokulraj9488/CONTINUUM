@@ -2,6 +2,8 @@ package com.continuum;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.continuum.integration.app.EventProvenanceService;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -135,4 +137,105 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage("org.h2..", "org.hsqldb..", "org.apache.derby..");
+
+  // ---- Phase 3 modules: integration and intelligence
+  // ------------------------------------------------------------------
+
+  @ArchTest
+  static final ArchRule platformAndMemoryDoNotKnowThePhase3Modules =
+      noClasses()
+          .that()
+          .resideInAnyPackage("com.continuum.platform..", "com.continuum.memory..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("com.continuum.integration..", "com.continuum.intelligence..")
+          .because(
+              "dependencies point from change intelligence and integration towards memory and platform");
+
+  @ArchTest
+  static final ArchRule integrationDoesNotDependOnIntelligence =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.integration..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.continuum.intelligence..")
+          .because("the two modules communicate through the outbox, not by calling each other");
+
+  @ArchTest
+  static final ArchRule intelligenceReachesIntegrationOnlyThroughEventProvenance =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.intelligence..")
+          .should()
+          .dependOnClassesThat(
+              JavaClass.Predicates.resideInAPackage("com.continuum.integration..")
+                  .and(
+                      JavaClass.Predicates.belongToAnyOf(
+                              EventProvenanceService.class, EventProvenanceService.EventRef.class)
+                          .negate()))
+          .because(
+              "SEC-24 and P3-AC-08: rule evaluation has no code path to raw payloads; the only integration"
+                  + " service it may use returns event identity and type, never payload");
+
+  @ArchTest
+  static final ArchRule newModulesUseOtherModulesThroughServicesNotPersistence =
+      noClasses()
+          .that()
+          .resideInAnyPackage("com.continuum.integration..", "com.continuum.intelligence..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.memory.persistence..", "com.continuum.platform..internal..");
+
+  @ArchTest
+  static final ArchRule phase3DomainPackagesArePure =
+      noClasses()
+          .that()
+          .resideInAnyPackage(
+              "com.continuum.integration.domain..", "com.continuum.intelligence.domain..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.integration.app..",
+              "com.continuum.integration.persistence..",
+              "com.continuum.integration.api..",
+              "com.continuum.intelligence.app..",
+              "com.continuum.intelligence.persistence..",
+              "com.continuum.intelligence.api..",
+              "org.springframework.jdbc..",
+              "org.springframework.web..",
+              "java.net.http..");
+
+  @ArchTest
+  static final ArchRule phase3ControllersNeverTouchPersistence =
+      noClasses()
+          .that()
+          .resideInAnyPackage("com.continuum.integration.api..", "com.continuum.intelligence.api..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.integration.persistence..",
+              "com.continuum.intelligence.persistence..",
+              "org.springframework.jdbc..",
+              "javax.sql..");
+
+  @ArchTest
+  static final ArchRule payloadCryptographyIsPrivateToIntegration =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("com.continuum.integration..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.continuum.integration.security..")
+          .because("only the integration module encrypts, decrypts or authenticates raw events");
+
+  @ArchTest
+  static final ArchRule secretsComeOnlyFromTheSecretProvider =
+      noClasses()
+          .that()
+          .resideInAnyPackage("com.continuum.integration..", "com.continuum.intelligence..")
+          .should()
+          .dependOnClassesThat()
+          .haveFullyQualifiedName("com.continuum.platform.secret.ConfiguredSecretProvider");
 }

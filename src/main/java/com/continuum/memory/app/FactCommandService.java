@@ -334,6 +334,9 @@ public class FactCommandService {
     recorded.put("factId", factId.toString());
     recorded.put("entityId", subject.id().toString());
     recorded.put("predicate", def.predicate());
+    if (object != null) {
+      recorded.put("objectEntityId", object.id().toString());
+    }
     recorded.put("basis", basis.name());
     recorded.put("validFrom", period.from().toString());
     recorded.put("recordedAt", recordedAt.toString());

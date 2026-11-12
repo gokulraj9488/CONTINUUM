@@ -542,6 +542,21 @@ public class FactRepository {
         .update();
   }
 
+  /** Conclusions flagged by one command for one cause, so the flagging can be announced. */
+  public List<UUID> conclusionsFlaggedBy(UUID causeFactId, UUID commandId) {
+    return jdbc.sql(
+            """
+            SELECT conclusion_fact_id FROM memory.conclusion_stale_flag
+             WHERE tenant_id = :tenant AND cause_fact_id = :cause AND command_id = :cmd
+             ORDER BY conclusion_fact_id
+            """)
+        .param("tenant", TenantContext.require())
+        .param("cause", causeFactId)
+        .param("cmd", commandId)
+        .query(UUID.class)
+        .list();
+  }
+
   // ---------------------------------------------------------------- mapping
 
   private static Instant instant(ResultSet rs, String column) throws SQLException {

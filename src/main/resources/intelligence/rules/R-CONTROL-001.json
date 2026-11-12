@@ -1,0 +1,24 @@
+{
+  "ruleKey": "R-CONTROL-001",
+  "title": "Control owner has left the organisation",
+  "rootType": "CONTROL",
+  "triggers": [
+    {"predicate": "control_owner", "root": "self"},
+    {"predicate": "employment_status", "root": {"via": "control_owner", "direction": "in"}}
+  ],
+  "freshness": {"employment_status": "P7D"},
+  "conditions": [
+    {"op": "related", "bind": "owners", "from": "root", "predicate": "control_owner", "direction": "out"},
+    {"op": "fact", "bind": "leavers", "entity": "owners", "predicate": "employment_status", "test": {"eq": "TERMINATED"}}
+  ],
+  "output": {
+    "findingType": "CONTROL_OWNER_LEFT",
+    "severity": {"base": "MEDIUM"},
+    "affected": ["root", "leavers"],
+    "consequence": [
+      {"name": "risks", "from": "root", "predicate": "mitigates", "direction": "out", "unknownIfEmpty": "NO_RISK_LINKED"},
+      {"name": "policies", "from": "root", "predicate": "implements", "direction": "out"},
+      {"name": "obligations", "from": "policies", "predicate": "satisfies", "direction": "out"}
+    ]
+  }
+}

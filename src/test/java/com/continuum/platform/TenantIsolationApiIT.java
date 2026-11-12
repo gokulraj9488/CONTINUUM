@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.continuum.integration.app.SourceSystemService;
 import com.continuum.integration.app.SourceSystemService.RegisterSource;
 import com.continuum.integration.security.WebhookAuthenticator;
+import com.continuum.intelligence.app.RuleService;
 import com.continuum.memory.app.FactCommandService.RecordFactCommand;
 import com.continuum.memory.domain.Basis;
 import com.continuum.memory.resolution.EntityMatchService;
@@ -60,6 +61,16 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
   @Autowired SourceSystemService sourceService;
   @Autowired EntityMatchService matchService;
   @Autowired TestSecretProvider secretProvider;
+  @Autowired RuleService ruleService;
+
+  private String aFindingId;
+  private String aEvaluationId;
+  private static final tools.jackson.databind.json.JsonMapper MAPPER =
+      tools.jackson.databind.json.JsonMapper.builder().build();
+  private static final String A_ONLY_RULE =
+      "{\"ruleKey\":\"R-A-ONLY\",\"rootType\":\"PERSON\",\"triggers\":[{\"predicate\":\"employment_status\",\"root\":\"self\"}],"
+          + "\"conditions\":[{\"op\":\"fact\",\"entity\":\"root\",\"predicate\":\"employment_status\",\"test\":{\"eq\":\"TERMINATED\"}}],"
+          + "\"output\":{\"findingType\":\"A_ONLY\",\"severity\":{\"base\":\"LOW\"}}}";
 
   private UUID aSourceId;
   private String aConnector;
@@ -169,6 +180,8 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
     // Phase 3 fixtures in tenant A: two sources, accepted events, a refused event, a proposed
     // match,
     // and a policy rollout record.
+    ruleService.installBuiltIns(aAdminCtx);
+    ruleService.createVersion(aAdminCtx, MAPPER.readTree(A_ONLY_RULE));
     CommandContext aHrisActor = source(a, "svc-int-hris-a", "hris-a");
     CommandContext aIdpActor = source(a, "svc-int-idp-a", "idp-a");
     aSourceId =
@@ -222,6 +235,15 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
       worker.pollOnce();
     }
     aMatchId = matchService.pending(aAnalystCtx, 10).get(0).matchId();
+    var aFindings = MAPPER.readTree(api.get(aAdmin, "/api/v1/intelligence/findings").body());
+    aFindingId = aFindings.get(0).get("findingId").asString();
+    aEvaluationId =
+        MAPPER
+            .readTree(api.get(aAdmin, "/api/v1/intelligence/findings/" + aFindingId).body())
+            .get("versions")
+            .get(0)
+            .get("evaluationId")
+            .asString();
     superuser()
         .sql(
             "insert into platform.policy_rollout (tenant_id, from_version, to_version, rules_added, reason, performed_by)"
@@ -592,10 +614,10 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
         () -> {
           Response r = api.get(bAdmin, "/api/v1/integration/rejections");
           assertThat(r.status()).isEqualTo(200);
-          assertThat(r.body()).doesNotContain("UNKNOWN_EVENT_TYPE");
+          assertThat(r.body()).doesNotContain("ATTRIBUTE_REQUIRED");
           assertThat(api.get(aAdmin, "/api/v1/integration/rejections").body())
               .as("control")
-              .contains("UNKNOWN_EVENT_TYPE");
+              .contains("ATTRIBUTE_REQUIRED");
           return null;
         });
 
@@ -635,6 +657,120 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
           assertThat(api.get(aAdmin, "/api/v1/platform/policy-rollouts").body())
               .as("control")
               .contains(marker);
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/intelligence/rules",
+        () -> {
+          Response r =
+              api.post(
+                  bAdmin,
+                  "/api/v1/intelligence/rules",
+                  A_ONLY_RULE.replace("R-A-ONLY", "R-B-ONLY"));
+          assertThat(r.status()).isEqualTo(201);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/rules").body())
+              .as("the victim's rules do not include the attacker's")
+              .doesNotContain("R-B-ONLY");
+          assertThat(
+                  api.post(bAnalyst, "/api/v1/intelligence/rules", "{\"ruleKey\":\"x\"}").status())
+              .as("an invalid document is refused")
+              .isEqualTo(400);
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/intelligence/rules/builtin",
+        () -> {
+          int before = api.get(aAdmin, "/api/v1/intelligence/rules").list().size();
+          assertThat(api.post(bAdmin, "/api/v1/intelligence/rules/builtin", null).status())
+              .isEqualTo(200);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/rules").list()).hasSize(before);
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/intelligence/rules",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/intelligence/rules");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain("R-A-ONLY");
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/rules").body())
+              .as("control")
+              .contains("R-A-ONLY");
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/intelligence/rules/{ruleKey}/versions/{version}",
+        () -> {
+          assertThat(api.get(bAdmin, "/api/v1/intelligence/rules/R-A-ONLY/versions/1").status())
+              .isEqualTo(404);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/rules/R-A-ONLY/versions/1").status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/intelligence/rules/{ruleKey}/versions/{version}/activation",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAdmin, "/api/v1/intelligence/rules/R-A-ONLY/versions/1/activation", null)
+                      .status())
+              .isEqualTo(404);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/rules/R-A-ONLY/versions/1").body())
+              .as("the victim's rule stayed inactive")
+              .contains("INACTIVE");
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/intelligence/rules/{ruleKey}/deactivation",
+        () -> {
+          assertThat(
+                  api.post(bAdmin, "/api/v1/intelligence/rules/R-A-ONLY/deactivation", null)
+                      .status())
+              .as("B never activated the victim's rule, and cannot see it")
+              .isEqualTo(404);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/rules/R-ACCESS-001/versions/1").body())
+              .as("the victim's rule is still active")
+              .contains("\"ACTIVE\"");
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/intelligence/findings",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/intelligence/findings");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain(aFindingId);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/findings").body())
+              .as("control")
+              .contains(aFindingId);
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/intelligence/findings/{findingId}",
+        () -> {
+          assertThat(api.get(bAdmin, "/api/v1/intelligence/findings/" + aFindingId).status())
+              .isEqualTo(404);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/findings/" + aFindingId).status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/intelligence/evaluations/{evaluationId}",
+        () -> {
+          assertThat(api.get(bAdmin, "/api/v1/intelligence/evaluations/" + aEvaluationId).status())
+              .isEqualTo(404);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/evaluations/" + aEvaluationId).status())
+              .as("control")
+              .isEqualTo(200);
           return null;
         });
     return c;

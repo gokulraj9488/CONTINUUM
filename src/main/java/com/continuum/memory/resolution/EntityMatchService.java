@@ -57,6 +57,7 @@ public class EntityMatchService {
   private final AuthorisationService authorisation;
   private final ResolutionRepository repository;
   private final FactCommandService facts;
+  private final com.continuum.platform.outbox.OutboxPublisher outbox;
   private final Clock clock;
 
   public EntityMatchService(
@@ -65,12 +66,14 @@ public class EntityMatchService {
       AuthorisationService authorisation,
       ResolutionRepository repository,
       FactCommandService facts,
+      com.continuum.platform.outbox.OutboxPublisher outbox,
       Clock clock) {
     this.runner = runner;
     this.transactions = transactions;
     this.authorisation = authorisation;
     this.repository = repository;
     this.facts = facts;
+    this.outbox = outbox;
     this.clock = clock;
   }
 
@@ -140,6 +143,17 @@ public class EntityMatchService {
               factId,
               now,
               scope.commandId());
+          outbox.publish(
+              ctx,
+              "entity.match",
+              matchId.toString(),
+              "memory.match.decided",
+              match.subjectEntityId().toString(),
+              java.util.Map.of(
+                  "matchId",
+                  matchId.toString(),
+                  "subjectEntityId",
+                  match.subjectEntityId().toString()));
           scope.detail("matchId", matchId);
           scope.detail("decision", decision);
           scope.detail("classification", match.classification());

@@ -155,8 +155,8 @@ public class EntityResolutionService {
             resolutionId));
   }
 
-  /** How many proposals about this entity still await a human decision. */
-  public int pendingReviewCount(UUID subjectEntityId) {
-    return repository.pendingReviewCountFor(subjectEntityId);
+  /** How many proposals about this entity awaited a human decision at the given known time. */
+  public int pendingReviewCount(UUID subjectEntityId, Instant knownAt) {
+    return repository.pendingReviewCountFor(subjectEntityId, knownAt);
   }
 }

@@ -26,14 +26,12 @@ import com.continuum.platform.authz.Action;
 import com.continuum.platform.command.CommandScope;
 import com.continuum.platform.outbox.OutboxEvent;
 import com.continuum.platform.outbox.OutboxHandler;
-import com.continuum.platform.outbox.OutboxPublisher;
 import com.continuum.platform.tenancy.TenantContext;
 import com.continuum.platform.time.TimeSupport;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -63,7 +61,6 @@ public class NormalisationHandler implements OutboxHandler {
   private final com.continuum.memory.app.MemoryQueryService queries;
   private final FactCommandService facts;
   private final EntityResolutionService resolution;
-  private final OutboxPublisher outbox;
   private final EnvelopeParser parser;
   private final JsonMapper json;
   private final Clock clock;
@@ -76,7 +73,6 @@ public class NormalisationHandler implements OutboxHandler {
       com.continuum.memory.app.MemoryQueryService queries,
       FactCommandService facts,
       EntityResolutionService resolution,
-      OutboxPublisher outbox,
       IntegrationProperties properties,
       JsonMapper json,
       Clock clock) {
@@ -87,7 +83,6 @@ public class NormalisationHandler implements OutboxHandler {
     this.queries = queries;
     this.facts = facts;
     this.resolution = resolution;
-    this.outbox = outbox;
     this.parser = new EnvelopeParser(json, properties.maxPayloadBytes());
     this.json = json;
     this.clock = clock;
@@ -173,18 +168,6 @@ public class NormalisationHandler implements OutboxHandler {
         mapping.mappingVersion(),
         now,
         scope.commandId());
-    Map<String, Object> payload =
-        Map.of(
-            "eventId", eventId.toString(),
-            "canonicalType", ev.type(),
-            "occurredAt", ev.occurredAt().toString());
-    outbox.publish(
-        factCtx,
-        "integration.event",
-        eventId.toString(),
-        "integration.event.normalised",
-        event.partitionKey(),
-        payload);
     scope.detail("status", status);
     scope.detail("factCount", w.ordinal);
   }

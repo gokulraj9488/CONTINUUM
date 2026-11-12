@@ -433,6 +433,36 @@ public class IntegrationRepository {
         .update();
   }
 
+  public record EventOfFact(
+      UUID eventId,
+      String canonicalType,
+      Instant occurredAt,
+      Instant receivedAt,
+      String sourceKey) {}
+
+  /** The accepted event a fact was derived from, if any. Carries no payload. */
+  public Optional<EventOfFact> eventOfFact(UUID factId) {
+    return jdbc.sql(
+            """
+            SELECT e.event_id, e.canonical_type, e.occurred_at, e.received_at, e.source_key
+              FROM integration.event_fact_link l
+              JOIN integration.raw_event e ON e.tenant_id = l.tenant_id AND e.event_id = l.event_id
+             WHERE l.tenant_id = :tenant AND l.fact_id = :fact
+             ORDER BY e.seq LIMIT 1
+            """)
+        .param("tenant", tenant())
+        .param("fact", factId)
+        .query(
+            (rs, i) ->
+                new EventOfFact(
+                    rs.getObject(1, UUID.class),
+                    rs.getString(2),
+                    rs.getObject(3, java.time.OffsetDateTime.class).toInstant(),
+                    rs.getObject(4, java.time.OffsetDateTime.class).toInstant(),
+                    rs.getString(5)))
+        .optional();
+  }
+
   public List<UUID> factsOfEvent(UUID eventId) {
     return jdbc.sql(
             "SELECT fact_id FROM integration.event_fact_link"

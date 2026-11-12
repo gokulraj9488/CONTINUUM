@@ -1,0 +1,65 @@
+package com.continuum;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/**
+ * P3-AC-08, static half: no source file of the intelligence package may mention the raw event
+ * store, the payload column, the cipher or the integration schema in any string, comment or
+ * identifier. (The architecture test covers class dependencies; this covers SQL text, which no
+ * class dependency would reveal.) The runtime half is the Snapshot interface test in
+ * RuleEvaluatorTest and the audited raw-read endpoint test in EventIngestionIT.
+ */
+class NoRawPayloadAccessInIntelligenceTest {
+
+  private static final List<String> FORBIDDEN =
+      List.of(
+          "raw_event",
+          "payload_ciphertext",
+          "payload_nonce",
+          "PayloadCipher",
+          "integration.event_",
+          "integration.source_",
+          "integration.connector_",
+          "FROM integration",
+          "JOIN integration");
+
+  @Test
+  void intelligenceSourcesNeverNameTheRawEventStoreOrItsCipher() throws IOException {
+    Path root = Path.of("src", "main", "java", "com", "continuum", "intelligence");
+    assertThat(root).exists();
+    try (Stream<Path> files = Files.walk(root)) {
+      List<Path> sources = files.filter(p -> p.toString().endsWith(".java")).toList();
+      assertThat(sources).as("intelligence sources found").hasSizeGreaterThan(10);
+      for (Path source : sources) {
+        String text = Files.readString(source, StandardCharsets.UTF_8);
+        for (String word : FORBIDDEN) {
+          assertThat(text).as(source + " must not contain '" + word + "'").doesNotContain(word);
+        }
+      }
+    }
+  }
+
+  @Test
+  void theOnlyIntegrationTypeIntelligenceImportsIsTheEventProvenanceService() throws IOException {
+    Path root = Path.of("src", "main", "java", "com", "continuum", "intelligence");
+    try (Stream<Path> files = Files.walk(root)) {
+      for (Path source : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+        for (String line : Files.readAllLines(source, StandardCharsets.UTF_8)) {
+          if (line.startsWith("import com.continuum.integration.")) {
+            assertThat(line)
+                .as(source.toString())
+                .startsWith("import com.continuum.integration.app.EventProvenanceService");
+          }
+        }
+      }
+    }
+  }
+}

@@ -146,6 +146,22 @@ public class MemoryQueryService {
     return facts.nextValidFromAfter(entityId, predicate, after);
   }
 
+  /** The type of an entity, for a caller inside a command. */
+  public java.util.Optional<String> entityTypeWithinCommand(CommandContext ctx, UUID entityId) {
+    authorisation.require(ctx, Action.ENTITY_READ);
+    return entities.find(entityId).map(e -> e.type());
+  }
+
+  /** Evidence attached to any of the facts, for a caller inside a command. Metadata ids only. */
+  public List<UUID> evidenceOfFactsWithinCommand(CommandContext ctx, List<UUID> factIds) {
+    authorisation.require(ctx, Action.FACT_READ);
+    java.util.LinkedHashSet<UUID> out = new java.util.LinkedHashSet<>();
+    for (UUID id : factIds) {
+      out.addAll(facts.evidenceOf(id));
+    }
+    return new java.util.ArrayList<>(out);
+  }
+
   public FactDetail factDetail(CommandContext ctx, UUID factId) {
     return transactions.executeReadOnly(
         ctx.tenantId(),

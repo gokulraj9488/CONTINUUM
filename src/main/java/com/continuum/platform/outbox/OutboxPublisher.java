@@ -35,6 +35,23 @@ public class OutboxPublisher {
       String eventType,
       String partitionKey,
       Map<String, Object> payload) {
+    return publish(
+        ctx.correlationId(), aggregateType, aggregateId, eventType, partitionKey, payload, null);
+  }
+
+  /**
+   * Publishes an event that becomes deliverable at {@code availableAt} (or at once when null). A
+   * delayed event is how a time condition (a grace period, a contract end date) is evaluated later
+   * without a separate scheduler.
+   */
+  public UUID publish(
+      String correlationId,
+      String aggregateType,
+      String aggregateId,
+      String eventType,
+      String partitionKey,
+      Map<String, Object> payload,
+      Instant availableAt) {
     UUID tenant = TenantContext.require();
     UUID id = UUID.randomUUID();
     Instant now = TimeSupport.now(clock);
@@ -45,7 +62,7 @@ public class OutboxPublisher {
                correlation_id, created_at, available_at)
             VALUES
               (:tenant, :id, :aggregateType, :aggregateId, :eventType, :partitionKey, CAST(:payload AS jsonb),
-               :correlationId, :now, :now)
+               :correlationId, :now, :available)
             """)
         .param("tenant", tenant)
         .param("id", id)
@@ -54,8 +71,9 @@ public class OutboxPublisher {
         .param("eventType", eventType)
         .param("partitionKey", partitionKey)
         .param("payload", json.writeValueAsString(payload))
-        .param("correlationId", ctx.correlationId())
+        .param("correlationId", correlationId)
         .param("now", TimeSupport.toDb(now))
+        .param("available", TimeSupport.toDb(availableAt != null ? availableAt : now))
         .update();
     return id;
   }
