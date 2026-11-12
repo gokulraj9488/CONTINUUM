@@ -1,0 +1,132 @@
+## Environment
+Date: 2026-11-12T05:42:27.732731Z
+OS: Windows 11 10.0, Java 21.0.11
+CPU threads available to the JVM: 12, JVM max heap: 1886 MB
+PostgreSQL server_version = 16.4
+PostgreSQL shared_buffers = 128MB
+PostgreSQL work_mem = 4MB
+PostgreSQL max_connections = 100
+PostgreSQL effective_cache_size = 4GB
+PostgreSQL synchronous_commit = on
+PostgreSQL wal_level = replica
+PostgreSQL max_wal_size = 1GB
+Database role used by the application: continuum_app (non-owner, non-superuser). Outbox: one worker instance, batch 100, driven in mode 'drain'.
+
+### Phase: steady state at the NFR-06 mean rate (10 tenants x 1.157 events/s)
+Planned requests: 41667 (accepted 40252, duplicate 1056, rejected as invalid 359, errors 0)
+Send phase: 3600.0 s  ->  11.18 events/s accepted (966057 events/day equivalent)
+Backlog after the last request took 0.6 s to drain; end-to-end sustained: 11.18 events/s (965909/day)
+Average per tenant at the NFR-06 mean: 1.16 events/s; measured per-tenant mean over the run: 1.12 events/s for 10 tenants
+HTTP accept latency (ms)                       n=41667  p50=    25.54  p95=    35.12  p99=    42.87  max=   221.19
+Outbox lag: age of oldest due event (s)        n=3527   p50=     0.13  p95=     0.47  p99=     0.74  max=     1.82
+Outbox queue depth (events)                    n=3527   p50=     4.00  p95=    13.00  p99=    18.00  max=    32.00
+Queue depth and lag over time (60 equal windows of the run, max in each window):
+  window  1: depth<=12 lag<=0.4s
+  window  2: depth<=11 lag<=0.5s
+  window  3: depth<=12 lag<=0.7s
+  window  4: depth<=11 lag<=0.5s
+  window  5: depth<=16 lag<=0.9s
+  window  6: depth<=11 lag<=0.5s
+  window  7: depth<=32 lag<=1.8s
+  window  8: depth<=15 lag<=0.4s
+  window  9: depth<=16 lag<=0.6s
+  window 10: depth<=13 lag<=0.6s
+  window 11: depth<=16 lag<=0.6s
+  window 12: depth<=17 lag<=0.6s
+  window 13: depth<=20 lag<=0.8s
+  window 14: depth<=17 lag<=0.9s
+  window 15: depth<=12 lag<=0.5s
+  window 16: depth<=14 lag<=0.6s
+  window 17: depth<=15 lag<=0.6s
+  window 18: depth<=17 lag<=0.8s
+  window 19: depth<=19 lag<=0.7s
+  window 20: depth<=13 lag<=0.5s
+  window 21: depth<=12 lag<=0.5s
+  window 22: depth<=11 lag<=0.5s
+  window 23: depth<=25 lag<=1.0s
+  window 24: depth<=17 lag<=0.9s
+  window 25: depth<=14 lag<=0.4s
+  window 26: depth<=16 lag<=0.6s
+  window 27: depth<=19 lag<=0.6s
+  window 28: depth<=21 lag<=0.8s
+  window 29: depth<=13 lag<=0.4s
+  window 30: depth<=10 lag<=0.4s
+  window 31: depth<=16 lag<=1.0s
+  window 32: depth<=16 lag<=0.6s
+  window 33: depth<=23 lag<=0.9s
+  window 34: depth<=15 lag<=0.5s
+  window 35: depth<=17 lag<=0.8s
+  window 36: depth<=15 lag<=0.4s
+  window 37: depth<=27 lag<=1.2s
+  window 38: depth<=18 lag<=0.6s
+  window 39: depth<=14 lag<=0.5s
+  window 40: depth<=19 lag<=0.8s
+  window 41: depth<=18 lag<=0.6s
+  window 42: depth<=15 lag<=0.5s
+  window 43: depth<=19 lag<=1.0s
+  window 44: depth<=16 lag<=0.5s
+  window 45: depth<=18 lag<=0.5s
+  window 46: depth<=29 lag<=1.2s
+  window 47: depth<=25 lag<=1.1s
+  window 48: depth<=18 lag<=0.6s
+  window 49: depth<=19 lag<=0.7s
+  window 50: depth<=18 lag<=1.0s
+  window 51: depth<=22 lag<=0.7s
+  window 52: depth<=26 lag<=0.7s
+  window 53: depth<=23 lag<=0.8s
+  window 54: depth<=17 lag<=0.7s
+  window 55: depth<=20 lag<=0.8s
+  window 56: depth<=28 lag<=1.2s
+  window 57: depth<=15 lag<=0.7s
+  window 58: depth<=30 lag<=1.4s
+  window 59: depth<=17 lag<=0.7s
+  window 60: depth<=12 lag<=0.7s
+
+Events stored: 40252   Facts created: 63960   Outbox rows: 144425   Audit records: 186092
+**Facts per accepted event (all facts, including derived finding conclusions): 1.589**
+Facts linked to events by the mapping: 67343 (1.557 per event; the rest are derived conclusions and links created by resolution)
+Facts per event by canonical type (mapped facts only):
+  identity.account.created                 events=2157    facts=8628    facts/event=4.000
+  identity.account.entitlement_changed     events=11115   facts=11117   facts/event=1.000
+  identity.account.state_changed           events=15800   facts=15800   facts/event=1.000
+  person.employment.changed                events=7231    facts=7231    facts/event=1.000
+  person.employment.started                events=2157    facts=10785   facts/event=5.000
+  person.employment.terminated             events=1792    facts=3584    facts/event=2.000
+Outbox rows per accepted event: 3.59   Audit records per accepted event: 4.62
+Database growth (bytes, incl. indexes), and per accepted event:
+  integration.raw_event                      39706624  (   986.5 per event)
+  integration.event_processing               21757952  (   540.5 per event)
+  integration.event_fact_link                12795904  (   317.9 per event)
+  memory.fact                                43384832  (  1077.8 per event)
+  memory.fact_supersession                   10764288  (   267.4 per event)
+  memory.entity                               1957888  (    48.6 per event)
+  memory.identity_key                         3350528  (    83.2 per event)
+  memory.entity_match                          811008  (    20.1 per event)
+  memory.conclusion_dependency                9101312  (   226.1 per event)
+  intelligence.evaluation                    36298752  (   901.8 per event)
+  intelligence.finding                        1400832  (    34.8 per event)
+  intelligence.finding_version               20144128  (   500.5 per event)
+  platform.outbox                            79953920  (  1986.3 per event)
+  platform.audit_record                     132202496  (  3284.4 per event)
+  platform.processed_event                   29573120  (   734.7 per event)
+  TOTAL of listed tables                    443203584  ( 11010.7 per event; 1050.1 MB per 100,000 events)
+Processing outcomes (events of the measured window):
+  NORMALISED = 43252
+Retries (outbox rows that needed more than one attempt): 0
+Dead outbox events: 0
+Rejected events recorded (metadata only): 359
+Event-to-finding latency, terminations (s)     n=1169   p50=     0.19  p95=     0.47  p99=     0.75  max=     1.19
+Event-to-normalised latency (s)                n=40252  p50=     0.07  p95=     0.20  p99=     0.33  max=     0.96
+Findings created: 2739
+Per-tenant events accepted (unequal shares on purpose):
+  t-93dd8410 = 14091
+  t-4b185c65 = 7081
+  t-2ea4ba70 = 4915
+  t-be0b54db = 3676
+  t-d877ba87 = 3109
+  t-5992f746 = 2674
+  t-fd02b0c0 = 2241
+  t-86a304a8 = 2020
+  t-8bc23823 = 1793
+  t-3b243f1f = 1652
+

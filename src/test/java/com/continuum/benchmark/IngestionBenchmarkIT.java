@@ -882,6 +882,7 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
     if (profile) {
       profileReport();
     }
+    integrityReport();
     Path out = Path.of("benchmark-output");
     Files.createDirectories(out);
     Files.writeString(
@@ -919,6 +920,49 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
               total / Math.max(1, done),
               ((Number) row.get("mean_exec_time")).doubleValue(),
               row.get("q")));
+    }
+  }
+
+  /** Whole-database checks after the run: nothing lost, nothing doubled, nothing crossed. */
+  private void integrityReport() {
+    say("");
+    say("### Integrity checks after the run (each must be 0)");
+    record Check(String name, String sql) {}
+    List<Check> checks =
+        List.of(
+            new Check(
+                "events whose latest processing status is still RECEIVED or RETRYING (lost or stuck)",
+                "select count(*) from (select distinct on (tenant_id, event_id) status from integration.event_processing order by tenant_id, event_id, seq desc) s where status in ('RECEIVED', 'RETRYING')"),
+            new Check(
+                "events stored with no processing record at all",
+                "select count(*) from integration.raw_event r where not exists (select 1 from integration.event_processing p where p.tenant_id = r.tenant_id and p.event_id = r.event_id)"),
+            new Check(
+                "outbox rows not DONE (pending, processing or dead)",
+                "select count(*) from platform.outbox where status <> 'DONE'"),
+            new Check(
+                "outbox rows that needed more than one attempt",
+                "select count(*) from platform.outbox where attempts > 1"),
+            new Check(
+                "duplicate events (same tenant, source and dedup key)",
+                "select count(*) from (select 1 from integration.raw_event group by tenant_id, source_id, dedup_key having count(*) > 1) d"),
+            new Check(
+                "duplicate findings (two first episodes for the same root, rule and type)",
+                "select count(*) from (select 1 from intelligence.finding where episode = 1 group by tenant_id, root_entity_id, rule_key, finding_type having count(*) > 1) d"),
+            new Check(
+                "facts whose subject entity is not in the fact's own tenant",
+                "select count(*) from memory.fact f where not exists (select 1 from memory.entity e where e.tenant_id = f.tenant_id and e.id = f.subject_entity_id)"),
+            new Check(
+                "event-to-fact links whose fact is in another tenant than the event",
+                "select count(*) from integration.event_fact_link l join integration.raw_event r on r.tenant_id = l.tenant_id and r.event_id = l.event_id where not exists (select 1 from memory.fact f where f.tenant_id = r.tenant_id and f.fact_id = l.fact_id)"),
+            new Check(
+                "processed-event records with no outbox row of the same tenant (cross-tenant handling)",
+                "select count(*) from platform.processed_event p where not exists (select 1 from platform.outbox o where o.tenant_id = p.tenant_id and o.id = p.event_id)"),
+            new Check(
+                "ordering violations: an outbox row finished before an earlier row of the same tenant and partition",
+                "select count(*) from (select processed_at, lag(processed_at) over (partition by tenant_id, partition_key order by seq) prev from platform.outbox where status = 'DONE') x where prev > processed_at"));
+    for (Check c : checks) {
+      long n = scalar(c.sql());
+      say(String.format("  %-100s %d", c.name(), n));
     }
   }
 }

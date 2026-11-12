@@ -1,0 +1,1144 @@
+== 11:11:44
+broksforge-backend cpu=0.34% mem=475.5MiB / 3.508GiB
+broksforge-redis cpu=0.54% mem=7.77MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.61MiB / 3.508GiB
+java pid=10100 cpuSec=984 wsMB=7
+== 11:12:17
+vigorous_shamir cpu=5.93% mem=31.72MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.26% mem=475.8MiB / 3.508GiB
+broksforge-redis cpu=0.47% mem=7.953MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=33.06MiB / 3.508GiB
+java pid=524 cpuSec=53 wsMB=403
+java pid=3952 cpuSec=13 wsMB=219
+java pid=10100 cpuSec=984 wsMB=16
+== 11:12:50
+vigorous_shamir cpu=18.92% mem=49.11MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.19% mem=475.2MiB / 3.508GiB
+broksforge-redis cpu=2.99% mem=7.703MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.86MiB / 3.508GiB
+java pid=524 cpuSec=53 wsMB=267
+java pid=3952 cpuSec=47 wsMB=348
+java pid=10100 cpuSec=985 wsMB=8
+== 11:13:22
+vigorous_shamir cpu=20.77% mem=55.02MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=475.2MiB / 3.508GiB
+broksforge-redis cpu=0.33% mem=7.547MiB / 3.508GiB
+broksforge-postgres cpu=3.45% mem=33.36MiB / 3.508GiB
+java pid=524 cpuSec=53 wsMB=92
+java pid=3952 cpuSec=61 wsMB=327
+java pid=10100 cpuSec=985 wsMB=7
+== 11:13:55
+vigorous_shamir cpu=28.95% mem=61.04MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=475.3MiB / 3.508GiB
+broksforge-redis cpu=0.43% mem=7.73MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.99MiB / 3.508GiB
+java pid=524 cpuSec=53 wsMB=80
+java pid=3952 cpuSec=73 wsMB=334
+java pid=10100 cpuSec=985 wsMB=7
+== 11:14:27
+vigorous_shamir cpu=31.00% mem=69.54MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.28% mem=475.4MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=7.277MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.83MiB / 3.508GiB
+java pid=524 cpuSec=53 wsMB=72
+java pid=3952 cpuSec=80 wsMB=290
+java pid=10100 cpuSec=985 wsMB=7
+== 11:15:00
+vigorous_shamir cpu=29.25% mem=73.92MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=3.42% mem=475.8MiB / 3.508GiB
+broksforge-redis cpu=0.39% mem=7.945MiB / 3.508GiB
+broksforge-postgres cpu=0.02% mem=32.75MiB / 3.508GiB
+java pid=524 cpuSec=53 wsMB=65
+java pid=3952 cpuSec=86 wsMB=285
+java pid=10100 cpuSec=985 wsMB=7
+== 11:15:32
+vigorous_shamir cpu=28.51% mem=77.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=475.5MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=7.582MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.29MiB / 3.508GiB
+java pid=524 cpuSec=53 wsMB=49
+java pid=3952 cpuSec=93 wsMB=285
+java pid=10100 cpuSec=985 wsMB=7
+== 11:16:05
+vigorous_shamir cpu=29.71% mem=82.44MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=475.9MiB / 3.508GiB
+broksforge-redis cpu=0.36% mem=8.398MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.96MiB / 3.508GiB
+java pid=524 cpuSec=53 wsMB=47
+java pid=3952 cpuSec=98 wsMB=283
+java pid=10100 cpuSec=985 wsMB=8
+== 11:16:37
+vigorous_shamir cpu=37.68% mem=88.65MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=475.9MiB / 3.508GiB
+broksforge-redis cpu=0.36% mem=8.258MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.85MiB / 3.508GiB
+java pid=524 cpuSec=53 wsMB=41
+java pid=3952 cpuSec=104 wsMB=256
+java pid=10100 cpuSec=985 wsMB=21
+== 11:17:10
+vigorous_shamir cpu=27.53% mem=92.64MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=475.8MiB / 3.508GiB
+broksforge-redis cpu=0.39% mem=8.375MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.04MiB / 3.508GiB
+java pid=524 cpuSec=53 wsMB=39
+java pid=3952 cpuSec=110 wsMB=267
+java pid=10100 cpuSec=985 wsMB=21
+== 11:17:42
+vigorous_shamir cpu=28.99% mem=95.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.01% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=475.6MiB / 3.508GiB
+broksforge-redis cpu=0.40% mem=8.281MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.75MiB / 3.508GiB
+java pid=524 cpuSec=54 wsMB=38
+java pid=3952 cpuSec=117 wsMB=270
+java pid=10100 cpuSec=985 wsMB=21
+== 11:18:15
+vigorous_shamir cpu=38.98% mem=96.91MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.18% mem=476.2MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=8.336MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.23MiB / 3.508GiB
+java pid=524 cpuSec=54 wsMB=35
+java pid=3952 cpuSec=124 wsMB=268
+java pid=10100 cpuSec=985 wsMB=8
+== 11:18:47
+vigorous_shamir cpu=49.97% mem=100.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=475.8MiB / 3.508GiB
+broksforge-redis cpu=0.40% mem=8.207MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.02MiB / 3.508GiB
+java pid=524 cpuSec=54 wsMB=35
+java pid=3952 cpuSec=131 wsMB=266
+java pid=10100 cpuSec=985 wsMB=8
+== 11:19:20
+vigorous_shamir cpu=43.71% mem=102.2MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.18% mem=476.2MiB / 3.508GiB
+broksforge-redis cpu=0.36% mem=8.195MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.89MiB / 3.508GiB
+java pid=524 cpuSec=54 wsMB=35
+java pid=3952 cpuSec=137 wsMB=244
+java pid=10100 cpuSec=985 wsMB=7
+== 11:19:52
+vigorous_shamir cpu=43.14% mem=103.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.20% mem=476.4MiB / 3.508GiB
+broksforge-redis cpu=2.84% mem=8.07MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.92MiB / 3.508GiB
+java pid=524 cpuSec=54 wsMB=43
+java pid=3952 cpuSec=144 wsMB=248
+java pid=10100 cpuSec=985 wsMB=7
+== 11:20:25
+vigorous_shamir cpu=51.50% mem=121.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.24% mem=476.1MiB / 3.508GiB
+broksforge-redis cpu=0.42% mem=7.633MiB / 3.508GiB
+broksforge-postgres cpu=3.23% mem=33.48MiB / 3.508GiB
+java pid=524 cpuSec=54 wsMB=45
+java pid=3952 cpuSec=153 wsMB=441
+java pid=10100 cpuSec=985 wsMB=7
+== 11:20:57
+vigorous_shamir cpu=30.41% mem=131.1MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.20% mem=476.3MiB / 3.508GiB
+broksforge-redis cpu=0.46% mem=8.023MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=32.86MiB / 3.508GiB
+java pid=524 cpuSec=54 wsMB=49
+java pid=3952 cpuSec=162 wsMB=464
+java pid=10100 cpuSec=985 wsMB=8
+== 11:21:30
+vigorous_shamir cpu=39.93% mem=135.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.20% mem=476.4MiB / 3.508GiB
+broksforge-redis cpu=0.44% mem=7.898MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.73MiB / 3.508GiB
+java pid=524 cpuSec=54 wsMB=56
+java pid=3952 cpuSec=168 wsMB=441
+java pid=10100 cpuSec=985 wsMB=13
+== 11:22:02
+vigorous_shamir cpu=49.04% mem=147.2MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.18% mem=476.9MiB / 3.508GiB
+broksforge-redis cpu=0.41% mem=8.051MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.64MiB / 3.508GiB
+java pid=524 cpuSec=54 wsMB=40
+java pid=3952 cpuSec=176 wsMB=365
+java pid=10100 cpuSec=985 wsMB=12
+== 11:22:35
+vigorous_shamir cpu=30.99% mem=151.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.20% mem=477.1MiB / 3.508GiB
+broksforge-redis cpu=0.42% mem=7.777MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.82MiB / 3.508GiB
+java pid=524 cpuSec=54 wsMB=41
+java pid=3952 cpuSec=184 wsMB=447
+java pid=10100 cpuSec=985 wsMB=12
+== 11:23:07
+vigorous_shamir cpu=40.41% mem=155.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.20% mem=477.1MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=7.383MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.79MiB / 3.508GiB
+java pid=524 cpuSec=55 wsMB=42
+java pid=3952 cpuSec=190 wsMB=449
+java pid=10100 cpuSec=985 wsMB=11
+== 11:23:40
+vigorous_shamir cpu=38.33% mem=159.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.21% mem=477.6MiB / 3.508GiB
+broksforge-redis cpu=0.40% mem=7.242MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.71MiB / 3.508GiB
+java pid=524 cpuSec=55 wsMB=43
+java pid=3952 cpuSec=198 wsMB=450
+java pid=10100 cpuSec=985 wsMB=8
+== 11:24:12
+vigorous_shamir cpu=40.58% mem=163.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.18% mem=476.9MiB / 3.508GiB
+broksforge-redis cpu=0.47% mem=7.867MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.8MiB / 3.508GiB
+java pid=524 cpuSec=55 wsMB=42
+java pid=3952 cpuSec=207 wsMB=451
+java pid=10100 cpuSec=985 wsMB=8
+== 11:24:45
+vigorous_shamir cpu=52.05% mem=168.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.20% mem=477.4MiB / 3.508GiB
+broksforge-redis cpu=0.40% mem=7.773MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.97MiB / 3.508GiB
+java pid=524 cpuSec=55 wsMB=40
+java pid=3952 cpuSec=214 wsMB=377
+java pid=10100 cpuSec=985 wsMB=7
+== 11:25:18
+vigorous_shamir cpu=53.67% mem=180MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=7.57% mem=477.1MiB / 3.508GiB
+broksforge-redis cpu=0.43% mem=7.859MiB / 3.508GiB
+broksforge-postgres cpu=8.98% mem=32.76MiB / 3.508GiB
+java pid=524 cpuSec=55 wsMB=33
+java pid=3952 cpuSec=222 wsMB=306
+java pid=10100 cpuSec=985 wsMB=7
+== 11:25:51
+vigorous_shamir cpu=41.97% mem=182.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.18% mem=476.7MiB / 3.508GiB
+broksforge-redis cpu=0.36% mem=7.953MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.75MiB / 3.508GiB
+java pid=524 cpuSec=55 wsMB=29
+java pid=3952 cpuSec=232 wsMB=359
+java pid=10100 cpuSec=985 wsMB=7
+== 11:26:23
+vigorous_shamir cpu=48.50% mem=185.3MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.20% mem=477MiB / 3.508GiB
+broksforge-redis cpu=0.39% mem=8.137MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.09MiB / 3.508GiB
+java pid=524 cpuSec=55 wsMB=29
+java pid=3952 cpuSec=241 wsMB=364
+java pid=10100 cpuSec=985 wsMB=7
+== 11:26:55
+vigorous_shamir cpu=41.77% mem=194MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.19% mem=476.9MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=8.027MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.79MiB / 3.508GiB
+java pid=524 cpuSec=56 wsMB=25
+java pid=3952 cpuSec=249 wsMB=344
+java pid=10100 cpuSec=985 wsMB=6
+== 11:27:28
+vigorous_shamir cpu=37.44% mem=198.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.19% mem=477.3MiB / 3.508GiB
+broksforge-redis cpu=0.45% mem=7.914MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.71MiB / 3.508GiB
+java pid=524 cpuSec=56 wsMB=27
+java pid=3952 cpuSec=258 wsMB=351
+java pid=10100 cpuSec=985 wsMB=7
+== 11:28:01
+vigorous_shamir cpu=35.03% mem=199.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.21% mem=477.2MiB / 3.508GiB
+broksforge-redis cpu=0.41% mem=8.062MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.3MiB / 3.508GiB
+java pid=524 cpuSec=56 wsMB=28
+java pid=3952 cpuSec=264 wsMB=356
+java pid=10100 cpuSec=985 wsMB=7
+== 11:28:33
+vigorous_shamir cpu=39.78% mem=203.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.18% mem=477.2MiB / 3.508GiB
+broksforge-redis cpu=0.34% mem=7.691MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.69MiB / 3.508GiB
+java pid=524 cpuSec=56 wsMB=29
+java pid=3952 cpuSec=273 wsMB=362
+java pid=10100 cpuSec=985 wsMB=8
+== 11:29:06
+vigorous_shamir cpu=49.85% mem=208.3MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.22% mem=477MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=8.086MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.34MiB / 3.508GiB
+java pid=524 cpuSec=56 wsMB=28
+java pid=3952 cpuSec=280 wsMB=362
+java pid=10100 cpuSec=985 wsMB=8
+== 11:29:38
+vigorous_shamir cpu=38.26% mem=210.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.21% mem=477.1MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=7.789MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=33.25MiB / 3.508GiB
+java pid=524 cpuSec=56 wsMB=29
+java pid=3952 cpuSec=286 wsMB=363
+java pid=10100 cpuSec=985 wsMB=8
+== 11:30:11
+vigorous_shamir cpu=38.88% mem=215.8MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.20% mem=477MiB / 3.508GiB
+broksforge-redis cpu=0.41% mem=7.859MiB / 3.508GiB
+broksforge-postgres cpu=3.11% mem=32.73MiB / 3.508GiB
+java pid=524 cpuSec=56 wsMB=29
+java pid=3952 cpuSec=293 wsMB=364
+java pid=10100 cpuSec=985 wsMB=8
+== 11:30:43
+vigorous_shamir cpu=50.39% mem=219.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.22% mem=477.1MiB / 3.508GiB
+broksforge-redis cpu=0.43% mem=7.945MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.75MiB / 3.508GiB
+java pid=524 cpuSec=56 wsMB=29
+java pid=3952 cpuSec=300 wsMB=365
+java pid=10100 cpuSec=985 wsMB=8
+== 11:31:16
+vigorous_shamir cpu=48.49% mem=223MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.24% mem=477.3MiB / 3.508GiB
+broksforge-redis cpu=0.44% mem=7.641MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.76MiB / 3.508GiB
+java pid=524 cpuSec=56 wsMB=29
+java pid=3952 cpuSec=308 wsMB=364
+java pid=10100 cpuSec=985 wsMB=8
+== 11:31:48
+vigorous_shamir cpu=85.38% mem=227.4MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.32% mem=477.8MiB / 3.508GiB
+broksforge-redis cpu=6.86% mem=7.797MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.01MiB / 3.508GiB
+java pid=524 cpuSec=56 wsMB=29
+java pid=3952 cpuSec=316 wsMB=355
+java pid=10100 cpuSec=985 wsMB=8
+== 11:32:21
+vigorous_shamir cpu=40.62% mem=231.1MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.24% mem=477.6MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.68MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.86MiB / 3.508GiB
+java pid=524 cpuSec=56 wsMB=30
+java pid=3952 cpuSec=323 wsMB=353
+java pid=10100 cpuSec=985 wsMB=8
+== 11:32:53
+vigorous_shamir cpu=35.79% mem=231.1MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.25% mem=477.6MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=7.82MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.88MiB / 3.508GiB
+java pid=524 cpuSec=57 wsMB=28
+java pid=3952 cpuSec=330 wsMB=345
+java pid=10100 cpuSec=985 wsMB=8
+== 11:33:26
+vigorous_shamir cpu=38.52% mem=232.4MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.25% mem=477.8MiB / 3.508GiB
+broksforge-redis cpu=0.42% mem=7.957MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.81MiB / 3.508GiB
+java pid=524 cpuSec=57 wsMB=28
+java pid=3952 cpuSec=338 wsMB=349
+java pid=10100 cpuSec=985 wsMB=8
+== 11:33:58
+vigorous_shamir cpu=32.34% mem=232.1MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.26% mem=478MiB / 3.508GiB
+broksforge-redis cpu=0.55% mem=8.359MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.02MiB / 3.508GiB
+java pid=524 cpuSec=57 wsMB=28
+java pid=3952 cpuSec=346 wsMB=341
+java pid=10100 cpuSec=985 wsMB=8
+== 11:34:31
+vigorous_shamir cpu=46.22% mem=232.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.22% mem=478.4MiB / 3.508GiB
+broksforge-redis cpu=0.39% mem=7.816MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.71MiB / 3.508GiB
+java pid=524 cpuSec=57 wsMB=28
+java pid=3952 cpuSec=353 wsMB=352
+java pid=10100 cpuSec=985 wsMB=8
+== 11:35:03
+vigorous_shamir cpu=31.10% mem=232.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.27% mem=478.4MiB / 3.508GiB
+broksforge-redis cpu=0.51% mem=7.719MiB / 3.508GiB
+broksforge-postgres cpu=3.36% mem=32.46MiB / 3.508GiB
+java pid=524 cpuSec=57 wsMB=33
+java pid=3952 cpuSec=360 wsMB=353
+java pid=10100 cpuSec=985 wsMB=8
+== 11:35:36
+vigorous_shamir cpu=55.78% mem=233.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=480MiB / 3.508GiB
+broksforge-redis cpu=0.41% mem=7.363MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=32.42MiB / 3.508GiB
+java pid=524 cpuSec=57 wsMB=33
+java pid=3952 cpuSec=367 wsMB=352
+java pid=10100 cpuSec=985 wsMB=8
+== 11:36:08
+vigorous_shamir cpu=44.52% mem=236.2MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=479.9MiB / 3.508GiB
+broksforge-redis cpu=0.35% mem=7.457MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.84MiB / 3.508GiB
+java pid=524 cpuSec=57 wsMB=33
+java pid=3952 cpuSec=374 wsMB=355
+java pid=10100 cpuSec=985 wsMB=8
+== 11:36:41
+vigorous_shamir cpu=47.37% mem=236.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=480.1MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.695MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.48MiB / 3.508GiB
+java pid=524 cpuSec=57 wsMB=32
+java pid=3952 cpuSec=381 wsMB=354
+java pid=10100 cpuSec=985 wsMB=13
+== 11:37:13
+vigorous_shamir cpu=36.73% mem=239.1MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=479.8MiB / 3.508GiB
+broksforge-redis cpu=0.36% mem=7.547MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.92MiB / 3.508GiB
+java pid=524 cpuSec=58 wsMB=32
+java pid=3952 cpuSec=387 wsMB=350
+java pid=10100 cpuSec=985 wsMB=13
+== 11:37:46
+vigorous_shamir cpu=64.00% mem=239.1MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=479.9MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.16MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.93MiB / 3.508GiB
+java pid=524 cpuSec=58 wsMB=27
+java pid=3952 cpuSec=395 wsMB=353
+java pid=10100 cpuSec=985 wsMB=13
+== 11:38:18
+vigorous_shamir cpu=36.76% mem=241.2MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.18% mem=480MiB / 3.508GiB
+broksforge-redis cpu=0.40% mem=7.566MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=32.85MiB / 3.508GiB
+java pid=524 cpuSec=58 wsMB=27
+java pid=3952 cpuSec=401 wsMB=351
+java pid=10100 cpuSec=985 wsMB=13
+== 11:38:51
+vigorous_shamir cpu=55.81% mem=244.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=479.6MiB / 3.508GiB
+broksforge-redis cpu=3.65% mem=8.016MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.12MiB / 3.508GiB
+java pid=524 cpuSec=58 wsMB=27
+java pid=3952 cpuSec=407 wsMB=354
+java pid=10100 cpuSec=985 wsMB=12
+== 11:39:23
+vigorous_shamir cpu=38.80% mem=238.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=4.14% mem=480MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.848MiB / 3.508GiB
+broksforge-postgres cpu=0.04% mem=33.23MiB / 3.508GiB
+java pid=524 cpuSec=58 wsMB=27
+java pid=3952 cpuSec=414 wsMB=355
+java pid=10100 cpuSec=985 wsMB=9
+== 11:39:56
+vigorous_shamir cpu=36.58% mem=239MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=479.9MiB / 3.508GiB
+broksforge-redis cpu=0.36% mem=7.727MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.01MiB / 3.508GiB
+java pid=524 cpuSec=58 wsMB=26
+java pid=3952 cpuSec=421 wsMB=354
+java pid=10100 cpuSec=985 wsMB=8
+== 11:40:28
+vigorous_shamir cpu=33.12% mem=234.1MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=479.8MiB / 3.508GiB
+broksforge-redis cpu=0.44% mem=7.828MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.64MiB / 3.508GiB
+java pid=524 cpuSec=58 wsMB=27
+java pid=3952 cpuSec=428 wsMB=338
+java pid=10100 cpuSec=985 wsMB=8
+== 11:41:01
+vigorous_shamir cpu=36.13% mem=248.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=480.5MiB / 3.508GiB
+broksforge-redis cpu=0.35% mem=8.148MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.54MiB / 3.508GiB
+java pid=524 cpuSec=58 wsMB=27
+java pid=3952 cpuSec=435 wsMB=291
+java pid=10100 cpuSec=985 wsMB=8
+== 11:41:33
+vigorous_shamir cpu=44.33% mem=252.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.2MiB / 3.508GiB
+broksforge-redis cpu=0.35% mem=7.859MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.44MiB / 3.508GiB
+java pid=524 cpuSec=58 wsMB=26
+java pid=3952 cpuSec=441 wsMB=288
+java pid=10100 cpuSec=985 wsMB=8
+== 11:42:07
+vigorous_shamir cpu=52.09% mem=254.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=0.41% mem=7.918MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.96MiB / 3.508GiB
+java pid=524 cpuSec=58 wsMB=27
+java pid=3952 cpuSec=448 wsMB=292
+java pid=10100 cpuSec=985 wsMB=8
+== 11:42:39
+vigorous_shamir cpu=56.80% mem=255.2MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=480.4MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=8.082MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.12MiB / 3.508GiB
+java pid=524 cpuSec=59 wsMB=16
+java pid=3952 cpuSec=454 wsMB=282
+java pid=10100 cpuSec=985 wsMB=8
+== 11:43:11
+vigorous_shamir cpu=42.39% mem=259.1MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.2MiB / 3.508GiB
+broksforge-redis cpu=0.39% mem=7.953MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.02MiB / 3.508GiB
+java pid=524 cpuSec=59 wsMB=17
+java pid=3952 cpuSec=462 wsMB=280
+java pid=10100 cpuSec=985 wsMB=8
+== 11:43:43
+vigorous_shamir cpu=51.88% mem=267.3MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=0.35% mem=7.895MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.98MiB / 3.508GiB
+java pid=524 cpuSec=59 wsMB=16
+java pid=3952 cpuSec=469 wsMB=280
+java pid=10100 cpuSec=985 wsMB=8
+== 11:44:16
+vigorous_shamir cpu=41.96% mem=290.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=480.2MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=8.227MiB / 3.508GiB
+broksforge-postgres cpu=3.54% mem=32.88MiB / 3.508GiB
+java pid=524 cpuSec=59 wsMB=17
+java pid=3952 cpuSec=475 wsMB=277
+java pid=10100 cpuSec=985 wsMB=8
+== 11:44:49
+vigorous_shamir cpu=75.73% mem=289.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=480.2MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.621MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.4MiB / 3.508GiB
+java pid=524 cpuSec=59 wsMB=17
+java pid=3952 cpuSec=482 wsMB=262
+java pid=10100 cpuSec=985 wsMB=8
+== 11:45:22
+vigorous_shamir cpu=43.66% mem=290.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=0.43% mem=7.953MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.92MiB / 3.508GiB
+java pid=524 cpuSec=59 wsMB=17
+java pid=3952 cpuSec=489 wsMB=262
+java pid=10100 cpuSec=985 wsMB=8
+== 11:45:53
+vigorous_shamir cpu=44.08% mem=290.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480MiB / 3.508GiB
+broksforge-redis cpu=2.91% mem=8.148MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.19MiB / 3.508GiB
+java pid=524 cpuSec=59 wsMB=17
+java pid=3952 cpuSec=496 wsMB=248
+java pid=10100 cpuSec=985 wsMB=8
+== 11:46:26
+vigorous_shamir cpu=40.50% mem=291.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=4.26% mem=480.1MiB / 3.508GiB
+broksforge-redis cpu=0.46% mem=8.203MiB / 3.508GiB
+broksforge-postgres cpu=0.03% mem=33.27MiB / 3.508GiB
+java pid=524 cpuSec=59 wsMB=17
+java pid=3952 cpuSec=503 wsMB=249
+java pid=10100 cpuSec=985 wsMB=8
+== 11:46:59
+vigorous_shamir cpu=55.30% mem=302.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.5MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=8.027MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=33.09MiB / 3.508GiB
+java pid=524 cpuSec=59 wsMB=17
+java pid=3952 cpuSec=511 wsMB=244
+java pid=10100 cpuSec=985 wsMB=8
+== 11:47:32
+vigorous_shamir cpu=54.03% mem=304.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.4MiB / 3.508GiB
+broksforge-redis cpu=0.39% mem=7.902MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.76MiB / 3.508GiB
+java pid=524 cpuSec=60 wsMB=9
+java pid=3952 cpuSec=518 wsMB=205
+java pid=10100 cpuSec=985 wsMB=6
+== 11:48:04
+vigorous_shamir cpu=56.95% mem=296.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.13% mem=480.6MiB / 3.508GiB
+broksforge-redis cpu=2.84% mem=7.609MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.95MiB / 3.508GiB
+java pid=524 cpuSec=60 wsMB=9
+java pid=3952 cpuSec=524 wsMB=223
+java pid=10100 cpuSec=985 wsMB=6
+== 11:48:37
+vigorous_shamir cpu=48.57% mem=297.4MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.5MiB / 3.508GiB
+broksforge-redis cpu=0.39% mem=7.98MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.85MiB / 3.508GiB
+java pid=524 cpuSec=60 wsMB=9
+java pid=3952 cpuSec=530 wsMB=231
+java pid=10100 cpuSec=985 wsMB=6
+== 11:49:09
+vigorous_shamir cpu=47.21% mem=297.1MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.13% mem=479.6MiB / 3.508GiB
+broksforge-redis cpu=0.35% mem=7.812MiB / 3.508GiB
+broksforge-postgres cpu=3.20% mem=32.32MiB / 3.508GiB
+java pid=524 cpuSec=60 wsMB=9
+java pid=3952 cpuSec=538 wsMB=232
+java pid=10100 cpuSec=985 wsMB=6
+== 11:49:42
+vigorous_shamir cpu=42.90% mem=295.4MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.13% mem=480MiB / 3.508GiB
+broksforge-redis cpu=0.39% mem=7.852MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.91MiB / 3.508GiB
+java pid=524 cpuSec=60 wsMB=10
+java pid=3952 cpuSec=545 wsMB=235
+java pid=10100 cpuSec=985 wsMB=6
+== 11:50:14
+vigorous_shamir cpu=41.58% mem=302.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=3.65% mem=480.4MiB / 3.508GiB
+broksforge-redis cpu=0.35% mem=7.961MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=33.06MiB / 3.508GiB
+java pid=524 cpuSec=60 wsMB=13
+java pid=3952 cpuSec=551 wsMB=240
+java pid=10100 cpuSec=985 wsMB=6
+== 11:50:46
+vigorous_shamir cpu=58.01% mem=303.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.6MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.938MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.71MiB / 3.508GiB
+java pid=524 cpuSec=60 wsMB=14
+java pid=3952 cpuSec=559 wsMB=244
+java pid=10100 cpuSec=985 wsMB=6
+== 11:51:19
+vigorous_shamir cpu=49.25% mem=331.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.7MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.84MiB / 3.508GiB
+broksforge-postgres cpu=3.37% mem=33.28MiB / 3.508GiB
+java pid=524 cpuSec=60 wsMB=11
+java pid=3952 cpuSec=566 wsMB=211
+java pid=10100 cpuSec=986 wsMB=11
+== 11:51:52
+vigorous_shamir cpu=54.17% mem=331.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.84% mem=480.7MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=7.918MiB / 3.508GiB
+broksforge-postgres cpu=0.10% mem=33.2MiB / 3.508GiB
+java pid=524 cpuSec=60 wsMB=11
+java pid=3952 cpuSec=573 wsMB=220
+java pid=10100 cpuSec=986 wsMB=12
+== 11:52:24
+vigorous_shamir cpu=40.81% mem=334.4MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.18% mem=480.7MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.773MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.54MiB / 3.508GiB
+java pid=524 cpuSec=61 wsMB=11
+java pid=3952 cpuSec=579 wsMB=230
+java pid=10100 cpuSec=986 wsMB=12
+== 11:52:57
+vigorous_shamir cpu=45.06% mem=341.3MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=480.1MiB / 3.508GiB
+broksforge-redis cpu=2.65% mem=7.75MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=33.02MiB / 3.508GiB
+java pid=524 cpuSec=61 wsMB=11
+java pid=3952 cpuSec=586 wsMB=240
+java pid=10100 cpuSec=986 wsMB=11
+== 11:53:29
+vigorous_shamir cpu=46.23% mem=342.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=479.9MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=7.832MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.11MiB / 3.508GiB
+java pid=524 cpuSec=61 wsMB=11
+java pid=3952 cpuSec=593 wsMB=243
+java pid=10100 cpuSec=986 wsMB=9
+== 11:54:02
+vigorous_shamir cpu=51.26% mem=344.4MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.1MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=7.723MiB / 3.508GiB
+broksforge-postgres cpu=3.20% mem=33.12MiB / 3.508GiB
+java pid=524 cpuSec=61 wsMB=13
+java pid=3952 cpuSec=599 wsMB=245
+java pid=10100 cpuSec=986 wsMB=7
+== 11:54:34
+vigorous_shamir cpu=31.81% mem=347.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=479.8MiB / 3.508GiB
+broksforge-redis cpu=0.41% mem=7.855MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.11MiB / 3.508GiB
+java pid=524 cpuSec=61 wsMB=15
+java pid=3952 cpuSec=605 wsMB=246
+java pid=10100 cpuSec=986 wsMB=7
+== 11:55:07
+vigorous_shamir cpu=34.95% mem=361.2MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.18% mem=480MiB / 3.508GiB
+broksforge-redis cpu=0.40% mem=7.734MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.3MiB / 3.508GiB
+java pid=524 cpuSec=61 wsMB=13
+java pid=3952 cpuSec=612 wsMB=232
+java pid=10100 cpuSec=986 wsMB=7
+== 11:55:39
+vigorous_shamir cpu=53.87% mem=360.8MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.13% mem=480.2MiB / 3.508GiB
+broksforge-redis cpu=0.35% mem=7.871MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=32.93MiB / 3.508GiB
+java pid=524 cpuSec=61 wsMB=13
+java pid=3952 cpuSec=619 wsMB=224
+java pid=10100 cpuSec=986 wsMB=7
+== 11:56:12
+vigorous_shamir cpu=33.10% mem=362.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=479.9MiB / 3.508GiB
+broksforge-redis cpu=0.46% mem=8.016MiB / 3.508GiB
+broksforge-postgres cpu=3.40% mem=33.2MiB / 3.508GiB
+java pid=524 cpuSec=62 wsMB=13
+java pid=3952 cpuSec=626 wsMB=223
+java pid=10100 cpuSec=986 wsMB=7
+== 11:56:44
+vigorous_shamir cpu=56.25% mem=363.4MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.1MiB / 3.508GiB
+broksforge-redis cpu=0.35% mem=7.859MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.16MiB / 3.508GiB
+java pid=524 cpuSec=62 wsMB=4
+java pid=3952 cpuSec=634 wsMB=208
+java pid=10100 cpuSec=986 wsMB=6
+== 11:57:17
+vigorous_shamir cpu=33.62% mem=364.2MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.5MiB / 3.508GiB
+broksforge-redis cpu=0.40% mem=7.973MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.06MiB / 3.508GiB
+java pid=524 cpuSec=62 wsMB=5
+java pid=3952 cpuSec=641 wsMB=205
+java pid=10100 cpuSec=986 wsMB=6
+== 11:57:49
+vigorous_shamir cpu=51.50% mem=368.3MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.1MiB / 3.508GiB
+broksforge-redis cpu=0.36% mem=7.691MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.33MiB / 3.508GiB
+java pid=524 cpuSec=62 wsMB=5
+java pid=3952 cpuSec=648 wsMB=209
+java pid=10100 cpuSec=986 wsMB=6
+== 11:58:22
+vigorous_shamir cpu=51.07% mem=368.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=0.39% mem=7.738MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.89MiB / 3.508GiB
+java pid=524 cpuSec=62 wsMB=5
+java pid=3952 cpuSec=655 wsMB=205
+java pid=10100 cpuSec=986 wsMB=6
+== 11:58:54
+vigorous_shamir cpu=47.73% mem=399.4MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=480.7MiB / 3.508GiB
+broksforge-redis cpu=0.35% mem=8.129MiB / 3.508GiB
+broksforge-postgres cpu=3.23% mem=32.57MiB / 3.508GiB
+java pid=524 cpuSec=62 wsMB=5
+java pid=3952 cpuSec=662 wsMB=211
+java pid=10100 cpuSec=986 wsMB=6
+== 11:59:27
+vigorous_shamir cpu=41.20% mem=401MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=480.6MiB / 3.508GiB
+broksforge-redis cpu=0.36% mem=8.062MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.25MiB / 3.508GiB
+java pid=524 cpuSec=62 wsMB=5
+java pid=3952 cpuSec=669 wsMB=218
+java pid=10100 cpuSec=986 wsMB=6
+== 11:59:59
+vigorous_shamir cpu=57.04% mem=401.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=2.81% mem=8.234MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.93MiB / 3.508GiB
+java pid=524 cpuSec=62 wsMB=6
+java pid=3952 cpuSec=675 wsMB=221
+java pid=10100 cpuSec=986 wsMB=6
+== 12:00:32
+vigorous_shamir cpu=58.74% mem=403MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=4.24% mem=480.6MiB / 3.508GiB
+broksforge-redis cpu=0.40% mem=7.832MiB / 3.508GiB
+broksforge-postgres cpu=0.04% mem=33.37MiB / 3.508GiB
+java pid=524 cpuSec=63 wsMB=6
+java pid=3952 cpuSec=682 wsMB=222
+java pid=10100 cpuSec=986 wsMB=7
+== 12:01:04
+vigorous_shamir cpu=47.20% mem=406MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=480.6MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.664MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.3MiB / 3.508GiB
+java pid=524 cpuSec=63 wsMB=6
+java pid=3952 cpuSec=690 wsMB=219
+java pid=10100 cpuSec=986 wsMB=7
+== 12:01:37
+vigorous_shamir cpu=30.06% mem=406.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=480.2MiB / 3.508GiB
+broksforge-redis cpu=0.47% mem=7.555MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.29MiB / 3.508GiB
+java pid=524 cpuSec=63 wsMB=6
+java pid=3952 cpuSec=696 wsMB=219
+java pid=10100 cpuSec=986 wsMB=7
+== 12:02:09
+vigorous_shamir cpu=51.04% mem=408.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=479.9MiB / 3.508GiB
+broksforge-redis cpu=0.41% mem=7.961MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.75MiB / 3.508GiB
+java pid=524 cpuSec=63 wsMB=6
+java pid=3952 cpuSec=703 wsMB=226
+java pid=10100 cpuSec=986 wsMB=7
+== 12:02:42
+vigorous_shamir cpu=53.26% mem=409.3MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.01% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.1MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=7.668MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.7MiB / 3.508GiB
+java pid=524 cpuSec=63 wsMB=6
+java pid=3952 cpuSec=710 wsMB=222
+java pid=10100 cpuSec=986 wsMB=7
+== 12:03:14
+vigorous_shamir cpu=53.85% mem=413.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=479.7MiB / 3.508GiB
+broksforge-redis cpu=0.40% mem=8.059MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.89MiB / 3.508GiB
+java pid=524 cpuSec=63 wsMB=6
+java pid=3952 cpuSec=717 wsMB=223
+java pid=10100 cpuSec=986 wsMB=7
+== 12:03:47
+vigorous_shamir cpu=54.49% mem=415.1MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=4.68% mem=480.4MiB / 3.508GiB
+broksforge-redis cpu=0.42% mem=7.715MiB / 3.508GiB
+broksforge-postgres cpu=0.03% mem=33.33MiB / 3.508GiB
+java pid=524 cpuSec=63 wsMB=6
+java pid=3952 cpuSec=724 wsMB=220
+java pid=10100 cpuSec=986 wsMB=7
+== 12:04:20
+vigorous_shamir cpu=40.57% mem=425.8MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=481MiB / 3.508GiB
+broksforge-redis cpu=0.41% mem=7.582MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.99MiB / 3.508GiB
+java pid=524 cpuSec=63 wsMB=6
+java pid=3952 cpuSec=731 wsMB=230
+java pid=10100 cpuSec=986 wsMB=7
+== 12:04:52
+vigorous_shamir cpu=38.15% mem=426.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=8.99% mem=480.5MiB / 3.508GiB
+broksforge-redis cpu=2.72% mem=8.016MiB / 3.508GiB
+broksforge-postgres cpu=0.11% mem=32.91MiB / 3.508GiB
+java pid=524 cpuSec=63 wsMB=6
+java pid=3952 cpuSec=739 wsMB=226
+java pid=10100 cpuSec=986 wsMB=7
+== 12:05:24
+vigorous_shamir cpu=44.85% mem=429.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=480.4MiB / 3.508GiB
+broksforge-redis cpu=0.42% mem=8.613MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.87MiB / 3.508GiB
+java pid=524 cpuSec=64 wsMB=6
+java pid=3952 cpuSec=745 wsMB=226
+java pid=10100 cpuSec=986 wsMB=7
+== 12:05:57
+vigorous_shamir cpu=44.90% mem=438.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=0.36% mem=8.238MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.13MiB / 3.508GiB
+java pid=524 cpuSec=64 wsMB=10
+java pid=3952 cpuSec=753 wsMB=205
+java pid=10100 cpuSec=986 wsMB=6
+== 12:06:30
+vigorous_shamir cpu=54.75% mem=440.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.793MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=33.06MiB / 3.508GiB
+java pid=524 cpuSec=64 wsMB=9
+java pid=3952 cpuSec=760 wsMB=200
+java pid=10100 cpuSec=986 wsMB=11
+== 12:07:02
+vigorous_shamir cpu=46.70% mem=444.2MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.2MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=8.211MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.27MiB / 3.508GiB
+java pid=524 cpuSec=64 wsMB=9
+java pid=3952 cpuSec=766 wsMB=205
+java pid=10100 cpuSec=986 wsMB=11
+== 12:07:35
+vigorous_shamir cpu=48.22% mem=446.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=7.13% mem=480.1MiB / 3.508GiB
+broksforge-redis cpu=0.50% mem=7.902MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=32.92MiB / 3.508GiB
+java pid=524 cpuSec=64 wsMB=9
+java pid=3952 cpuSec=772 wsMB=206
+java pid=10100 cpuSec=986 wsMB=12
+== 12:08:07
+vigorous_shamir cpu=65.76% mem=450.8MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=480MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=7.984MiB / 3.508GiB
+broksforge-postgres cpu=3.61% mem=33.15MiB / 3.508GiB
+java pid=524 cpuSec=64 wsMB=8
+java pid=3952 cpuSec=779 wsMB=208
+java pid=10100 cpuSec=986 wsMB=12
+== 12:08:40
+vigorous_shamir cpu=51.43% mem=452.1MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=480.1MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.836MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.61MiB / 3.508GiB
+java pid=524 cpuSec=64 wsMB=8
+java pid=3952 cpuSec=787 wsMB=219
+java pid=10100 cpuSec=986 wsMB=12
+== 12:09:13
+vigorous_shamir cpu=46.79% mem=488.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.6MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.949MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.32MiB / 3.508GiB
+java pid=524 cpuSec=64 wsMB=6
+java pid=3952 cpuSec=795 wsMB=203
+java pid=10100 cpuSec=986 wsMB=7
+== 12:09:45
+vigorous_shamir cpu=40.06% mem=494.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.20% mem=480.4MiB / 3.508GiB
+broksforge-redis cpu=0.42% mem=7.98MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.26MiB / 3.508GiB
+java pid=524 cpuSec=65 wsMB=5
+java pid=3952 cpuSec=802 wsMB=235
+java pid=10100 cpuSec=986 wsMB=7
+== 12:10:18
+vigorous_shamir cpu=57.95% mem=496.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=480.8MiB / 3.508GiB
+broksforge-redis cpu=0.42% mem=8.086MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=32.95MiB / 3.508GiB
+java pid=524 cpuSec=65 wsMB=9
+java pid=3952 cpuSec=809 wsMB=196
+java pid=10100 cpuSec=986 wsMB=6
+== 12:10:51
+vigorous_shamir cpu=67.15% mem=502.2MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=3.96% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=0.47% mem=7.719MiB / 3.508GiB
+broksforge-postgres cpu=0.03% mem=33.05MiB / 3.508GiB
+java pid=524 cpuSec=65 wsMB=7
+java pid=3952 cpuSec=817 wsMB=192
+java pid=10100 cpuSec=986 wsMB=6
+== 12:11:23
+vigorous_shamir cpu=40.64% mem=498.2MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.19% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=0.35% mem=7.82MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.9MiB / 3.508GiB
+java pid=524 cpuSec=65 wsMB=8
+java pid=3952 cpuSec=824 wsMB=226
+java pid=10100 cpuSec=986 wsMB=6
+== 12:11:55
+vigorous_shamir cpu=54.99% mem=504MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=0.50% mem=8.203MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.59MiB / 3.508GiB
+java pid=524 cpuSec=65 wsMB=8
+java pid=3952 cpuSec=833 wsMB=212
+java pid=10100 cpuSec=986 wsMB=6
+== 12:12:28
+vigorous_shamir cpu=54.29% mem=512.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.26% mem=480MiB / 3.508GiB
+broksforge-redis cpu=0.43% mem=7.645MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.75MiB / 3.508GiB
+java pid=524 cpuSec=65 wsMB=7
+java pid=3952 cpuSec=840 wsMB=198
+java pid=10100 cpuSec=986 wsMB=7
+== 12:13:00
+vigorous_shamir cpu=42.15% mem=517.3MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=480.4MiB / 3.508GiB
+broksforge-redis cpu=0.36% mem=7.441MiB / 3.508GiB
+broksforge-postgres cpu=3.21% mem=32.98MiB / 3.508GiB
+java pid=524 cpuSec=65 wsMB=7
+java pid=3952 cpuSec=848 wsMB=205
+java pid=10100 cpuSec=986 wsMB=7
+== 12:13:33
+vigorous_shamir cpu=55.03% mem=521.2MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.332MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.64MiB / 3.508GiB
+java pid=524 cpuSec=65 wsMB=8
+java pid=3952 cpuSec=855 wsMB=205
+java pid=10100 cpuSec=986 wsMB=7
+== 12:14:05
+vigorous_shamir cpu=38.79% mem=524.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=480.5MiB / 3.508GiB
+broksforge-redis cpu=0.38% mem=7.777MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.84MiB / 3.508GiB
+java pid=524 cpuSec=65 wsMB=8
+java pid=3952 cpuSec=863 wsMB=202
+java pid=10100 cpuSec=986 wsMB=7
+== 12:14:38
+vigorous_shamir cpu=59.44% mem=527.4MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=480.4MiB / 3.508GiB
+broksforge-redis cpu=0.37% mem=7.75MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.87MiB / 3.508GiB
+java pid=524 cpuSec=66 wsMB=8
+java pid=3952 cpuSec=871 wsMB=203
+java pid=10100 cpuSec=986 wsMB=7
+== 12:15:10
+vigorous_shamir cpu=48.70% mem=537.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=480.3MiB / 3.508GiB
+broksforge-redis cpu=0.40% mem=7.59MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=33.2MiB / 3.508GiB
+java pid=524 cpuSec=66 wsMB=10
+java pid=3952 cpuSec=878 wsMB=200
+java pid=10100 cpuSec=986 wsMB=6
+== 12:15:43
+vigorous_shamir cpu=35.10% mem=541.3MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.5MiB / 3.508GiB
+broksforge-redis cpu=0.35% mem=7.918MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.91MiB / 3.508GiB
+java pid=524 cpuSec=66 wsMB=10
+java pid=3952 cpuSec=885 wsMB=204
+java pid=10100 cpuSec=986 wsMB=6
+== 12:16:15
+vigorous_shamir cpu=51.25% mem=544.6MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=480.6MiB / 3.508GiB
+broksforge-redis cpu=0.43% mem=8.289MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.85MiB / 3.508GiB
+java pid=524 cpuSec=66 wsMB=12
+java pid=3952 cpuSec=892 wsMB=208
+java pid=10100 cpuSec=986 wsMB=6
+== 12:16:48
+vigorous_shamir cpu=50.50% mem=566.3MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=480.6MiB / 3.508GiB
+broksforge-redis cpu=3.20% mem=7.637MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.5MiB / 3.508GiB
+java pid=524 cpuSec=66 wsMB=11
+java pid=3952 cpuSec=900 wsMB=213
+java pid=10100 cpuSec=986 wsMB=20
+== 12:17:20
+vigorous_shamir cpu=64.18% mem=546.9MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.15% mem=480.7MiB / 3.508GiB
+broksforge-redis cpu=0.40% mem=7.785MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.73MiB / 3.508GiB
+java pid=524 cpuSec=66 wsMB=9
+java pid=3952 cpuSec=907 wsMB=212
+java pid=10100 cpuSec=986 wsMB=20
+== 12:17:53
+vigorous_shamir cpu=57.14% mem=549.4MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=4.61% mem=480.8MiB / 3.508GiB
+broksforge-redis cpu=0.44% mem=8.145MiB / 3.508GiB
+broksforge-postgres cpu=3.93% mem=32.88MiB / 3.508GiB
+java pid=524 cpuSec=66 wsMB=9
+java pid=3952 cpuSec=914 wsMB=210
+java pid=10100 cpuSec=986 wsMB=20
+== 12:18:25
+vigorous_shamir cpu=37.50% mem=557.3MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.14% mem=480.5MiB / 3.508GiB
+broksforge-redis cpu=0.42% mem=8.242MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.72MiB / 3.508GiB
+java pid=524 cpuSec=66 wsMB=9
+java pid=3952 cpuSec=922 wsMB=212
+java pid=10100 cpuSec=986 wsMB=15
+== 12:18:58
+vigorous_shamir cpu=38.48% mem=563.5MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=480.2MiB / 3.508GiB
+broksforge-redis cpu=3.25% mem=8.25MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.7MiB / 3.508GiB
+java pid=524 cpuSec=66 wsMB=9
+java pid=3952 cpuSec=929 wsMB=233
+java pid=10100 cpuSec=986 wsMB=8
+== 12:19:30
+vigorous_shamir cpu=57.98% mem=567.7MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.17% mem=479.9MiB / 3.508GiB
+broksforge-redis cpu=0.42% mem=7.852MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.32MiB / 3.508GiB
+java pid=524 cpuSec=67 wsMB=9
+java pid=3952 cpuSec=937 wsMB=231
+java pid=10100 cpuSec=986 wsMB=7
+== 12:20:03
+vigorous_shamir cpu=67.69% mem=569.4MiB / 3.508GiB
+testcontainers-ryuk-c53fd3f8-3539-4e8f-b127-073685fd8e9c cpu=0.00% mem=10.43MiB / 3.508GiB
+broksforge-backend cpu=0.16% mem=480.8MiB / 3.508GiB
+broksforge-redis cpu=0.42% mem=7.469MiB / 3.508GiB
+broksforge-postgres cpu=0.00% mem=32.75MiB / 3.508GiB
+java pid=524 cpuSec=67 wsMB=9
+java pid=3952 cpuSec=944 wsMB=232
+java pid=10100 cpuSec=986 wsMB=7
+== 12:20:35
+broksforge-backend cpu=0.28% mem=478.8MiB / 3.508GiB
+broksforge-redis cpu=0.55% mem=6.547MiB / 3.508GiB
+broksforge-postgres cpu=0.01% mem=31.86MiB / 3.508GiB
+java pid=10100 cpuSec=986 wsMB=6
