@@ -258,7 +258,12 @@ public final class OutboxWorker implements SmartLifecycle {
     executor.scheduleWithFixedDelay(
         () -> {
           try {
-            pollOnce();
+            // With a backlog, keep claiming batches instead of waiting a full interval between
+            // them: the interval is how often an idle worker looks, not a throughput limit.
+            int claimed;
+            do {
+              claimed = pollOnce();
+            } while (claimed >= config.batchSize() && running.get());
           } catch (RuntimeException e) {
             log.error("Outbox poll failed: {}", e.getClass().getSimpleName());
           }

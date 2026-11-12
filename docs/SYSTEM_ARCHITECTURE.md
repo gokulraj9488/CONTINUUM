@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document | SYSTEM_ARCHITECTURE.md |
-| Status | Specification v0.3.0: Phase 2 implemented and awaiting product-owner acceptance; D-7 open |
-| Version | 0.3.0 |
+| Status | Specification v0.4.0: Phase 3 implemented; acceptance criteria P3-AC-04 PARTIAL and P3-AC-09 NOT VERIFIED; Phase 2 conditionally accepted; D-7 open |
+| Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [DOMAIN_MODEL.md](DOMAIN_MODEL.md), [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md), [PHASE_ROADMAP.md](PHASE_ROADMAP.md) |
 
@@ -320,6 +320,17 @@ Canonical event types for Phases 2–5 (initial set): `person.employment.started
 ### 6.3 Synthetic connectors
 
 Phases 2–5 use synthetic HR and IdP connectors (FR-X-02): deterministic, scriptable scenario players that implement the full contract (events, read-back, health). They are not mocks; they are reference implementations of the contract and part of the test suite.
+
+### 6.4 Implementation in Phase 3
+
+The integration and change-intelligence modules are implemented as bounded packages of the monolith ([PHASE3_IMPLEMENTATION.md](PHASE3_IMPLEMENTATION.md)).
+
+- **Envelope names.** CloudEvents requires lowercase alphanumeric extension names, so the architecture's snake_case attributes appear as `sourcesystem`, `connectorversion`, `dedupkey`, `subjectrefs` and `tenantid`; `occurred_at` is the standard `time` and `canonical_type` is the standard `type`. `received_at` is set by the server. `tenantid` is an untrusted assertion that must match the authenticated tenant.
+- **Two entry points.** An authenticated API (client-credentials token with the ingest scope and the source's own scope, caller must be the source's registered actor) and a signed webhook (HMAC over timestamp and body). Both converge on one transaction that stores the raw event encrypted, records its first state and queues normalisation, and only then acknowledge.
+- **Pipeline.** `integration.event.received` → normalisation (mapping, identity resolution, observed facts as the source's actor) → `memory.fact.recorded` → rule evaluation → finding version → `intelligence.finding.changed` → webhook delivery. A superseded input fact flags the finding's conclusion, announced as `memory.conclusion.flagged`, which drives reassessment. Delayed outbox events evaluate time conditions and back off webhook retries.
+- **Read-only connectors.** The connector contract (v1) has events, read-back, health and mapping, and no write method. Read-back records an observed fact as the source's actor; health probes are an insert-only history and a degraded source shows up as an explicit unknown on findings.
+- **Replay.** Replay re-evaluates stored evaluations at their stored valid, known and evaluation times and compares result hashes. It never re-runs ingestion.
+- **Consistency.** Each stage is its own transaction and its own audit record, idempotent through the outbox's processed-event record and the stage's own constraints. Ordering across events is not assumed: facts take the event's occurrence time as valid time, and a late event is bounded at the next known change.
 
 ## 7. Pillar 3 — Investigation and verification runtime
 

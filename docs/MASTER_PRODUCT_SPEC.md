@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document | MASTER_PRODUCT_SPEC.md |
-| Status | Specification v0.3.0: Phase 2 implemented and awaiting product-owner acceptance; D-7 open |
-| Version | 0.3.0 |
+| Status | Specification v0.4.0: Phase 3 implemented; acceptance criteria P3-AC-04 PARTIAL and P3-AC-09 NOT VERIFIED; Phase 2 conditionally accepted; D-7 open |
+| Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Authority | This document is the authoritative reference for all subsequent phases. Where another document conflicts with it, this document governs and the other must be corrected. |
 
@@ -27,6 +27,13 @@
 | Phase 2 security review, findings and limits | [PHASE2_SECURITY_REVIEW.md](PHASE2_SECURITY_REVIEW.md) |
 | Phase 2 executed commands, results and benchmark | [PHASE2_TEST_REPORT.md](PHASE2_TEST_REPORT.md) |
 | Phase 2 acceptance criteria with evidence | [PHASE2_ACCEPTANCE_REPORT.md](PHASE2_ACCEPTANCE_REPORT.md) |
+| Phase 3 Stage 1 plan, requirements map, risks, decisions | [PHASE3_STAGE1_PLAN.md](PHASE3_STAGE1_PLAN.md) |
+| What Phase 3 built, how to run it, decisions taken while building | [PHASE3_IMPLEMENTATION.md](PHASE3_IMPLEMENTATION.md) |
+| The Phase 3 schema: events, resolution, rules, findings, webhooks | [PHASE3_DATABASE_DESIGN.md](PHASE3_DATABASE_DESIGN.md) |
+| Phase 3 security review, findings and limits | [PHASE3_SECURITY_REVIEW.md](PHASE3_SECURITY_REVIEW.md) |
+| Phase 3 executed commands, results and benchmark | [PHASE3_TEST_REPORT.md](PHASE3_TEST_REPORT.md) |
+| Phase 3 acceptance criteria with evidence | [PHASE3_ACCEPTANCE_REPORT.md](PHASE3_ACCEPTANCE_REPORT.md) |
+| How to write a rule; the usability session for P3-AC-09 | [RULE_AUTHORING_GUIDE.md](RULE_AUTHORING_GUIDE.md), [PHASE3_USABILITY_SESSION.md](PHASE3_USABILITY_SESSION.md) |
 | Why each major technical choice was made | [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) |
 
 Identifier conventions used across documents: `FR-*`/`NFR-*` requirements, `PE-*` personas, `J*` journeys, `AC-*` signature-use-case acceptance criteria, `P{n}-AC-*` phase acceptance criteria, `SEC-*` security requirements, `ADR-*` decisions, `TR-*` technical risks, `OQ-*` open questions, `A-*` assumptions, `CR-*` competitive research items.
@@ -165,6 +172,20 @@ No customer interviews, market validation or enterprise integrations have been c
 | P2-6 | Observed facts | Only explicitly authorised source-system actors write OBSERVED facts; human assertions never become observed; actor, source and authorisation retained on every fact. | ADR-014 |
 | P2-7 | Defaults | One audit record per command; evidence metadata only (no blob store); tenant from a validated token claim; Maven and a documented base package (`com.continuum`). | Implementation notes |
 
+#### Approved in the Phase 3 execution authorisation (recorded in the ADRs)
+
+| ID | Decision | Approved outcome | Where |
+|---|---|---|---|
+| P3-1 | ADR-009, the CloudEvents-compatible envelope | Approved. D-7 for the other ADRs stays open | ADR-009 |
+| P3-2 | ADR-015, the declarative rule language | Approved | ADR-015 |
+| P3-3 | Connector authentication | OAuth2 client-credentials tokens for connector API calls (signature, issuer, audience, expiry, connector scopes, tenant binding, rotation, TLS). A bearer token alone does not satisfy SEC-23 for inbound webhooks: those use HMAC (or mutual TLS) with replay protection and rate limiting, and unauthenticated events are refused before persistence | ADR-018 |
+| P3-4 | Raw payload encryption | Application-level AES-256-GCM; keys from a secrets manager or KMS, never hardcoded; key reference and version stored; unique nonces; additional data binding tenant, source and event; rotation and access controls documented; rule evaluation never reads raw payloads; `integration_admin` added, `auditor_readonly` preserved | ADR-017 |
+| P3-5 | Dry-run volume | P3-AC-04 means 90 days at 100,000 events a day per tenant (9 million events). If the machine cannot do it, the exact tested volume is reported and the criterion is not silently weakened | PHASE3_TEST_REPORT |
+| P3-6 | Rule authoring usability | P3-AC-09 stays NOT VERIFIED until a real non-engineer completes it unaided in under an hour | PHASE3_USABILITY_SESSION |
+| P3-7 | Outbound finding webhooks | Included: HMAC signing, destination allowlists, SSRF protection, timestamp and replay protection, retry with backoff, delivery status, idempotency, audit, secret-provider credentials | ADR-018 |
+| P3-8 | Platform | `fact.recorded` published transactionally beside `fact.superseded`; an audited, versioned policy rollout for existing tenants | ADR-005, ADR-011 |
+| P3-9 | NFR-06 | The 100,000 events a day is an **ingestion rate**; facts per event are measured, never assumed. The five-year history requirement is a pilot-readiness item and is not satisfied by the Phase 3 ingestion benchmark | PHASE3_TEST_REPORT |
+
 ### 10.2 Outstanding decisions (not approved; remain open)
 
 **Future decision, not yet raised for approval: transaction-time semantics.** Phase 2 records `recorded_at` from the application clock, not the commit instant. If stronger semantics are ever required, the product owner must choose a mechanism; see [PHASE2_DATABASE_DESIGN.md section 5.3](PHASE2_DATABASE_DESIGN.md#53-temporal-queries). No change is made now.
@@ -229,3 +250,4 @@ Strict-instruction compliance: no application features implemented; no placehold
 | 0.2.0 | 2026-11-12 | Decision update 1: (a) ADR-010 finalised as Accepted with Java 21 + Spring Boot, replacing the TypeScript/Node.js recommendation (D-2 approved); (b) roadmap reconciled to five major phases plus two post-build milestones (R-1 approved); former Phase 6 and Phase 7 reclassified as Post-build Milestone 1 and Post-build Milestone 2 with acceptance criteria renamed from P6-AC-* to POST1-AC-* and P7-AC-* to POST2-AC-*, content unchanged; (c) version and status headers updated across all nine documents. No change to pillars, non-goals, domain model, security requirements or acceptance criteria. D-1, D-3, D-4, D-5, D-6 and D-7 remain open. |
 | 0.2.1 | 2026-11-12 | Phase 2 kickoff: D-1, D-3, D-4, D-5, D-6 recorded as approved. D-7 remains open with a decision matrix in PHASE2_STAGE1_REVIEW.md. No ADR text changed yet; revisions to ADR-002, ADR-006, ADR-011 and ADR-014 are proposed and await approval. |
 | 0.3.0 | 2026-11-12 | Phase 2 implemented. Decisions P2-1 to P2-7 recorded; ADR-002, 006, 011 and 014 revised and ADR implementation records added; domain model and system architecture updated to the insert-only supersession model; NFR-01 wording corrected; Phase 2 documents added (implementation, database design, security review, test report, acceptance report). D-7 remains open. No change to the pillars, non-goals or product positioning. After the product owner's final audit (2026-11-12) the Phase 2 reports were corrected without a version change: P2-AC-05 clarified, recorded-time semantics, JWT audience guard and tests, uniform erasure limits, and the version headers of the nine specification documents aligned to 0.3.0. |
+| 0.4.0 | 2026-11-12 | Phase 3 implemented. Decisions P3-1 to P3-9 recorded; ADR-009 and ADR-015 approved by the product owner and implemented; ADR-017, ADR-018 and ADR-019 added; implementation records added to ADR-001, 005, 009, 011, 015 and 016; system architecture section 6.4 added; Phase 3 documents added (implementation, database design, security review, test report, acceptance report, rule authoring guide, usability session procedure). P3-AC-04 is PARTIAL and P3-AC-09 is NOT VERIFIED, so Phase 3 is not declared complete. D-7 remains open. No change to the pillars, non-goals or product positioning. |

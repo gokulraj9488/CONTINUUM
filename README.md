@@ -1,9 +1,11 @@
 # CONTINUUM
 
-Persistent GRC intelligence layer. **Phase 2: Persistent Memory Core and Platform** is implemented and awaiting
-acceptance. The product definition lives in [docs/MASTER_PRODUCT_SPEC.md](docs/MASTER_PRODUCT_SPEC.md); the Phase 2
-implementation is described in [docs/PHASE2_IMPLEMENTATION.md](docs/PHASE2_IMPLEMENTATION.md) and its evidence in
-[docs/PHASE2_ACCEPTANCE_REPORT.md](docs/PHASE2_ACCEPTANCE_REPORT.md).
+Persistent GRC intelligence layer. **Phase 2: Persistent Memory Core and Platform** is conditionally accepted. **Phase 3:
+Continuous Change Intelligence** is implemented; two acceptance criteria are not closed (P3-AC-04 partial, P3-AC-09 not
+verified), so it is not declared complete. The product definition lives in
+[docs/MASTER_PRODUCT_SPEC.md](docs/MASTER_PRODUCT_SPEC.md); Phase 3 is described in
+[docs/PHASE3_IMPLEMENTATION.md](docs/PHASE3_IMPLEMENTATION.md) and its evidence in
+[docs/PHASE3_ACCEPTANCE_REPORT.md](docs/PHASE3_ACCEPTANCE_REPORT.md).
 
 This is a synthetic-data foundation. No real HRIS, identity provider or customer system is integrated, and no
 customer validation has taken place.
@@ -30,7 +32,7 @@ Flyway migrations and runs the integration tests as the non-owner, non-superuser
 | `mvn test` | Unit and architecture tests only. No Docker needed. |
 | `mvn verify` | Everything above plus the integration tests (Docker required). |
 | `mvn verify -Dit.test=TenantIsolationIT -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false` | One integration test class. |
-| `mvn verify -Pbenchmark ...` | The P2-AC-05 benchmark (see [docs/PHASE2_TEST_REPORT.md](docs/PHASE2_TEST_REPORT.md)). Not part of the normal build. |
+| `mvn verify -Pbenchmark ...` | The P2-AC-05 and Phase 3 ingestion benchmarks (see [docs/PHASE2_TEST_REPORT.md](docs/PHASE2_TEST_REPORT.md) and [docs/PHASE3_TEST_REPORT.md](docs/PHASE3_TEST_REPORT.md)). Not part of the normal build. |
 | `mvn verify -Dit.test=OpenApiContractIT -Dopenapi.update=true ...` | Regenerate the committed OpenAPI snapshot after an intended API change. |
 
 ## Running locally
@@ -49,6 +51,8 @@ with the `local` profile). The committed snapshot is [docs/api/openapi.json](doc
 | Path | Contents |
 |---|---|
 | `src/main/java/com/continuum/platform` | Tenancy, authentication, authorisation, audit, outbox, error handling, configuration. |
+| `src/main/java/com/continuum/integration` | Canonical events, encrypted raw event store, signed webhooks, normalisation, connector contract and synthetic connectors. |
+| `src/main/java/com/continuum/intelligence` | Declarative rules, deterministic evaluation, findings, dry-run and replay, outbound webhooks. |
 | `src/main/java/com/continuum/memory` | Entities, bitemporal facts, supersession, provenance, evidence metadata, erasure, staleness. |
 | `src/main/resources/db/migration` | Flyway migrations V001 to V010. |
 | `ops/db` | Database role provisioning (runs once, outside Flyway). |

@@ -176,4 +176,22 @@ class RuleParserTest {
                     "\"severity\":{\"base\":\"LOW\"}," + ok.get(0))))
         .isNotNull();
   }
+
+  @Test
+  void everyCompleteRuleInTheAuthoringGuideIsValid() throws IOException {
+    String guide =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("docs", "RULE_AUTHORING_GUIDE.md"), StandardCharsets.UTF_8);
+    java.util.regex.Matcher m =
+        java.util.regex.Pattern.compile("```json\\n(.*?)\\n```", java.util.regex.Pattern.DOTALL)
+            .matcher(guide);
+    int checked = 0;
+    while (m.find()) {
+      if (m.group(1).contains("\"ruleKey\"")) {
+        assertThat(parse(m.group(1)).ruleKey()).isNotBlank();
+        checked++;
+      }
+    }
+    assertThat(checked).as("the guide contains a complete example rule").isGreaterThanOrEqualTo(1);
+  }
 }

@@ -30,6 +30,13 @@ class ProductionAudienceJarIT {
   private static final Path JAR = Path.of("target", "continuum-0.1.0-SNAPSHOT.jar");
   private static final String AUDIENCE = "continuum-api";
 
+  /** A random 256-bit key for the production profile's mandatory payload encryption key. */
+  private static String payloadKey() {
+    byte[] key = new byte[32];
+    new java.security.SecureRandom().nextBytes(key);
+    return java.util.Base64.getEncoder().encodeToString(key);
+  }
+
   private static int freePort() throws Exception {
     try (ServerSocket s = new ServerSocket(0)) {
       return s.getLocalPort();
@@ -57,6 +64,8 @@ class ProductionAudienceJarIT {
             "--CONTINUUM_DB_WORKER_USER=continuum_worker",
             "--CONTINUUM_DB_WORKER_PASSWORD=" + TestDatabase.WORKER_PASSWORD,
             "--CONTINUUM_OIDC_ISSUER_URI=" + issuer,
+            "--continuum.secrets.refs.payload-default[0].version=1",
+            "--continuum.secrets.refs.payload-default[0].value=" + payloadKey(),
             "--continuum.outbox.worker-enabled=false"));
     if (audienceArg != null) {
       command.add("--CONTINUUM_OIDC_AUDIENCE=" + audienceArg);

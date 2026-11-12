@@ -8,6 +8,7 @@ import com.continuum.testsupport.TenantFixture;
 import com.continuum.testsupport.TestApi.Response;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,6 +58,7 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
   }
 
   @Autowired RuleService rules;
+  @Autowired com.continuum.intelligence.app.ReplayService replayService;
 
   private final StringBuilder report = new StringBuilder();
 
@@ -490,6 +492,7 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
     AtomicBoolean stopSampler = new AtomicBoolean(false);
     Thread sampler = startLagSampler(stopSampler, lag);
 
+    Instant measureStart = Instant.now();
     long startNanos = System.nanoTime();
     long intervalNanos =
         totalEvents > 0 ? 0 : (long) (1_000_000_000.0 / (ratePerTenant * benches.size()));
@@ -608,7 +611,8 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
             "select e.canonical_type, count(distinct e.event_id) as events, count(l.fact_id) as facts,"
                 + " round(count(l.fact_id)::numeric / count(distinct e.event_id), 3) as ratio"
                 + " from integration.raw_event e left join integration.event_fact_link l"
-                + " on l.tenant_id = e.tenant_id and l.event_id = e.event_id group by e.canonical_type order by e.canonical_type")
+                + " on l.tenant_id = e.tenant_id and l.event_id = e.event_id where e.received_at >= :s group by e.canonical_type order by e.canonical_type")
+        .param("s", java.sql.Timestamp.from(measureStart))
         .query(
             (rs, i) ->
                 String.format(
@@ -642,7 +646,7 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
 
     long statuses =
         scalar("select count(*) from integration.event_processing where status = 'NORMALISED'");
-    say("Processing outcomes (all events in the database):");
+    say("Processing outcomes (events of the measured window):");
     superuser()
         .sql(
             "select status, count(*) from (select distinct on (event_id) event_id, status from integration.event_processing order by event_id, seq desc) s group by status order by status")
@@ -667,7 +671,8 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
                     + " join intelligence.finding_version fv on fv.tenant_id = f.tenant_id and fv.finding_id = f.finding_id and fv.version = 1"
                     + " join intelligence.finding_trigger ft on ft.tenant_id = f.tenant_id and ft.finding_id = f.finding_id and ft.event_id is not null"
                     + " join integration.raw_event e on e.tenant_id = ft.tenant_id and e.event_id = ft.event_id"
-                    + " where f.rule_key = 'R-ACCESS-001' and e.canonical_type = 'person.employment.terminated'")
+                    + " where f.rule_key = 'R-ACCESS-001' and e.canonical_type = 'person.employment.terminated' and e.received_at >= :s")
+            .param("s", java.sql.Timestamp.from(measureStart))
             .query(Double.class)
             .list();
     say(stats("Event-to-finding latency, terminations (s)", findingLatency));
@@ -675,7 +680,8 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
         superuser()
             .sql(
                 "select extract(epoch from (p.recorded_at - e.received_at)) from integration.event_processing p"
-                    + " join integration.raw_event e on e.tenant_id = p.tenant_id and e.event_id = p.event_id where p.status in ('NORMALISED','REVIEW_REQUIRED','NO_FACTS')")
+                    + " join integration.raw_event e on e.tenant_id = p.tenant_id and e.event_id = p.event_id where p.status in ('NORMALISED','REVIEW_REQUIRED','NO_FACTS') and e.received_at >= :s")
+            .param("s", java.sql.Timestamp.from(measureStart))
             .query(Double.class)
             .list();
     say(stats("Event-to-normalised latency (s)", normaliseLatency));
@@ -700,6 +706,66 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
         drainSeconds,
         httpMs,
         lag);
+  }
+
+  /** P3-AC-04 evidence: a dry-run and a replay over the history this run created, timed. */
+  private void dryRunAndReplay(Bench b, long eventsInTenant) {
+    com.continuum.platform.actor.CommandContext ctx = admin(b.tenant);
+    Instant from = Instant.now().minus(Duration.ofDays(2));
+    Instant to = Instant.now().plus(Duration.ofDays(1));
+    int windows = intProp("bench.dryrunWindows", 6);
+    long step = Duration.between(from, to).toMillis() / windows;
+    long triggers = 0;
+    long evaluations = 0;
+    long matches = 0;
+    long t0 = System.nanoTime();
+    for (int i = 0; i < windows; i++) {
+      Instant wf = from.plusMillis(step * i);
+      Instant wt = i == windows - 1 ? to : from.plusMillis(step * (i + 1));
+      var run = replayService.dryRun(ctx, "R-ACCESS-001", 1, wf, wt, 100_000);
+      triggers += run.report().get("triggerFactsConsidered").asLong();
+      evaluations += run.report().get("evaluations").asLong();
+      matches += run.report().get("outcomes").get("MATCH").asLong();
+      assertThat(run.report().get("liveFindingVersionsBefore").asLong())
+          .isEqualTo(run.report().get("liveFindingVersionsAfter").asLong());
+    }
+    double secs = (System.nanoTime() - t0) / 1e9;
+    say("");
+    say(
+        "### Dry-run and replay over this run's history (one tenant: "
+            + eventsInTenant
+            + " events)");
+    say(
+        String.format(
+            "Dry-run of R-ACCESS-001: %d trigger facts considered, %d evaluations, %d matches in %.1f s -> %.1f evaluations/s, %.2f ms per evaluation. Live finding versions unchanged in every window.",
+            triggers,
+            evaluations,
+            matches,
+            secs,
+            evaluations / secs,
+            secs * 1000 / Math.max(1, evaluations)));
+    if (eventsInTenant > 0 && triggers > 0) {
+      double triggersPerEvent = (double) triggers / eventsInTenant;
+      double estSeconds = 9_000_000.0 * triggersPerEvent / Math.max(1e-9, triggers / secs);
+      say(
+          String.format(
+              "ARITHMETIC, NOT MEASURED: 9,000,000 events (90 days at 100,000/day) at %.3f trigger facts per event would take about %.1f hours at this single-tenant rate.",
+              triggersPerEvent, estSeconds / 3600));
+    }
+    long r0 = System.nanoTime();
+    var replay = replayService.replay(ctx, "R-ACCESS-001", 1, 100_000);
+    double rs = (System.nanoTime() - r0) / 1e9;
+    say(
+        String.format(
+            "Replay of R-ACCESS-001: %d stored evaluations re-evaluated in %.1f s (%.1f/s); identical=%d different=%d; finding content checked=%d identical=%d.",
+            replay.report().get("evaluations").asLong(),
+            rs,
+            replay.report().get("evaluations").asLong() / Math.max(1e-9, rs),
+            replay.report().get("identical").asLong(),
+            replay.report().get("different").asLong(),
+            replay.report().get("findingContentChecked").asLong(),
+            replay.report().get("findingContentIdentical").asLong()));
+    assertThat(replay.report().get("different").asLong()).isZero();
   }
 
   @Test
@@ -748,6 +814,14 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
                 threads,
                 workerMode);
         default -> throw new IllegalArgumentException(phase);
+      }
+      if (phase.equals("burst") && Boolean.getBoolean("bench.dryrun")) {
+        long ev =
+            scalar(
+                "select count(*) from integration.raw_event where tenant_id = '"
+                    + benches.get(0).tenant.id()
+                    + "'");
+        dryRunAndReplay(benches.get(0), ev);
       }
     }
     Path out = Path.of("benchmark-output");

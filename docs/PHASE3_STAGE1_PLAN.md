@@ -354,3 +354,17 @@ These answer Q1 to Q5 and supersede the proposals above where they differ.
 - **Q4.** P3-AC-04 uses 90 days at the defined profile of 100,000 events a day per tenant (9 million events per tenant). If the machine cannot complete it, the exact tested volume and the limitation are reported and the criterion is not silently weakened. P3-AC-09 stays NOT VERIFIED until a real non-engineer completes the session; documentation and a session procedure are prepared.
 - **Q5.** Minimal outbound finding webhooks are included: HMAC signing, configured destination allowlists, SSRF protection, restricted outbound networking, timestamp and replay protection, retry with backoff, delivery status, idempotency, audit records, secrets-manager-backed credentials.
 - **Also required:** `fact.recorded` published transactionally alongside `fact.superseded`; an audited, versioned policy rollout for existing tenants; `integration` and `intelligence` as bounded packages enforced by ArchUnit; every Phase 2 guarantee preserved.
+
+---
+
+## J. Outcome of the execution (added after delivery)
+
+WP1 to WP10 were executed in four stages and committed as checkpoints. Where the build departed from this plan:
+
+- `integration.event.normalised` is not published; `memory.fact.recorded` drives evaluation (one fewer outbox hop).
+- The finding conclusion is carried by a `FINDING` entity (migration V016), not by a conclusion attribute on the root entity.
+- A per-transaction authorisation memo, parsed-rule caching and an early exit for facts no rule listens to were added after the first throughput measurement showed the cost was per-event overhead.
+- The worker's one-batch-per-interval ceiling was lifted, but the measurement showed it was not the dominant limit.
+- Risk R13 (synthetic data can flatter results) and R19 (P3-AC-09 needs a human) materialised as stated: P3-AC-09 is **NOT VERIFIED** and P3-AC-04 is **PARTIAL**.
+
+The evidence is in [PHASE3_ACCEPTANCE_REPORT.md](PHASE3_ACCEPTANCE_REPORT.md) and [PHASE3_TEST_REPORT.md](PHASE3_TEST_REPORT.md).

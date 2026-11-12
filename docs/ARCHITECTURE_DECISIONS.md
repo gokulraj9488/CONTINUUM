@@ -3,12 +3,14 @@
 | Field | Value |
 |---|---|
 | Document | ARCHITECTURE_DECISIONS.md |
-| Status | Specification v0.3.0: Phase 2 implemented and awaiting product-owner acceptance; D-7 open |
-| Version | 0.3.0 |
+| Status | Specification v0.4.0: Phase 3 implemented; acceptance criteria P3-AC-04 PARTIAL and P3-AC-09 NOT VERIFIED; Phase 2 conditionally accepted; D-7 open |
+| Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [DOMAIN_MODEL.md](DOMAIN_MODEL.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) |
 
 Status values: **Accepted** (recommended and considered settled for Phases 2–5 unless the user objects), **Proposed** (requires explicit approval before Phase 2), **Deferred** (deliberately not decided; trigger conditions stated). Each ADR records context, decision, alternatives, consequences, and the condition under which it should be revisited.
+
+**Phase 3 note on D-7.** At the Phase 3 execution authorisation the product owner formally **approved ADR-009 (CloudEvents-compatible envelope) and ADR-015 (declarative rule language)**, and approved the decisions recorded as ADR-017 and ADR-018 below. D-7, the acceptance of the remaining ADRs (001 to 008, 012 and 014 to 016) as a set, **remains open**; this note does not approve it.
 
 **Phase 2 note on D-7.** The product owner approved, in the Phase 2 execution directive, the decisions recorded as revisions below (fact immutability and supersession, precedence, personal-data erasure, authorisation, audit integrity, observed-fact authorship, and the approved defaults). The formal acceptance of ADRs 001 to 009, 012 and 014 to 016 as a set (decision D-7) was **not** given and remains open. Phase 2 implemented only decisions inside the approved technology direction or explicitly approved; it implemented nothing from ADR-007, ADR-008, ADR-009 or ADR-015. Where an ADR below carries an "Implementation record", that record states what Phase 2 actually built, with evidence in [PHASE2_ACCEPTANCE_REPORT.md](PHASE2_ACCEPTANCE_REPORT.md).
 
@@ -32,6 +34,8 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 **Revisit when.** A module's scaling or team ownership diverges (e.g., ingestion throughput or AI cost isolation), or a second engineering team forms.
 
 **Implementation record (Phase 2).** One Maven module with packages `platform` and `memory`. Boundaries are enforced by ArchUnit tests that run on every build (12 rules), chosen over Spring Modulith so there is a single boundary mechanism. Only these two modules exist; none of the later modules were created.
+
+**Implementation record (Phase 3).** The two further modules now exist as packages of the same Maven module: `integration` and `intelligence`. Twenty-two ArchUnit rules run on every build (12 from Phase 2). New rules: `platform` and `memory` do not know the new modules; `integration` does not depend on `intelligence`; `intelligence` reaches `integration` only through one provenance service that returns no payload; neither new module uses memory persistence classes; the new domain packages are pure; controllers never touch persistence; payload cryptography is private to `integration`; secrets come only through the secret provider; and only one class makes outbound HTTP calls. A source scan additionally forbids any mention of the raw event store in `intelligence`.
 
 ---
 
@@ -108,6 +112,8 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Implementation record (Phase 2).** Outbox rows are written in the business transaction. A Java worker with its own least-privilege database role claims rows with `FOR UPDATE SKIP LOCKED`, runs each handler in a tenant transaction after recording the event in `processed_event` (idempotent redelivery), retries with exponential backoff and parks failures as DEAD. **Known limitation:** ordering per partition key holds for a single worker instance; multiple instances would need a partition lease. The only consumer in Phase 2 is the conclusion-staleness handler.
 
+**Implementation record (Phase 3).** Used as designed, with three additions. Handlers may now receive the command context, so they can act as the internal system actor. A publisher can schedule an event for later (`available_at`), which is how time conditions (grace periods, contract end dates) are evaluated without a scheduler, and how webhook retries back off. The worker now keeps claiming batches while a full batch is returned; the poll interval is how often an idle worker looks, not a throughput limit (measured in [PHASE3_TEST_REPORT.md](PHASE3_TEST_REPORT.md)). A broker was not introduced. The single-instance ordering limit remains.
+
 ---
 
 ## ADR-006 — Hash-chained, append-only audit log with external anchoring
@@ -173,6 +179,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 **Alternatives.** Bespoke envelope: rejected (no benefit). Vendor-specific formats passed through: rejected (couples rules to vendors).
 
 **Consequences.** Interoperable with common brokers and webhook tooling; small envelope overhead.
+**Implementation record (Phase 3).** Approved by the product owner. Structured-mode JSON. Required: `specversion` (only `1.0`), `id`, `source`, `type` (the canonical type), `time` (occurrence time), `data` (an object). CONTINUUM extension attributes, in the lowercase-alphanumeric form CloudEvents requires: `sourcesystem` (the architecture's `source_system_id`), `connectorversion`, `dedupkey` (defaults to `id`), `schemaversion` (default `1.0`), `correlationid`, `subjectrefs`, and `tenantid`, an **untrusted assertion** that is compared with the authenticated tenant and refused on mismatch. `received_at` is set by the server and never accepted. Unknown attributes and unknown payload fields are refused. Compatibility rule: any minor version of a supported major is accepted. Seven canonical person and identity types have closed payload schemas. Verified by `EventIngestionIT` (invalid envelopes, versions, tenant binding) and `ConcurrentIngestionIT`.
 
 ---
 
@@ -242,6 +249,8 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Implementation record (Phase 2).** `PolicyEvaluatorTest` (11 tests) covers default deny, DENY precedence irrespective of rule order, basis and actor-type conditions, source grants and determinism. `FactWriteIT`, `AuditIT` and `ErasureIT` exercise the policy end to end, including the rule that a human cannot write observed, derived or inferred facts even when assigned a permissive role.
 
+**Implementation record (Phase 3).** Forty-two rules were added to the policy template (new actions for integration, rule authoring and activation, findings, replay, webhooks, entity-match review and policy reading; the `integration_admin` role; and the permissions the internal system actor needs). **Existing tenants are not changed silently:** an operator runs `platform.roll_out_policy_template`, which creates the next policy version (all earlier rules plus any missing template rule), records a rollout row, and is idempotent. Earlier versions are never touched. Verified by `PolicyRolloutIT`. The rollout record is insert-only but is not in the hash-chained audit log (SR-19).
+
 ---
 
 ## ADR-012 — Tenancy: pooled with row-level security by default; dedicated tier available
@@ -306,6 +315,8 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Consequences.** Some rules will need engineering; the authoring surface stays safe.
 
+**Implementation record (Phase 3).** Approved by the product owner. Rules are immutable JSON documents with a closed vocabulary: `fact`, `related`, `time` and `function` conditions; tests `eq`, `neq`, `in`, `exists`, `absent`, `before`, `after`; quantifiers `any`, `all`, `none`; bounded traversal; named, versioned rule functions registered in code (one exists). A validating parser refuses anything else, undefined names, unknown functions and oversize documents. Evaluation is a pure function of the rule, the root, a snapshot and an explicit time, with stable ordering, and produces a result hash. Activation is a separate audited act with an effective date. Dry-run and replay are first class. Rego and Cedar were **not** adopted. Five built-in rules ship. Verified by `RuleParserTest` (13), `RuleEvaluatorTest` (14), `BuiltInRulesIT`, `ReplayIT`. Usability of authoring by a non-engineer is **not verified** (P3-AC-09).
+
 ---
 
 ## ADR-016 — API style: REST with OpenAPI plus outbound webhooks; GraphQL deferred
@@ -320,6 +331,51 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Implementation record (Phase 2).** REST under `/api/v1`, 14 operations, code-first OpenAPI with a committed snapshot ([api/openapi.json](api/openapi.json)), RFC 9457 problem responses. Every operation is exercised by a contract test that validates real requests and responses, including errors, against the generated document (`OpenApiContractIT`). Outbound webhooks are not built (Phase 3).
 
+**Implementation record (Phase 3).** The API now has 42 operations; the 13 Phase 2 paths and every Phase 2 schema in the snapshot are unchanged. Outbound finding webhooks are built under ADR-018. Every operation is exercised by a contract test (`OpenApiContractIT`, 42 of 42).
+
+---
+
+## ADR-017 — Raw payload encryption and the secret provider
+
+**Status:** Accepted (product-owner decision at Phase 3 authorisation)
+
+**Context.** SEC-24 requires raw event payloads to be encrypted and kept from rule and AI components. A key must never be in source or in the database, and a deployment must be able to rotate keys.
+
+**Decision.** The entire received envelope is sealed with AES-256-GCM in application code before it is stored. Each payload gets a fresh random 96-bit nonce. The authenticated additional data is `tenant | source | event`. The database stores the ciphertext, the nonce, the **key reference** and the **key version**, never a key. Keys are obtained through one interface, `SecretProvider`, newest version first; the shipped implementation reads configuration supplied by the environment or a mounted secret. Production refuses to start without a 256-bit key. Reading a raw payload requires `integration.rawevent.read` (`integration_admin`, `auditor_readonly`) and is audited, including denied attempts. Rule evaluation has no code path to the payload.
+
+**Alternatives.** Database-level column encryption: rejected (keys visible to the database). Storing nothing raw: rejected (FR-C-01 requires the raw payload to be retrievable).
+
+**Consequences.** Rotation is by adding a key version. Removing a version makes payloads sealed under it unreadable, which is an access control, not erasure. **Limits:** no secrets manager or KMS is integrated; one reference serves all tenants; old events are not re-encrypted; raw payloads are outside Phase 2 erasure (SR-16, SR-17). **Revisit when** a KMS is chosen or erasure must cover raw events (per-tenant or per-subject keys).
+
+---
+
+## ADR-018 — Connector authentication and outbound webhook security
+
+**Status:** Accepted (product-owner decision at Phase 3 authorisation)
+
+**Context.** SEC-23 requires inbound webhooks to be authenticated by signature or mutual TLS with replay protection and rate limiting. Phase 2 authenticates every caller with a bearer token. Outbound webhooks introduce server-side request forgery risk.
+
+**Decision.**
+- **Connector API calls** use OAuth2 client-credentials bearer tokens, validated like every other token (signature, issuer, audience, expiry). In addition the token must carry the ingest scope and the scope of the specific source, the caller must be that source's registered system actor, and the tenant comes only from the token.
+- **Inbound webhooks** use HMAC-SHA256 over `timestamp + "." + body`, a bounded timestamp, a secret per source with any configured version accepted (rotation without downtime), per-source rate limiting before verification, a uniform 401, and no persistence before the signature verifies. A bearer token is **not** accepted in place of the signature.
+- **Outbound webhooks** are signed the same way, idempotent per subscription, finding and version, retried with exponential backoff, and restricted: exact-host allowlist, HTTPS, no credentials in the URL, resolved addresses must be public, no redirects, response body never read, destination re-validated before every delivery.
+
+**Alternatives.** Mutual TLS: deferred until a real connector needs it. A shared static API key: rejected.
+
+**Consequences.** Replay inside the window is harmless because the dedup key makes it a duplicate. The rate limiter is per instance. DNS rebinding is not stopped in code (SR-20). **Revisit when** a real connector is added or the deployment gains a gateway.
+
+---
+
+## ADR-019 — Findings, replay and the assessment vocabulary
+
+**Status:** Implemented in Phase 3; **awaiting product-owner acceptance**
+
+**Context.** A finding must be explainable and reproducible, must not claim more than it knows, and must not pre-empt Phase 4.
+
+**Decision.** A finding is a stable identity plus immutable versions. Its current state is its latest version. The assessment vocabulary is `OPEN_ASSESSED`, `STALE_PENDING_REASSESSMENT` and `CONDITION_NOT_CURRENTLY_OBSERVED`; it deliberately contains nothing like "resolved" or "verified", which belong to Phase 4. Equivalent results attach to the open finding; a recurrence after clearing is a new episode linked to its predecessor. A finding is represented in memory by a `FINDING` entity whose derived `finding_state` fact depends on the facts the evaluation cited, so Phase 2 staleness propagation applies unchanged. Confidence is a documented deterministic heuristic over fact basis, confidence, freshness and unknowns; it is not a probability. Replay re-evaluates stored evaluations at their stored valid, known and evaluation times and compares result hashes; it never re-runs ingestion. A dry-run evaluates a rule version over a historical window, and a database check forbids recording a run that changed live finding versions.
+
+**Consequences.** Re-observing a fact can add one version with the same assessment (the evidence is refreshed). Linkage between records is reported as linkage, never causation. **Revisit when** Phase 4 defines what an investigation does with a finding.
+
 ---
 
 ## Decision summary
@@ -330,15 +386,18 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 | 002 | Relational bitemporal fact store | Accepted, revised (Phase 2: immutable facts, insert-only supersession) |
 | 003 | No graph database initially | Accepted |
 | 004 | No vector store initially | Accepted |
-| 005 | Outbox + DB-backed queue | Accepted |
+| 005 | Outbox + DB-backed queue | Accepted; used in Phase 3 (delayed events, drain loop) |
 | 006 | Hash-chained audit with anchoring | Accepted, clarified (Phase 2: limits stated; anchoring deferred) |
 | 007 | Model-provider abstraction | Accepted; not implemented in Phase 2 |
 | 008 | No agent framework | Accepted; not implemented in Phase 2 |
-| 009 | CloudEvents envelope | Accepted; not implemented in Phase 2 |
+| 009 | CloudEvents envelope | **Approved by the product owner (Phase 3)**; implemented in Phase 3 |
 | 010 | Language/runtime: Java 21 + Spring Boot, PostgreSQL, Next.js + TypeScript frontend | Accepted (user-approved) |
-| 011 | Policy-as-data authorisation, central Java boundary | Accepted (D-3 approved); engine selection deferred |
+| 011 | Policy-as-data authorisation, central Java boundary | Accepted (D-3 approved); engine selection deferred; audited rollout for existing tenants (Phase 3) |
 | 012 | Pooled + dedicated tenancy | Accepted |
 | 013 | Cloud provider/regions | Deferred |
 | 014 | Claims ≠ observations; independence | Accepted, precedence clarified (Phase 2) |
-| 015 | Declarative rule language | Accepted; not implemented in Phase 2 |
-| 016 | REST + webhooks | Accepted |
+| 015 | Declarative rule language | **Approved by the product owner (Phase 3)**; implemented in Phase 3 |
+| 016 | REST + webhooks | Accepted; outbound webhooks implemented in Phase 3 |
+| 017 | Raw payload encryption and the secret provider | Accepted (product-owner decision, Phase 3) |
+| 018 | Connector authentication and webhook security | Accepted (product-owner decision, Phase 3) |
+| 019 | Findings, replay and the assessment vocabulary | Implemented; awaiting product-owner acceptance |

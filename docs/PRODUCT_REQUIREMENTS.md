@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document | PRODUCT_REQUIREMENTS.md |
-| Status | Specification v0.3.0: Phase 2 implemented and awaiting product-owner acceptance; D-7 open |
-| Version | 0.3.0 |
+| Status | Specification v0.4.0: Phase 3 implemented; acceptance criteria P3-AC-04 PARTIAL and P3-AC-09 NOT VERIFIED; Phase 2 conditionally accepted; D-7 open |
+| Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [PRODUCT_VISION.md](PRODUCT_VISION.md), [DOMAIN_MODEL.md](DOMAIN_MODEL.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md), [PHASE_ROADMAP.md](PHASE_ROADMAP.md) |
 
@@ -195,7 +195,7 @@ Each journey is written as a sequence that the product must support. Journeys J1
 | NFR-03 | **Event durability**: no accepted event is lost. | At-least-once delivery with idempotent processing; raw event persisted before acknowledgement. | M |
 | NFR-04 | **Latency** (event to finding) for rule-only paths. | p95 < 5 minutes at pilot scale. | S |
 | NFR-05 | **Latency** (finding to AI enrichment). | p95 < 10 minutes; enrichment is asynchronous and never blocks finding creation. | S |
-| NFR-06 | **Scale** (pilot): | 10 tenants; 10,000 persons per tenant; 50,000 identity accounts per tenant; 100,000 events/day per tenant; 5 years of history. | S |
+| NFR-06 | **Scale** (pilot): | 10 tenants; 10,000 persons per tenant; 50,000 identity accounts per tenant; 100,000 events/day per tenant; 5 years of history. **Product-owner ruling (Phase 3): the event figure is an ingestion rate (about 1.16 events a second per tenant), not an assumption that one event is one fact. Facts per event are measured. The five-year history is a pilot-readiness test and is not satisfied by an ingestion benchmark.** | S |
 | NFR-07 | **Availability** | 99.5% for API and ingestion (pilot); design path to 99.9%. | S |
 | NFR-08 | **Point-in-time query performance** | p95 < 2 s for entity-centric queries over 5 years of history at pilot scale. | S |
 | NFR-09 | **Data protection** | Encryption in transit and at rest; per-tenant key separation; PII minimisation; configurable retention; see [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md). | M |

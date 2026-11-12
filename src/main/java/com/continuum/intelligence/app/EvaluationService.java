@@ -48,6 +48,8 @@ public class EvaluationService {
   private final OutboxPublisher outbox;
   private final JsonMapper json;
   private final Clock clock;
+  private final java.util.concurrent.ConcurrentHashMap<String, Rule> parsed =
+      new java.util.concurrent.ConcurrentHashMap<>();
 
   public EvaluationService(
       MemoryQueryService queries,
@@ -74,12 +76,20 @@ public class EvaluationService {
   public List<ParsedRule> activeRules(Instant at) {
     List<ParsedRule> out = new ArrayList<>();
     for (ActiveRule ar : repository.activeRules(at)) {
-      out.add(new ParsedRule(ar.ruleKey(), ar.version(), catalog.parse(ar.documentJson())));
+      out.add(new ParsedRule(ar.ruleKey(), ar.version(), parse(ar.documentJson())));
     }
     return out;
   }
 
   public record ParsedRule(String ruleKey, int version, Rule rule) {}
+
+  /** Rule documents are immutable, so a parsed rule can be reused for the same text. */
+  private Rule parse(String documentJson) {
+    if (parsed.size() > 1_000) {
+      parsed.clear();
+    }
+    return parsed.computeIfAbsent(documentJson, catalog::parse);
+  }
 
   /**
    * Evaluates every active rule that a newly recorded fact can affect. {@code objectEntityId} is
@@ -93,13 +103,22 @@ public class EvaluationService {
       UUID objectEntityId,
       String predicate) {
     Instant now = TimeSupport.now(clock);
+    // Most recorded facts concern predicates no active rule listens to: do nothing for those.
+    List<ParsedRule> listening =
+        activeRules(now).stream()
+            .filter(
+                r -> r.rule().triggers().stream().anyMatch(t -> t.predicate().equals(predicate)))
+            .toList();
+    if (listening.isEmpty()) {
+      return 0;
+    }
     Optional<EventRef> event = provenance.eventOfFact(factId);
     FindingService.Trigger trigger =
         event
             .map(e -> new FindingService.Trigger("EVENT", e.eventId().toString(), e))
             .orElseGet(() -> new FindingService.Trigger("FACT", factId.toString(), null));
     int evaluated = 0;
-    for (ParsedRule pr : activeRules(now)) {
+    for (ParsedRule pr : listening) {
       Set<UUID> roots = rootsFor(ctx, pr.rule(), predicate, subjectEntityId, objectEntityId, now);
       for (UUID root : roots) {
         if (evaluate(ctx, scope, pr, root, trigger, now).isPresent()) {

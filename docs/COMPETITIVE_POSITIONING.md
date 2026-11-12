@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document | COMPETITIVE_POSITIONING.md |
-| Status | Specification v0.3.0: Phase 2 implemented and awaiting product-owner acceptance; D-7 open |
-| Version | 0.3.0 |
+| Status | Specification v0.4.0: Phase 3 implemented; acceptance criteria P3-AC-04 PARTIAL and P3-AC-09 NOT VERIFIED; Phase 2 conditionally accepted; D-7 open |
+| Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [PRODUCT_VISION.md](PRODUCT_VISION.md), [MASTER_PRODUCT_SPEC.md](MASTER_PRODUCT_SPEC.md) |
 

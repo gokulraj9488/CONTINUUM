@@ -1,8 +1,47 @@
 # Changelog
 
 All notable changes to CONTINUUM. Dates are in ISO format. This project has no released version yet; Phase 2 is
-implemented and awaiting acceptance. Section versions below are **specification** versions; the build version in
+conditionally accepted and Phase 3 is implemented with two criteria not closed. Section versions below are **specification** versions; the build version in
 `pom.xml` (0.1.0-SNAPSHOT) is separate.
+
+## [0.4.0] - 2026-11-12 - Phase 3: Continuous Change Intelligence (implemented; P3-AC-04 partial, P3-AC-09 not verified)
+
+### Added
+- **Event ingestion:** CloudEvents-compatible canonical envelope with strict validation and compatibility rules; source
+  registry bound to a system actor; authenticated API ingestion (ingest scope, source scope, registered actor) and
+  HMAC-signed webhooks with bounded timestamps, replay handling and rate limiting; idempotent, durable, acknowledged only
+  after commit; processing log, failure classes, retries and dead letters; refusals recorded as metadata only.
+- **Raw payload protection:** AES-256-GCM with per-payload nonces and authenticated additional data, key reference and
+  version stored, a secret-provider interface, production start-up guards, audited access for `integration_admin` and
+  `auditor_readonly`.
+- **Normalisation:** versioned declarative mappings from seven person and identity event types to observed facts, with an
+  exact event-to-fact link; late events bounded so they cannot overwrite newer state.
+- **Entity resolution:** deterministic candidate generation and classification (exact, strong, ambiguous, weak, none); only
+  an exact source-issued identifier links automatically; review API; no merge operation.
+- **Rules and findings:** declarative non-Turing-complete rules with a validating parser and a pure evaluator; five
+  built-in rules; delayed time-based evaluation; consequence analysis as linkage with explicit unknowns; findings with
+  immutable versions, deduplication, freshness statements, derived conclusions that use Phase 2 staleness propagation.
+- **Dry-run and replay** with result hashes and a database-enforced zero-live-mutation check.
+- **Connectors:** read-only contract v1; synthetic HRIS and identity provider; read-back; health probes and health-driven
+  reassessment.
+- **Outbound finding webhooks:** HMAC signing, destination allowlist, SSRF protection, retry with backoff, idempotent delivery.
+- **Platform:** `memory.fact.recorded` events; `integration_admin`; 42 new policy template rules; audited policy rollout for
+  existing tenants; outbox worker drains a backlog; handlers can act as the system actor.
+- **Migrations V011 to V018.** 24 new API operations (42 total); the 13 Phase 2 paths and schemas are unchanged.
+- **Tests and tooling:** ArchUnit rules for the new modules (22 in all), a raw-payload source scan, contract tests for all
+  42 operations, cross-tenant cases for every new endpoint, an ingestion benchmark harness.
+- **Documents:** Phase 3 plan, implementation, database design, security review, test report, acceptance report, rule
+  authoring guide, usability session procedure; ADR-017, ADR-018, ADR-019.
+
+### Changed
+- The outbox worker keeps claiming batches while a full batch is returned (it previously did one batch per interval).
+- `ContinuumAuthentication` carries token scopes; `EntityService`, `FactCommandService` and `MemoryQueryService` gained
+  in-command variants; `StalenessHandler` announces flagged conclusions.
+
+### Known limitations
+See [docs/PHASE3_SECURITY_REVIEW.md](docs/PHASE3_SECURITY_REVIEW.md) and [docs/PHASE3_ACCEPTANCE_REPORT.md](docs/PHASE3_ACCEPTANCE_REPORT.md):
+raw payloads are outside erasure; no secrets manager; entitlement revocation unsupported; the 90-day, 9-million-event
+dry-run was not run at full volume; the rule-authoring usability session has not been held; no real connectors.
 
 ## [0.3.0] - 2026-11-12 - Phase 2: Persistent Memory Core and Platform (implemented, awaiting acceptance)
 
