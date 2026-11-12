@@ -1,0 +1,8 @@
+History loaded in 142.8 s: 82500 persons, 166275 entities, 1592285 facts (1.592 per event), 579550 supersessions, 52042 terminations; database size 1.06 GB
+Parallelism  6 over the first 5 days: 22970 evaluations in 43.3 s = 531.0 evaluations/s (1.88 ms each, wall)
+Parallelism 12 over the first 5 days: 22970 evaluations in 29.8 s = 770.4 evaluations/s (1.30 ms each, wall)
+Parallelism 16 over the first 5 days: 22970 evaluations in 27.7 s = 829.4 evaluations/s (1.21 ms each, wall)
+Parallelism 20 over the first 5 days: 22970 evaluations in 23.1 s = 993.8 evaluations/s (1.01 ms each, wall)
+PostgreSQL container samples: 8
+  CPU% (of one core): mean 180.3  p95 272.5  max 405.9
+  memory MiB: mean 781  max 1242

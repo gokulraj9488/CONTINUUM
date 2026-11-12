@@ -20,18 +20,37 @@ after a one-line introduction, but not a software engineer. Record only a role d
 
 ## 3. Preparation (by the facilitator, before the session)
 
-1. A test environment with synthetic data: the signature scenario loaded, built-in rules installed, one synthetic HRIS and
-   one synthetic identity provider, and at least one open finding.
-2. A token for the participant that allows `rule.author` and `rule.activate`, loaded into the API client. A client
-   collection with the six endpoints from section 6 of the guide, **without** any request bodies.
-3. The guide, as a read-only file. Nothing else: no design documents, no engineer to ask, no search for other material.
-4. A clock visible to the facilitator, and a way to record the screen or keep notes.
+1. **Start the environment** on the session machine (Docker and JDK 21 required). It starts the real application and a
+   synthetic tenant, loads the scenario, writes the participant's files and keeps running until it is stopped:
+
+   ```
+   mvn -B verify -Pusability -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=UsabilitySessionEnvironmentIT
+   ```
+
+   When the console prints `USABILITY SESSION ENVIRONMENT READY`, the folder `usability-session/` holds `base-url.txt`,
+   `token.txt` (valid for three hours), `participant-collection.json` (an API client collection with the six steps of the
+   guide and **no request bodies**, for Postman or a compatible client) and `facilitator-notes.txt` (who is in the data and
+   what the correct answer is; **do not give this file to the participant**). Put a file named `STOP` in that folder to end
+   the environment. The class is `src/test/java/com/continuum/usability/UsabilitySessionEnvironmentIT.java`. It simulates no
+   participant and records no result.
+2. Give the participant **only** `usability-session/participant-collection.json` and the guide as a read-only file
+   ([RULE_AUTHORING_GUIDE.md](RULE_AUTHORING_GUIDE.md)). No design documents, no engineer to ask, no search for other
+   material.
+3. Keep a clock visible to the facilitator and a way to record the screen or keep notes.
+4. **Check the environment yourself first** (not as the participant, and before the session): list rules and findings with
+   the token and confirm that the built-in rule `R-ACCESS-001` reported Alex Sample and Sam Sample.
 
 ## 4. The task given to the participant (read aloud, unchanged)
 
-"A contractor's contract has ended but they still hold an enabled account. Using only this guide, write a rule that
-reports this, check what it would have found in the past without any effect, switch it on, and show me the finding it
-produces for the sample contractor. You have one hour."
+The guide's worked example is about contractors. The task below is deliberately **not** the worked example, so that the
+participant has to understand the building blocks and adapt, not copy.
+
+"A person has left the company, but still holds an enabled account that is an administrator (privileged) account. Using only
+this guide, write a rule that reports this as a critical finding, check what it would have found in the past without any
+effect, switch it on, and show me the finding it produces for the sample person. You have one hour."
+
+The data is in `facilitator-notes.txt`: the rule should find Alex Sample, and should not find Sam (account not privileged),
+Robin (still employed) or Kim (account disabled).
 
 ## 5. Facilitator rules
 
@@ -45,7 +64,7 @@ produces for the sample contractor. You have one hour."
 1. A rule version was created, and it passed validation.
 2. A dry-run of that version was run and its report was read correctly (the participant can say what it means).
 3. The version was activated.
-4. The participant located the finding the rule produced and named what supported it and what was unknown.
+4. The participant located the finding the rule produced **for Alex Sample only** (not Sam, Robin or Kim), and named what supported it and what was unknown.
 5. Elapsed time from the start of the task to step 4 is **under 60 minutes**.
 6. The facilitator gave no help beyond "please use the guide".
 

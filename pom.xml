@@ -38,7 +38,7 @@
     <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
 
     <!-- Test selection -->
-    <excluded.test.groups>benchmark</excluded.test.groups>
+    <excluded.test.groups>benchmark,usability</excluded.test.groups>
     <included.test.groups/>
   </properties>
 
@@ -282,6 +282,14 @@
       <properties>
         <excluded.test.groups>none</excluded.test.groups>
         <included.test.groups>benchmark</included.test.groups>
+      </properties>
+    </profile>
+    <!-- Hosts the environment for a human usability session (P3-AC-09). Not a test of the product. -->
+    <profile>
+      <id>usability</id>
+      <properties>
+        <excluded.test.groups>none</excluded.test.groups>
+        <included.test.groups>usability</included.test.groups>
       </properties>
     </profile>
   </profiles>

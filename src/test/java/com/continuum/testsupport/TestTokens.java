@@ -54,6 +54,12 @@ public final class TestTokens {
     return sign(KEYS, issuer, tenantClaim, subject, Instant.now().plusSeconds(600), null);
   }
 
+  /** A token that stays valid for a long time, for a hosted usability session only. */
+  public static String longLived(
+      String issuer, String tenantClaim, String subject, java.time.Duration validFor) {
+    return sign(KEYS, issuer, tenantClaim, subject, Instant.now().plus(validFor), null);
+  }
+
   /** A signed token with a space-separated scope claim, as a client-credentials grant issues. */
   public static String tokenWithScope(
       String issuer, String tenantClaim, String subject, String scope) {

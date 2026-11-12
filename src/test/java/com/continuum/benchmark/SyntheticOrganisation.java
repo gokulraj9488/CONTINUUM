@@ -985,7 +985,7 @@ public final class SyntheticOrganisation {
           if (!clear || Math.abs(Duration.between(start, tt).getSeconds()) <= 5) {
             ambiguousPersons.add(person);
           }
-          if (clear && oracle.size() < oracleSize) {
+          if (clear && inWindow && oracle.size() < oracleSize) {
             oracle.add(new ExpectedTermination(person, account, tt, enabledThen));
           }
         }

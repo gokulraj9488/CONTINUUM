@@ -87,11 +87,42 @@ class FullVolumeDryRunIT extends IntegrationFlowTest {
                 JSON.readTree(doc.toString().replace("\"base\":\"HIGH\"", "\"base\":\"MEDIUM\"")))
             .version();
 
+    // The first full attempt spent 3.5 hours loading 14 million facts with the container's default
+    // write-ahead-log settings (1 GB max_wal_size: a checkpoint every few seconds). The settings
+    // below are reloadable, apply to the LOAD ONLY, and are reset before the dry-run, so the
+    // evaluation runs on the same PostgreSQL configuration as every other benchmark.
+    String[][] loadTuning = {
+      {"max_wal_size", "'16GB'"},
+      {"checkpoint_timeout", "'30min'"},
+      {"synchronous_commit", "'off'"},
+      {"full_page_writes", "'off'"},
+      {"wal_compression", "'on'"},
+    };
+    for (String[] t : loadTuning) {
+      superuser().sql("alter system set " + t[0] + " = " + t[1]).update();
+    }
+    superuser().sql("select pg_reload_conf()").query().listOfRows();
+    say(
+        "Load-only PostgreSQL settings applied: max_wal_size 16GB, checkpoint_timeout 30min, synchronous_commit off, full_page_writes off, wal_compression on");
+
     long t0 = System.nanoTime();
     SyntheticOrganisation.ChangeHistory h =
         new SyntheticOrganisation(20260101L)
             .loadChangeHistory(tenant, 0, events, days, basePersons, end, 400);
     double loadSeconds = (System.nanoTime() - t0) / 1e9;
+    for (String[] t : loadTuning) {
+      superuser().sql("alter system reset " + t[0]).update();
+    }
+    superuser().sql("select pg_reload_conf()").query().listOfRows();
+    long a0 = System.nanoTime();
+    superuser().sql("checkpoint").update();
+    for (String table : List.of("memory.fact", "memory.fact_supersession", "memory.entity")) {
+      superuser().sql("analyze " + table).update();
+    }
+    say(
+        String.format(
+            "Load-only settings reset; CHECKPOINT and ANALYZE of the loaded tables took %.1f s (planner statistics for the evaluation)",
+            (System.nanoTime() - a0) / 1e9));
     long facts = scalar("select count(*) from memory.fact where tenant_id = '" + tenant.id() + "'");
     long entities =
         scalar("select count(*) from memory.entity where tenant_id = '" + tenant.id() + "'");
@@ -134,6 +165,30 @@ class FullVolumeDryRunIT extends IntegrationFlowTest {
         String.format(
             "Dry-run of R-ACCESS-001 version %d over [%s, %s): %d slices of %d h, %d at a time",
             newVersion, from, end, slices, sliceHours, parallelism));
+
+    int compareDays = Integer.getInteger("bench.compareDays", 0);
+    if (compareDays > 0) {
+      // Throughput comparison only: the same slice of the history evaluated at several levels of
+      // parallelism. No acceptance assertions are made on a partial window.
+      Instant cTo = from.plus(Duration.ofDays(compareDays));
+      for (String level : System.getProperty("bench.parallelismList", "6,12,16").split(",")) {
+        int par = Integer.parseInt(level.trim());
+        long c0 = System.nanoTime();
+        ReplayService.RunView cv =
+            replayService.dryRunSliced(
+                ctx, "R-ACCESS-001", newVersion, from, cTo, Duration.ofHours(sliceHours), par);
+        double cs = (System.nanoTime() - c0) / 1e9;
+        long ev = cv.report().get("evaluations").asLong();
+        say(
+            String.format(
+                "Parallelism %2d over the first %d days: %d evaluations in %.1f s = %.1f evaluations/s (%.2f ms each, wall)",
+                par, compareDays, ev, cs, ev / cs, cs * 1000 / Math.max(1, ev)));
+      }
+      Path cOut = Path.of("benchmark-output");
+      Files.createDirectories(cOut);
+      Files.writeString(cOut.resolve("p3-fullvolume-" + label + ".txt"), report.toString());
+      return;
+    }
 
     Runtime rt = Runtime.getRuntime();
     long r0 = System.nanoTime();
