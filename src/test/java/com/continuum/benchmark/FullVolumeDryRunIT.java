@@ -255,16 +255,66 @@ class FullVolumeDryRunIT extends IntegrationFlowTest {
             + (h.oracle().size() - agree)
             + " disagree "
             + disagree);
+    // ---- every discrepancy between the generator's expectation and the dry-run, explained
+    java.util.Set<UUID> matchedRoots =
+        new java.util.HashSet<>(
+            superuser()
+                .sql(
+                    "select distinct root_entity_id from intelligence.evaluation where tenant_id = :t and run_id = :r and result = 'MATCH'")
+                .param("t", tid)
+                .param("r", run.runId())
+                .query(UUID.class)
+                .list());
+    List<UUID> expectedNotMatched = new ArrayList<>();
+    for (UUID p : h.expectedMatchPersons()) {
+      if (!matchedRoots.contains(p)) {
+        expectedNotMatched.add(p);
+      }
+    }
+    List<UUID> matchedNotExpected = new ArrayList<>();
+    for (UUID r : matchedRoots) {
+      if (!h.expectedMatchPersons().contains(r)) {
+        matchedNotExpected.add(r);
+      }
+    }
+    long explainedAmbiguous = 0;
+    List<UUID> unexplained = new ArrayList<>();
+    for (UUID u : expectedNotMatched) {
+      if (h.ambiguousPersons().contains(u)) {
+        explainedAmbiguous++;
+      } else {
+        unexplained.add(u);
+      }
+    }
+    for (UUID u : matchedNotExpected) {
+      if (h.ambiguousPersons().contains(u)) {
+        explainedAmbiguous++;
+      } else {
+        unexplained.add(u);
+      }
+    }
     say(
-        "Generator expectation: about "
+        "Generator expectation (terminations recorded inside the window whose account was still enabled when the termination was recorded): "
             + h.expectedMatches()
-            + " terminations with the account still enabled when the termination was recorded; the dry-run would create "
+            + "; terminations the generator placed BEFORE the window start (not inputs to this dry-run): "
+            + h.terminationsRecordedBeforeTheWindow()
+            + "; the dry-run would create "
             + rep.get("wouldCreateFindings").asLong()
             + " findings");
+    say(
+        "Discrepancies: expected but not matched = "
+            + expectedNotMatched.size()
+            + ", matched but not expected = "
+            + matchedNotExpected.size()
+            + "; explained by a flip within seconds of the termination or of the window start (ordering decided by random recording lag) = "
+            + explainedAmbiguous
+            + "; UNEXPLAINED = "
+            + unexplained.size()
+            + (unexplained.isEmpty()
+                ? ""
+                : " e.g. " + unexplained.subList(0, Math.min(5, unexplained.size()))));
+    assertThat(unexplained).as("every discrepancy is explained").isEmpty();
     assertThat(agree).as("oracle agreement").isEqualTo(h.oracle().size());
-    assertThat(rep.get("wouldCreateFindings").asLong())
-        .as("would-create close to the generator's expectation")
-        .isBetween((long) (h.expectedMatches() * 0.98), (long) (h.expectedMatches() * 1.02) + 5);
 
     // ---- determinism: a second, differently sliced run over a slice of the window gives the
     // same report as the same slice run again

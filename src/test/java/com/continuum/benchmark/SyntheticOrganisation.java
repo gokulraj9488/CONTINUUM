@@ -579,6 +579,9 @@ public final class SyntheticOrganisation {
       long supersessions,
       long terminations,
       long expectedMatches,
+      long terminationsRecordedBeforeTheWindow,
+      java.util.Set<UUID> expectedMatchPersons,
+      java.util.Set<UUID> ambiguousPersons,
       List<ExpectedTermination> oracle,
       Instant from,
       Instant to) {}
@@ -733,6 +736,9 @@ public final class SyntheticOrganisation {
       List<ExpectedTermination> oracle = new ArrayList<>();
       long terminatedStillEnabled = 0;
       long terminationCount = 0;
+      long beforeWindow = 0;
+      java.util.Set<UUID> expectedMatchPersons = new java.util.HashSet<>();
+      java.util.Set<UUID> ambiguousPersons = new java.util.HashSet<>();
       long lastCommitFacts = counter.facts;
       for (int p = 0; p < persons; p++) {
         boolean joiner = p >= basePersons;
@@ -964,8 +970,20 @@ public final class SyntheticOrganisation {
               enabledThen = states.get(i);
             }
           }
-          if (enabledThen) {
+          // A dry-run over the window evaluates only facts recorded inside it. A termination
+          // recorded before the window start is history, not an input; a flip within a few
+          // seconds of the termination can fall on either side of it, depending on the random
+          // recording lag, so those persons are reported as ambiguous instead of guessed.
+          boolean inWindow = !tt.isBefore(start);
+          if (!inWindow) {
+            beforeWindow++;
+          }
+          if (enabledThen && inWindow) {
             terminatedStillEnabled++;
+            expectedMatchPersons.add(person);
+          }
+          if (!clear || Math.abs(Duration.between(start, tt).getSeconds()) <= 5) {
+            ambiguousPersons.add(person);
           }
           if (clear && oracle.size() < oracleSize) {
             oracle.add(new ExpectedTermination(person, account, tt, enabledThen));
@@ -1005,6 +1023,9 @@ public final class SyntheticOrganisation {
           counter.supersessions,
           terminationCount,
           terminatedStillEnabled,
+          beforeWindow,
+          expectedMatchPersons,
+          ambiguousPersons,
           oracle,
           start,
           end);

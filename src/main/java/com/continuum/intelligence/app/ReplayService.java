@@ -37,6 +37,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.LongAdder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -60,6 +62,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 public class ReplayService {
+
+  private static final Logger log = LoggerFactory.getLogger(ReplayService.class);
 
   public record RunView(
       UUID runId, String kind, String ruleKey, int ruleVersion, JsonNode report) {}
@@ -199,9 +203,18 @@ public class ReplayService {
                           return null;
                         })));
       }
+      int finished = 0;
       for (Future<?> f : futures) {
         try {
           f.get();
+          finished++;
+          if (finished % 20 == 0 || finished == futures.size()) {
+            log.info(
+                "dry-run progress: {}/{} slices, {} evaluations so far",
+                finished,
+                futures.size(),
+                totals.evaluated.sum());
+          }
         } catch (InterruptedException e) {
           Thread.currentThread().interrupt();
           throw new IllegalStateException("Dry-run interrupted", e);
