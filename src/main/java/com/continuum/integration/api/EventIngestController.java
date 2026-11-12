@@ -67,6 +67,18 @@ public class EventIngestController {
       consumes = {MediaType.APPLICATION_JSON_VALUE, CE_JSON})
   @Operation(
       operationId = "ingestEvent",
+      requestBody =
+          @io.swagger.v3.oas.annotations.parameters.RequestBody(
+              description =
+                  "A CloudEvents 1.0 structured-mode JSON envelope with CONTINUUM attributes",
+              content = {
+                @io.swagger.v3.oas.annotations.media.Content(
+                    mediaType = "application/json",
+                    schema = @io.swagger.v3.oas.annotations.media.Schema(type = "object")),
+                @io.swagger.v3.oas.annotations.media.Content(
+                    mediaType = "application/cloudevents+json",
+                    schema = @io.swagger.v3.oas.annotations.media.Schema(type = "object"))
+              }),
       summary = "Accept a canonical event. Requires the ingest scope and the source scope.")
   @ApiResponses({
     @ApiResponse(responseCode = "202", description = "Accepted and durably recorded"),
@@ -87,6 +99,18 @@ public class EventIngestController {
       consumes = {MediaType.APPLICATION_JSON_VALUE, CE_JSON})
   @Operation(
       operationId = "receiveSignedWebhook",
+      requestBody =
+          @io.swagger.v3.oas.annotations.parameters.RequestBody(
+              description =
+                  "A CloudEvents 1.0 structured-mode JSON envelope with CONTINUUM attributes",
+              content = {
+                @io.swagger.v3.oas.annotations.media.Content(
+                    mediaType = "application/json",
+                    schema = @io.swagger.v3.oas.annotations.media.Schema(type = "object")),
+                @io.swagger.v3.oas.annotations.media.Content(
+                    mediaType = "application/cloudevents+json",
+                    schema = @io.swagger.v3.oas.annotations.media.Schema(type = "object"))
+              }),
       summary =
           "Accept a canonical event from a signed webhook. Authenticated by HMAC signature and a"
               + " bounded timestamp, not by a bearer token.")

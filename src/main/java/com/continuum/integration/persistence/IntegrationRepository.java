@@ -498,6 +498,22 @@ public class IntegrationRepository {
         .update();
   }
 
+  /** The status of the last probe of a source, by key, at or before the given instant. */
+  public Optional<String> healthStatusAt(String sourceKey, Instant asOf) {
+    return jdbc.sql(
+            """
+            SELECT h.status FROM integration.connector_health h
+              JOIN integration.source_system s ON s.tenant_id = h.tenant_id AND s.source_id = h.source_id
+             WHERE h.tenant_id = :tenant AND s.source_key = :key AND h.probed_at <= :asof
+             ORDER BY h.seq DESC LIMIT 1
+            """)
+        .param("tenant", tenant())
+        .param("key", sourceKey)
+        .param("asof", TimeSupport.toDb(asOf))
+        .query(String.class)
+        .optional();
+  }
+
   public Optional<HealthRow> latestHealth(UUID sourceId) {
     return jdbc.sql(
             """

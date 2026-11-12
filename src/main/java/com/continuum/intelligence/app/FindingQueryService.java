@@ -71,7 +71,7 @@ public class FindingQueryService {
       Instant evaluatedAt,
       String result,
       String resultHash,
-      JsonNode trace,
+      List<String> trace,
       List<UUID> inputFactIds) {}
 
   private final TenantTransactions transactions;
@@ -143,7 +143,7 @@ public class FindingQueryService {
               e.evaluatedAt(),
               e.result(),
               e.resultHashHex(),
-              json.readTree(e.traceJson()),
+              json.readValue(e.traceJson(), List.class),
               e.inputFactIds());
         });
   }

@@ -14,6 +14,7 @@ import com.continuum.intelligence.domain.Rule.RelatedClause;
 import com.continuum.intelligence.domain.Rule.Step;
 import com.continuum.intelligence.domain.Rule.Test;
 import com.continuum.intelligence.domain.Rule.TimeClause;
+import com.continuum.memory.domain.Basis;
 import com.continuum.memory.domain.FactView;
 import com.continuum.memory.domain.ResolvedEntry;
 import java.nio.charset.StandardCharsets;
@@ -105,6 +106,7 @@ public final class RuleEvaluator {
           step(s);
         }
         severity = severity();
+        degradedSources();
       }
       return build(outcome, severity);
     }
@@ -391,6 +393,22 @@ public final class RuleEvaluator {
       List<UUID> l = new ArrayList<>(ids);
       l.sort(Comparator.comparing(UUID::toString));
       return l;
+    }
+
+    /** A finding that relies on a source whose health is degraded says so. */
+    private void degradedSources() {
+      Set<String> keys = new java.util.TreeSet<>();
+      for (FactView f : cited.values()) {
+        if (f != null && f.basis() == Basis.OBSERVED && f.sourceSystemKey() != null) {
+          keys.add(f.sourceSystemKey());
+        }
+      }
+      for (String key : keys) {
+        String health = snap.sourceHealth(key);
+        if (health.equals("DEGRADED") || health.equals("DOWN")) {
+          unknowns.add(new Unknown("SOURCE_DEGRADED", root, key));
+        }
+      }
     }
 
     // ------------------------------------------------------------ severity, confidence, result

@@ -28,6 +28,11 @@ public class EventProvenanceService {
     this.repository = repository;
   }
 
+  /** HEALTHY, DEGRADED, DOWN, or UNKNOWN when the source was never probed by the given time. */
+  public String sourceHealth(String sourceKey, Instant asOf) {
+    return repository.healthStatusAt(sourceKey, asOf).orElse("UNKNOWN");
+  }
+
   public Optional<EventRef> eventOfFact(UUID factId) {
     return repository
         .eventOfFact(factId)

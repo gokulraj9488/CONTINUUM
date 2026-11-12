@@ -1,5 +1,6 @@
 package com.continuum.intelligence.app;
 
+import com.continuum.integration.app.EventProvenanceService;
 import com.continuum.intelligence.domain.Snapshot;
 import com.continuum.memory.app.MemoryQueryService;
 import com.continuum.memory.domain.ResolvedEntry;
@@ -20,6 +21,7 @@ final class MemorySnapshot implements Snapshot {
 
   private final MemoryQueryService queries;
   private final EntityResolutionService resolution;
+  private final EventProvenanceService provenance;
   private final CommandContext ctx;
   private final Instant validAt;
   private final Instant knownAt;
@@ -29,11 +31,13 @@ final class MemorySnapshot implements Snapshot {
   MemorySnapshot(
       MemoryQueryService queries,
       EntityResolutionService resolution,
+      EventProvenanceService provenance,
       CommandContext ctx,
       Instant validAt,
       Instant knownAt) {
     this.queries = queries;
     this.resolution = resolution;
+    this.provenance = provenance;
     this.ctx = ctx;
     this.validAt = validAt;
     this.knownAt = knownAt;
@@ -49,6 +53,11 @@ final class MemorySnapshot implements Snapshot {
   @Override
   public int pendingReviews(UUID entityId) {
     return reviews.computeIfAbsent(entityId, id -> resolution.pendingReviewCount(id, knownAt));
+  }
+
+  @Override
+  public String sourceHealth(String sourceKey) {
+    return provenance.sourceHealth(sourceKey, knownAt);
   }
 
   Instant validAt() {

@@ -100,13 +100,7 @@ public class EvaluationService {
             .orElseGet(() -> new FindingService.Trigger("FACT", factId.toString(), null));
     int evaluated = 0;
     for (ParsedRule pr : activeRules(now)) {
-      Set<UUID> roots = new LinkedHashSet<>();
-      for (Trigger t : pr.rule().triggers()) {
-        if (!t.predicate().equals(predicate)) {
-          continue;
-        }
-        roots.addAll(roots(ctx, pr.rule(), t, subjectEntityId, objectEntityId, now));
-      }
+      Set<UUID> roots = rootsFor(ctx, pr.rule(), predicate, subjectEntityId, objectEntityId, now);
       for (UUID root : roots) {
         if (evaluate(ctx, scope, pr, root, trigger, now).isPresent()) {
           evaluated++;
@@ -140,6 +134,33 @@ public class EvaluationService {
     return evaluated;
   }
 
+  /** The roots a recorded fact makes the rule evaluate, as of the given instant. */
+  public Set<UUID> rootsFor(
+      CommandContext ctx, Rule rule, String predicate, UUID subject, UUID object, Instant at) {
+    Set<UUID> roots = new LinkedHashSet<>();
+    for (Trigger t : rule.triggers()) {
+      if (t.predicate().equals(predicate)) {
+        roots.addAll(roots(ctx, rule, t, subject, object, at));
+      }
+    }
+    return roots;
+  }
+
+  /**
+   * Evaluates without storing anything: valid and known times and the evaluation time are explicit.
+   */
+  public EvaluationResult evaluateAt(
+      CommandContext ctx,
+      Rule rule,
+      UUID root,
+      Instant validAt,
+      Instant knownAt,
+      Instant evaluationTime) {
+    MemorySnapshot snap =
+        new MemorySnapshot(queries, resolution, provenance, ctx, validAt, knownAt);
+    return RuleEvaluator.evaluate(rule, root, snap, evaluationTime, catalog.functions());
+  }
+
   private Set<UUID> roots(
       CommandContext ctx, Rule rule, Trigger t, UUID subject, UUID object, Instant now) {
     Set<UUID> out = new LinkedHashSet<>();
@@ -151,7 +172,7 @@ public class EvaluationService {
         }
       }
       case VIA -> {
-        MemorySnapshot snap = new MemorySnapshot(queries, resolution, ctx, now, now);
+        MemorySnapshot snap = new MemorySnapshot(queries, resolution, provenance, ctx, now, now);
         boolean incoming = t.root().direction() == Rule.Direction.IN;
         for (ResolvedEntry e : snap.entries(subject, incoming)) {
           if (e.predicate().equals(t.root().predicate())
@@ -186,7 +207,7 @@ public class EvaluationService {
         || (rule.effectiveTo() != null && !now.isBefore(rule.effectiveTo()))) {
       return Optional.empty();
     }
-    MemorySnapshot snap = new MemorySnapshot(queries, resolution, ctx, now, now);
+    MemorySnapshot snap = new MemorySnapshot(queries, resolution, provenance, ctx, now, now);
     EvaluationResult result = RuleEvaluator.evaluate(rule, root, snap, now, catalog.functions());
     UUID evaluationId = UUID.randomUUID();
     boolean inserted =

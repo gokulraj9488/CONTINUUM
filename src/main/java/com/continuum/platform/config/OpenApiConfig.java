@@ -27,6 +27,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
+  static {
+    // Free-form JSON documents (rules, finding detail, run reports) are described as objects.
+    org.springdoc.core.utils.SpringDocUtils.getConfig()
+        .replaceWithClass(tools.jackson.databind.JsonNode.class, java.util.Map.class);
+  }
+
   private static final Map<String, String> ERROR_RESPONSES =
       Map.of(
           "400", "Invalid request",

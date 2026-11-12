@@ -64,8 +64,24 @@ public abstract class IntegrationFlowTest extends MemoryIntegrationTest {
     return JSON.writeValueAsString(m);
   }
 
+  private TestApi sharedApi;
+  private final java.util.concurrent.ConcurrentHashMap<String, String> tokens =
+      new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** One HTTP client for the whole test, so a load test does not create thousands of clients. */
+  protected synchronized TestApi api() {
+    if (sharedApi == null) {
+      sharedApi = new TestApi(port);
+    }
+    return sharedApi;
+  }
+
   protected Response send(Src s, String body) {
-    return new TestApi(port).post(ingestToken(s), "/api/v1/integration/events", body);
+    String token =
+        tokens.computeIfAbsent(
+            s.tenant().id() + s.key() + (System.currentTimeMillis() / 240_000),
+            k -> ingestToken(s));
+    return api().post(token, "/api/v1/integration/events", body);
   }
 
   protected Map<String, Object> map(Response r) {

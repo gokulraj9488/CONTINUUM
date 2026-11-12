@@ -56,18 +56,21 @@ public class FindingService {
   private final FactCommandService facts;
   private final MemoryQueryService queries;
   private final JsonMapper json;
+  private final com.continuum.platform.outbox.OutboxPublisher outbox;
 
   public FindingService(
       IntelligenceRepository repository,
       EntityService entities,
       FactCommandService facts,
       MemoryQueryService queries,
-      JsonMapper json) {
+      JsonMapper json,
+      com.continuum.platform.outbox.OutboxPublisher outbox) {
     this.repository = repository;
     this.entities = entities;
     this.facts = facts;
     this.queries = queries;
     this.json = json;
+    this.outbox = outbox;
   }
 
   public Optional<Applied> apply(
@@ -169,7 +172,52 @@ public class FindingService {
             conclusion,
             now),
         scope.commandId());
+    announce(
+        ctx,
+        findingId,
+        next,
+        "STALE_PENDING_REASSESSMENT",
+        v.severity(),
+        v.ruleKey(),
+        null,
+        null,
+        v.ruleVersion());
     return Optional.of(new Applied(findingId, next, "STALE"));
+  }
+
+  /**
+   * Every finding version is announced once, in the same transaction, for subscribers (webhooks).
+   */
+  private void announce(
+      CommandContext ctx,
+      UUID findingId,
+      int version,
+      String assessment,
+      String severity,
+      String ruleKey,
+      String findingType,
+      UUID root,
+      int ruleVersion) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("findingId", findingId.toString());
+    p.put("version", version);
+    p.put("assessment", assessment);
+    p.put("severity", severity);
+    p.put("ruleKey", ruleKey);
+    p.put("ruleVersion", ruleVersion);
+    if (findingType != null) {
+      p.put("findingType", findingType);
+    }
+    if (root != null) {
+      p.put("rootEntityId", root.toString());
+    }
+    outbox.publish(
+        ctx,
+        "finding",
+        findingId.toString(),
+        "intelligence.finding.changed",
+        findingId.toString(),
+        p);
   }
 
   private void link(UUID findingId, Trigger trigger, Instant now, CommandScope scope) {
@@ -221,6 +269,16 @@ public class FindingService {
             conclusion,
             now),
         scope.commandId());
+    announce(
+        ctx,
+        findingId,
+        version,
+        assessment,
+        severity == null ? "LOW" : severity,
+        r.ruleKey(),
+        r.findingType(),
+        r.rootEntityId(),
+        ruleVersion);
     scope.detail("findingId", findingId);
     scope.detail("findingVersion", version);
     scope.detail("assessment", assessment);
@@ -361,6 +419,8 @@ public class FindingService {
       case "NO_FACT" -> "A fact the rule needs is not recorded.";
       case "DISPUTED_FACT" -> "Sources disagree about a fact the rule needs.";
       case "IDENTITY_UNCONFIRMED" -> "An identity match has not been confirmed by a person.";
+      case "SOURCE_DEGRADED" ->
+          "A source this finding relies on reported degraded health, so its state may be out of date.";
       case "TRUNCATED" -> "More related records exist than the analysis limit allows.";
       default -> "Information the rule needed was not available.";
     };
@@ -373,14 +433,12 @@ public class FindingService {
   // ---------------------------------------------------------------- identity of a finding
 
   private static String findingKey(EvaluationResult r) {
-    return sha256Hex(
-        TenantContext.require()
-            + "|"
-            + r.ruleKey()
-            + "|"
-            + r.findingType()
-            + "|"
-            + r.rootEntityId());
+    return keyFor(TenantContext.require(), r);
+  }
+
+  /** The stable identity of the condition a result describes. */
+  static String keyFor(UUID tenant, EvaluationResult r) {
+    return sha256Hex(tenant + "|" + r.ruleKey() + "|" + r.findingType() + "|" + r.rootEntityId());
   }
 
   /**

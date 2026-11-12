@@ -274,4 +274,79 @@ public final class IntelligenceHandlers {
       scope.detail("evaluations", n);
     }
   }
+
+  /**
+   * A source's health changed. Open findings are reassessed so that a degraded source shows up as
+   * an explicit unknown within one polling interval, and disappears when the source recovers.
+   */
+  @Component
+  public static class HealthChanged implements OutboxHandler {
+    private final IntelligenceRepository repository;
+    private final EvaluationService evaluation;
+    private final JsonMapper json;
+    private final Clock clock;
+
+    public HealthChanged(
+        IntelligenceRepository repository,
+        EvaluationService evaluation,
+        JsonMapper json,
+        Clock clock) {
+      this.repository = repository;
+      this.evaluation = evaluation;
+      this.json = json;
+      this.clock = clock;
+    }
+
+    @Override
+    public String consumer() {
+      return "intelligence.health-changed";
+    }
+
+    @Override
+    public String eventType() {
+      return "integration.health.changed";
+    }
+
+    @Override
+    public String commandType() {
+      return "intelligence.health.reassess";
+    }
+
+    @Override
+    public Action requiredAction() {
+      return Action.RULE_EVALUATE;
+    }
+
+    @Override
+    public void handle(OutboxEvent event, CommandScope scope) {
+      throw new UnsupportedOperationException("needs the command context");
+    }
+
+    @Override
+    public void handle(OutboxEvent event, CommandScope scope, CommandContext ctx) {
+      JsonNode p = json.readTree(event.payloadJson());
+      String ref = p.get("sourceKey").asString() + ":" + p.get("probedAt").asString();
+      Instant now = TimeSupport.now(clock);
+      List<ParsedRule> active = evaluation.activeRules(now);
+      int reassessed = 0;
+      for (UUID id : repository.openFindingIds(1000)) {
+        FindingRow finding = repository.findFinding(id).orElseThrow();
+        Optional<ParsedRule> rule =
+            active.stream().filter(r -> r.ruleKey().equals(finding.ruleKey())).findFirst();
+        if (rule.isPresent()
+            && evaluation
+                .evaluate(
+                    ctx,
+                    scope,
+                    rule.get(),
+                    finding.rootEntityId(),
+                    new FindingService.Trigger("HEALTH", ref, null),
+                    now)
+                .isPresent()) {
+          reassessed++;
+        }
+      }
+      scope.detail("findingsReassessed", reassessed);
+    }
+  }
 }

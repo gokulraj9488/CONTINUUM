@@ -414,6 +414,6 @@ class RuleEvaluatorTest {
     // method through which a raw event payload could be reached from rule evaluation.
     assertThat(Snapshot.class.getMethods())
         .extracting(m -> m.getName())
-        .containsExactlyInAnyOrder("entries", "pendingReviews");
+        .containsExactlyInAnyOrder("entries", "pendingReviews", "sourceHealth");
   }
 }

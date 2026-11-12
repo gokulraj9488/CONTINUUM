@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -29,9 +28,7 @@ class PayloadCipherTest {
               600,
               "continuum.events.ingest",
               "continuum.source:",
-              "payload-default",
-              new IntegrationProperties.Webhooks(
-                  List.of(), List.of(), Duration.ofSeconds(5), Duration.ofMinutes(5))));
+              "payload-default"));
   private final UUID tenant = UUID.randomUUID();
   private final UUID source = UUID.randomUUID();
   private final UUID event = UUID.randomUUID();

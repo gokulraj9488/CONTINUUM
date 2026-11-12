@@ -146,6 +146,35 @@ public class MemoryQueryService {
     return facts.nextValidFromAfter(entityId, predicate, after);
   }
 
+  public record RecordedFactRef(
+      UUID factId,
+      UUID subjectEntityId,
+      UUID objectEntityId,
+      String predicate,
+      Instant recordedAt) {}
+
+  /**
+   * Facts of the given predicates recorded in [from, to), for dry-run and replay inside a command.
+   */
+  public List<RecordedFactRef> factsRecordedBetween(
+      CommandContext ctx,
+      java.util.Collection<String> predicates,
+      Instant from,
+      Instant to,
+      int limit) {
+    authorisation.require(ctx, Action.FACT_READ);
+    return facts.recordedBetween(predicates, from, to, limit).stream()
+        .map(
+            r ->
+                new RecordedFactRef(
+                    r.factId(),
+                    r.subjectEntityId(),
+                    r.objectEntityId(),
+                    r.predicate(),
+                    r.recordedAt()))
+        .toList();
+  }
+
   /** The type of an entity, for a caller inside a command. */
   public java.util.Optional<String> entityTypeWithinCommand(CommandContext ctx, UUID entityId) {
     authorisation.require(ctx, Action.ENTITY_READ);

@@ -43,6 +43,14 @@ class OpenApiContractIT extends MemoryIntegrationTest {
   private String specText;
   private final TreeSet<String> covered = new TreeSet<>();
 
+  @org.springframework.beans.factory.annotation.Autowired
+  com.continuum.testsupport.TestSecretProvider secretProvider;
+
+  @org.springframework.test.context.DynamicPropertySource
+  static void webhookPolicy(org.springframework.test.context.DynamicPropertyRegistry r) {
+    r.add("continuum.webhooks.allowed-hosts", () -> "hooks.example.test");
+  }
+
   private TenantFixture tenant;
   private String admin;
   private String analyst;
@@ -75,10 +83,25 @@ class OpenApiContractIT extends MemoryIntegrationTest {
       String token,
       Object body,
       int expectedStatus) {
+    return call(operationId, method, path, token, body, expectedStatus, false);
+  }
+
+  private Response call(
+      String operationId,
+      String method,
+      String path,
+      String token,
+      Object body,
+      int expectedStatus,
+      boolean responseOnlyAndUnauthenticated,
+      String... headers) {
     Response r =
         switch (method) {
           case "GET" -> api.get(token, path);
-          case "POST" -> api.post(token, path, body);
+          case "POST" ->
+              headers.length > 0
+                  ? api.postWithHeaders(token, path, body, headers)
+                  : api.post(token, path, body);
           default -> throw new IllegalArgumentException(method);
         };
     assertThat(r.status())
@@ -96,7 +119,10 @@ class OpenApiContractIT extends MemoryIntegrationTest {
                           ? ""
                           : body instanceof String s ? s : JSON.writeValueAsString(body));
         };
-    request.withAuthorization("Bearer " + token).withAccept("application/json");
+    if (token != null) {
+      request.withAuthorization("Bearer " + token);
+    }
+    request.withAccept("application/json");
     if (path.contains("?")) {
       for (String pair : path.split("\\?")[1].split("&")) {
         String[] kv = pair.split("=", 2);
@@ -112,7 +138,7 @@ class OpenApiContractIT extends MemoryIntegrationTest {
     // those only the
     // RESPONSE is validated against the document.
     ValidationReport report =
-        expectedStatus == 400
+        (expectedStatus == 400 || responseOnlyAndUnauthenticated)
             ? validator.validateResponse(
                 path.split("\\?")[0],
                 com.atlassian.oai.validator.model.Request.Method.valueOf(method),
@@ -469,11 +495,553 @@ class OpenApiContractIT extends MemoryIntegrationTest {
     call("listDeadOutboxEvents", "GET", "/api/v1/outbox/dead", admin, null, 200);
     call("listDeadOutboxEvents", "GET", "/api/v1/outbox/dead", analyst, null, 403);
 
+    phase3Operations();
+
     TreeSet<String> missing = new TreeSet<>(operationIdsInSpec());
     missing.removeAll(covered);
     assertThat(missing).as("operations in the document without a contract test").isEmpty();
     System.out.printf(
         "P2-AC-09 evidence: %d of %d operations covered by contract tests%n",
         covered.size(), operationIdsInSpec().size());
+  }
+
+  private static String envelope(String id, String type, String time, String source, Object data) {
+    return JSON.writeValueAsString(
+        Map.of(
+            "specversion",
+            "1.0",
+            "id",
+            id,
+            "source",
+            "urn:t",
+            "type",
+            type,
+            "time",
+            time,
+            "sourcesystem",
+            source,
+            "connectorversion",
+            "1",
+            "data",
+            data));
+  }
+
+  /** Phase 3 operations: integration, resolution, intelligence, replay, webhooks. */
+  private void phase3Operations() {
+    String stamp = "2026-03-01T09:00:00Z";
+    UUID hrisActor = actorDirectory.findBySubject(tenant.id(), "svc-hris").orElseThrow().id();
+    actor(tenant, "svc-idp", ActorType.SYSTEM, List.of("source_system"), List.of("idp"));
+    UUID idpActor = actorDirectory.findBySubject(tenant.id(), "svc-idp").orElseThrow().id();
+    actor(tenant, "intadmin", ActorType.HUMAN, List.of("integration_admin"), List.of());
+    String intAdmin = tenant.tokenFor("intadmin");
+
+    // sources
+    call(
+        "registerSource",
+        "POST",
+        "/api/v1/integration/sources",
+        admin,
+        Map.of(
+            "key",
+            "hris",
+            "displayName",
+            "HRIS",
+            "kind",
+            "HRIS",
+            "actorId",
+            hrisActor.toString(),
+            "connectorVersion",
+            "1"),
+        201);
+    Response idpSource =
+        call(
+            "registerSource",
+            "POST",
+            "/api/v1/integration/sources",
+            admin,
+            Map.of(
+                "key",
+                "idp",
+                "displayName",
+                "IDP",
+                "kind",
+                "IDP",
+                "actorId",
+                idpActor.toString(),
+                "connectorVersion",
+                "1"),
+            201);
+    call(
+        "registerSource",
+        "POST",
+        "/api/v1/integration/sources",
+        admin,
+        Map.of(
+            "key",
+            "x",
+            "displayName",
+            "X",
+            "kind",
+            "NOPE",
+            "actorId",
+            hrisActor.toString(),
+            "connectorVersion",
+            "1"),
+        400);
+    call(
+        "registerSource",
+        "POST",
+        "/api/v1/integration/sources",
+        analyst,
+        Map.of(
+            "key",
+            "y",
+            "displayName",
+            "Y",
+            "kind",
+            "HRIS",
+            "actorId",
+            hrisActor.toString(),
+            "connectorVersion",
+            "1"),
+        403);
+    call("listSources", "GET", "/api/v1/integration/sources", admin, null, 200);
+    call("listSources", "GET", "/api/v1/integration/sources", analyst, null, 403);
+    String idpSourceId = (String) idpSource.map().get("sourceId");
+    call(
+        "setSourceState",
+        "POST",
+        "/api/v1/integration/sources/" + idpSourceId + "/state",
+        admin,
+        Map.of("state", "SUSPENDED", "reason", "test"),
+        200);
+    call(
+        "setSourceState",
+        "POST",
+        "/api/v1/integration/sources/" + idpSourceId + "/state",
+        admin,
+        Map.of("state", "ACTIVE"),
+        200);
+    call(
+        "setSourceState",
+        "POST",
+        "/api/v1/integration/sources/" + idpSourceId + "/state",
+        admin,
+        Map.of("state", "BOGUS"),
+        400);
+    call(
+        "setSourceState",
+        "POST",
+        "/api/v1/integration/sources/" + UUID.randomUUID() + "/state",
+        admin,
+        Map.of("state", "ACTIVE"),
+        404);
+
+    // rules first, so the events below produce findings
+    call("installBuiltInRules", "POST", "/api/v1/intelligence/rules/builtin", admin, null, 200);
+    call("installBuiltInRules", "POST", "/api/v1/intelligence/rules/builtin", analyst, null, 403);
+
+    // event ingestion: connector token with scopes, and the signed webhook
+    String hrisToken =
+        com.continuum.testsupport.TestTokens.tokenWithScope(
+            tenant.issuer(),
+            tenant.claim(),
+            "svc-hris",
+            "continuum.events.ingest continuum.source:hris");
+    String idpToken =
+        com.continuum.testsupport.TestTokens.tokenWithScope(
+            tenant.issuer(),
+            tenant.claim(),
+            "svc-idp",
+            "continuum.events.ingest continuum.source:idp");
+    String start =
+        envelope(
+            "h1",
+            "person.employment.started",
+            stamp,
+            "hris",
+            Map.of("personRef", "E1", "effectiveAt", stamp, "email", "c@example.test"));
+    Response accepted =
+        call("ingestEvent", "POST", "/api/v1/integration/events", hrisToken, start, 202);
+    call("ingestEvent", "POST", "/api/v1/integration/events", hrisToken, start, 200);
+    call("ingestEvent", "POST", "/api/v1/integration/events", hrisToken, "{}", 400);
+    call("ingestEvent", "POST", "/api/v1/integration/events", hris, start, 403);
+    call(
+        "ingestEvent",
+        "POST",
+        "/api/v1/integration/events",
+        idpToken,
+        envelope(
+            "i1",
+            "identity.account.created",
+            stamp,
+            "idp",
+            Map.of(
+                "accountRef",
+                "acct-1",
+                "accountIdentifier",
+                "c",
+                "effectiveAt",
+                stamp,
+                "enabled",
+                true,
+                "privileged",
+                true,
+                "email",
+                "c@example.test")),
+        202);
+
+    UUID hrisSourceId =
+        UUID.fromString(
+            (String)
+                api.get(admin, "/api/v1/integration/sources").list().stream()
+                    .filter(m -> "hris".equals(m.get("key")))
+                    .findFirst()
+                    .orElseThrow()
+                    .get("sourceId"));
+    byte[] secret = secretProvider.randomKey();
+    secretProvider.put("inbound-" + hrisSourceId, 1, secret);
+    String signedBody =
+        envelope(
+            "w1",
+            "person.employment.started",
+            stamp,
+            "hris",
+            Map.of("personRef", "E2", "effectiveAt", stamp));
+    long ts = java.time.Instant.now().getEpochSecond();
+    String sig =
+        com.continuum.integration.security.WebhookAuthenticator.sign(
+            secret, ts, signedBody.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    String webhookPath = "/api/v1/integration/webhooks/" + tenant.slug() + "/hris";
+    call(
+        "receiveSignedWebhook",
+        "POST",
+        webhookPath,
+        null,
+        signedBody,
+        202,
+        true,
+        "X-Continuum-Timestamp",
+        Long.toString(ts),
+        "X-Continuum-Signature",
+        sig);
+    call(
+        "receiveSignedWebhook",
+        "POST",
+        webhookPath,
+        null,
+        signedBody,
+        200,
+        true,
+        "X-Continuum-Timestamp",
+        Long.toString(ts),
+        "X-Continuum-Signature",
+        sig);
+    call(
+        "receiveSignedWebhook",
+        "POST",
+        webhookPath,
+        null,
+        signedBody,
+        401,
+        true,
+        "X-Continuum-Timestamp",
+        Long.toString(ts),
+        "X-Continuum-Signature",
+        "v1=00");
+    worker();
+
+    String eventId = (String) accepted.map().get("eventId");
+    call("listEvents", "GET", "/api/v1/integration/events?limit=10", admin, null, 200);
+    call("listEvents", "GET", "/api/v1/integration/events", analyst, null, 403);
+    call("getEventStatus", "GET", "/api/v1/integration/events/" + eventId, admin, null, 200);
+    call(
+        "getEventStatus",
+        "GET",
+        "/api/v1/integration/events/" + UUID.randomUUID(),
+        admin,
+        null,
+        404);
+    call(
+        "readRawEvent",
+        "GET",
+        "/api/v1/integration/events/" + eventId + "/raw",
+        intAdmin,
+        null,
+        200);
+    call("readRawEvent", "GET", "/api/v1/integration/events/" + eventId + "/raw", admin, null, 403);
+    call("listRejections", "GET", "/api/v1/integration/rejections", admin, null, 200);
+    call("listPolicyRollouts", "GET", "/api/v1/platform/policy-rollouts", admin, null, 200);
+    call("listPolicyRollouts", "GET", "/api/v1/platform/policy-rollouts", hris, null, 403);
+
+    // identity matches
+    Response pending =
+        call("listPendingMatches", "GET", "/api/v1/memory/matches", analyst, null, 200);
+    call("listPendingMatches", "GET", "/api/v1/memory/matches", hris, null, 403);
+    String matchId = (String) pending.list().get(0).get("matchId");
+    call(
+        "decideMatch",
+        "POST",
+        "/api/v1/memory/matches/" + matchId + "/decision",
+        analyst,
+        Map.of("decision", "NOPE"),
+        400);
+    call(
+        "decideMatch",
+        "POST",
+        "/api/v1/memory/matches/" + UUID.randomUUID() + "/decision",
+        analyst,
+        Map.of("decision", "REJECTED"),
+        404);
+    call(
+        "decideMatch",
+        "POST",
+        "/api/v1/memory/matches/" + matchId + "/decision",
+        analyst,
+        Map.of("decision", "REJECTED", "reason", "other person"),
+        200);
+    call(
+        "decideMatch",
+        "POST",
+        "/api/v1/memory/matches/" + matchId + "/decision",
+        analyst,
+        Map.of("decision", "CONFIRMED"),
+        409);
+
+    // rules
+    String doc =
+        "{\"ruleKey\":\"R-CONTRACT-1\",\"rootType\":\"PERSON\",\"triggers\":[{\"predicate\":\"employment_status\",\"root\":\"self\"}],"
+            + "\"conditions\":[{\"op\":\"fact\",\"entity\":\"root\",\"predicate\":\"employment_status\",\"test\":{\"eq\":\"TERMINATED\"}}],"
+            + "\"output\":{\"findingType\":\"CONTRACT_TEST\",\"severity\":{\"base\":\"LOW\"}}}";
+    call("createRuleVersion", "POST", "/api/v1/intelligence/rules", analyst, doc, 201);
+    call(
+        "createRuleVersion",
+        "POST",
+        "/api/v1/intelligence/rules",
+        analyst,
+        "{\"ruleKey\":\"bad\"}",
+        400);
+    call("createRuleVersion", "POST", "/api/v1/intelligence/rules", hris, doc, 403);
+    call("listRules", "GET", "/api/v1/intelligence/rules", analyst, null, 200);
+    call("listRules", "GET", "/api/v1/intelligence/rules", hris, null, 403);
+    call(
+        "getRuleVersion",
+        "GET",
+        "/api/v1/intelligence/rules/R-CONTRACT-1/versions/1",
+        analyst,
+        null,
+        200);
+    call(
+        "getRuleVersion",
+        "GET",
+        "/api/v1/intelligence/rules/R-CONTRACT-1/versions/9",
+        analyst,
+        null,
+        404);
+    call(
+        "activateRuleVersion",
+        "POST",
+        "/api/v1/intelligence/rules/R-CONTRACT-1/versions/1/activation",
+        admin,
+        null,
+        200);
+    call(
+        "activateRuleVersion",
+        "POST",
+        "/api/v1/intelligence/rules/R-CONTRACT-1/versions/1/activation",
+        analyst,
+        null,
+        403);
+    call(
+        "activateRuleVersion",
+        "POST",
+        "/api/v1/intelligence/rules/R-NOPE/versions/1/activation",
+        admin,
+        null,
+        404);
+    call(
+        "deactivateRule",
+        "POST",
+        "/api/v1/intelligence/rules/R-CONTRACT-1/deactivation",
+        admin,
+        null,
+        200);
+    call(
+        "deactivateRule",
+        "POST",
+        "/api/v1/intelligence/rules/R-NOPE/deactivation",
+        admin,
+        null,
+        404);
+
+    // findings and evaluations
+    Response findings =
+        call("listFindings", "GET", "/api/v1/intelligence/findings?limit=20", analyst, null, 200);
+    call("listFindings", "GET", "/api/v1/intelligence/findings", hris, null, 403);
+    String findingId = (String) findings.list().get(0).get("findingId");
+    Response finding =
+        call("getFinding", "GET", "/api/v1/intelligence/findings/" + findingId, analyst, null, 200);
+    call(
+        "getFinding",
+        "GET",
+        "/api/v1/intelligence/findings/" + UUID.randomUUID(),
+        analyst,
+        null,
+        404);
+    @SuppressWarnings("unchecked")
+    String evaluationId =
+        (String)
+            ((Map<String, Object>) ((List<Object>) finding.map().get("versions")).get(0))
+                .get("evaluationId");
+    call(
+        "getEvaluation",
+        "GET",
+        "/api/v1/intelligence/evaluations/" + evaluationId,
+        analyst,
+        null,
+        200);
+    call(
+        "getEvaluation",
+        "GET",
+        "/api/v1/intelligence/evaluations/" + UUID.randomUUID(),
+        analyst,
+        null,
+        404);
+
+    // dry-run, replay, runs
+    Response dry =
+        call(
+            "dryRunRule",
+            "POST",
+            "/api/v1/intelligence/runs/dry-run",
+            analyst,
+            Map.of(
+                "ruleKey",
+                "R-ACCESS-001",
+                "version",
+                1,
+                "from",
+                "2026-01-01T00:00:00Z",
+                "to",
+                "2030-01-01T00:00:00Z"),
+            200);
+    call(
+        "dryRunRule",
+        "POST",
+        "/api/v1/intelligence/runs/dry-run",
+        analyst,
+        Map.of(
+            "ruleKey",
+            "R-ACCESS-001",
+            "version",
+            1,
+            "from",
+            "2030-01-01T00:00:00Z",
+            "to",
+            "2026-01-01T00:00:00Z"),
+        400);
+    call(
+        "dryRunRule",
+        "POST",
+        "/api/v1/intelligence/runs/dry-run",
+        hris,
+        Map.of(
+            "ruleKey",
+            "R-ACCESS-001",
+            "version",
+            1,
+            "from",
+            "2026-01-01T00:00:00Z",
+            "to",
+            "2030-01-01T00:00:00Z"),
+        403);
+    call(
+        "replayRule",
+        "POST",
+        "/api/v1/intelligence/runs/replay",
+        analyst,
+        Map.of("ruleKey", "R-ACCESS-001", "version", 1),
+        200);
+    call(
+        "replayRule",
+        "POST",
+        "/api/v1/intelligence/runs/replay",
+        analyst,
+        Map.of("ruleKey", "R-NOPE", "version", 1),
+        404);
+    call(
+        "getRun", "GET", "/api/v1/intelligence/runs/" + dry.map().get("runId"), analyst, null, 200);
+    call("getRun", "GET", "/api/v1/intelligence/runs/" + UUID.randomUUID(), analyst, null, 404);
+
+    // webhooks
+    secretProvider.put("outbound-contract", 1, secretProvider.randomKey());
+    Response sub =
+        call(
+            "createWebhookSubscription",
+            "POST",
+            "/api/v1/intelligence/webhooks",
+            admin,
+            Map.of(
+                "name",
+                "siem",
+                "url",
+                "https://hooks.example.test/a",
+                "secretRef",
+                "outbound-contract"),
+            201);
+    call(
+        "createWebhookSubscription",
+        "POST",
+        "/api/v1/intelligence/webhooks",
+        admin,
+        Map.of(
+            "name", "bad", "url", "http://evil.example.test/a", "secretRef", "outbound-contract"),
+        400);
+    call(
+        "createWebhookSubscription",
+        "POST",
+        "/api/v1/intelligence/webhooks",
+        analyst,
+        Map.of(
+            "name", "x", "url", "https://hooks.example.test/a", "secretRef", "outbound-contract"),
+        403);
+    call("listWebhookSubscriptions", "GET", "/api/v1/intelligence/webhooks", admin, null, 200);
+    String subId = (String) sub.map().get("subscriptionId");
+    call(
+        "listWebhookDeliveries",
+        "GET",
+        "/api/v1/intelligence/webhooks/" + subId + "/deliveries",
+        admin,
+        null,
+        200);
+    call(
+        "listWebhookDeliveries",
+        "GET",
+        "/api/v1/intelligence/webhooks/" + UUID.randomUUID() + "/deliveries",
+        admin,
+        null,
+        404);
+    call(
+        "disableWebhookSubscription",
+        "POST",
+        "/api/v1/intelligence/webhooks/" + subId + "/disable",
+        admin,
+        null,
+        200);
+    call(
+        "disableWebhookSubscription",
+        "POST",
+        "/api/v1/intelligence/webhooks/" + UUID.randomUUID() + "/disable",
+        admin,
+        null,
+        404);
+  }
+
+  private void worker() {
+    for (int i = 0; i < 40; i++) {
+      if (worker.pollOnce() == 0) {
+        return;
+      }
+    }
   }
 }

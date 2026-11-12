@@ -4,6 +4,8 @@ import com.continuum.intelligence.app.FindingQueryService;
 import com.continuum.intelligence.app.FindingQueryService.EvaluationView;
 import com.continuum.intelligence.app.FindingQueryService.FindingDetail;
 import com.continuum.intelligence.app.FindingQueryService.FindingSummary;
+import com.continuum.intelligence.app.ReplayService;
+import com.continuum.intelligence.app.ReplayService.RunView;
 import com.continuum.intelligence.app.RuleService;
 import com.continuum.intelligence.app.RuleService.RuleView;
 import com.continuum.platform.actor.CommandContext;
@@ -32,12 +34,25 @@ public class IntelligenceController {
 
   public record ActivationRequest(Instant effectiveFrom) {}
 
+  public record DryRunRequest(
+      @jakarta.validation.constraints.NotBlank String ruleKey,
+      int version,
+      @jakarta.validation.constraints.NotNull Instant from,
+      @jakarta.validation.constraints.NotNull Instant to,
+      Integer limit) {}
+
+  public record ReplayRequest(
+      @jakarta.validation.constraints.NotBlank String ruleKey, int version, Integer limit) {}
+
   private final RuleService rules;
   private final FindingQueryService findings;
+  private final ReplayService runs;
 
-  public IntelligenceController(RuleService rules, FindingQueryService findings) {
+  public IntelligenceController(
+      RuleService rules, FindingQueryService findings, ReplayService runs) {
     this.rules = rules;
     this.findings = findings;
+    this.runs = runs;
   }
 
   @PostMapping("/rules")
@@ -119,5 +134,33 @@ public class IntelligenceController {
           "A stored evaluation with its explicit times, input facts, result hash and reasoning trace")
   public EvaluationView evaluation(CommandContext ctx, @PathVariable UUID evaluationId) {
     return findings.evaluation(ctx, evaluationId);
+  }
+
+  @PostMapping("/runs/dry-run")
+  @Operation(
+      operationId = "dryRunRule",
+      summary =
+          "Evaluate a rule version against a historical window and report what it would have found."
+              + " Creates no finding and changes no live state.")
+  public RunView dryRun(
+      CommandContext ctx, @jakarta.validation.Valid @RequestBody DryRunRequest r) {
+    return runs.dryRun(ctx, r.ruleKey(), r.version(), r.from(), r.to(), r.limit());
+  }
+
+  @PostMapping("/runs/replay")
+  @Operation(
+      operationId = "replayRule",
+      summary =
+          "Re-evaluate stored evaluations of a rule version at their stored times and compare result"
+              + " hashes. Changes no live state.")
+  public RunView replay(
+      CommandContext ctx, @jakarta.validation.Valid @RequestBody ReplayRequest r) {
+    return runs.replay(ctx, r.ruleKey(), r.version(), r.limit());
+  }
+
+  @GetMapping("/runs/{runId}")
+  @Operation(operationId = "getRun", summary = "A dry-run or replay report")
+  public RunView run(CommandContext ctx, @PathVariable UUID runId) {
+    return runs.get(ctx, runId);
   }
 }

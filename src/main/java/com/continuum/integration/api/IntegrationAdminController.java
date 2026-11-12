@@ -82,6 +82,13 @@ public class IntegrationAdminController {
     return queries.status(ctx, eventId);
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "The original CloudEvents envelope as received",
+      content =
+          @io.swagger.v3.oas.annotations.media.Content(
+              mediaType = "application/json",
+              schema = @io.swagger.v3.oas.annotations.media.Schema(type = "object")))
   @GetMapping(path = "/events/{eventId}/raw", produces = MediaType.APPLICATION_JSON_VALUE)
   @Operation(
       operationId = "readRawEvent",

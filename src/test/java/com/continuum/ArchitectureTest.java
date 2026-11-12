@@ -238,4 +238,25 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .haveFullyQualifiedName("com.continuum.platform.secret.ConfiguredSecretProvider");
+
+  @ArchTest
+  static final ArchRule outboundHttpIsConfinedToWebhookDelivery =
+      noClasses()
+          .that()
+          .haveNameNotMatching(".*WebhookHandlers[$]Deliver.*")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("java.net.http..")
+          .because(
+              "SSRF protection: one class makes outbound HTTP calls, after validating the destination");
+
+  @ArchTest
+  static final ArchRule webhookDeliveryNeverFollowsAnythingButTheValidatedDestination =
+      noClasses()
+          .that()
+          .resideInAnyPackage(
+              "com.continuum.platform..", "com.continuum.memory..", "com.continuum.integration..")
+          .should()
+          .dependOnClassesThat()
+          .haveFullyQualifiedName("com.continuum.intelligence.app.WebhookDestinationPolicy");
 }

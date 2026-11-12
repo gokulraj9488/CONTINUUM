@@ -542,6 +542,41 @@ public class FactRepository {
         .update();
   }
 
+  public record RecordedFact(
+      UUID factId,
+      UUID subjectEntityId,
+      UUID objectEntityId,
+      String predicate,
+      java.time.Instant recordedAt) {}
+
+  /** Facts of the given predicates recorded in [from, to), oldest first, for dry-run and replay. */
+  public List<RecordedFact> recordedBetween(
+      Collection<String> predicates, java.time.Instant from, java.time.Instant to, int limit) {
+    return jdbc.sql(
+            """
+            SELECT fact_id, subject_entity_id, object_entity_id, predicate, recorded_at
+              FROM memory.fact
+             WHERE tenant_id = :tenant AND predicate IN (:predicates)
+               AND recorded_at >= :from AND recorded_at < :to
+             ORDER BY recorded_at, fact_id
+             LIMIT :limit
+            """)
+        .param("tenant", TenantContext.require())
+        .param("predicates", predicates)
+        .param("from", TimeSupport.toDb(from))
+        .param("to", TimeSupport.toDb(to))
+        .param("limit", limit)
+        .query(
+            (rs, i) ->
+                new RecordedFact(
+                    rs.getObject(1, UUID.class),
+                    rs.getObject(2, UUID.class),
+                    rs.getObject(3, UUID.class),
+                    rs.getString(4),
+                    instant(rs, "recorded_at")))
+        .list();
+  }
+
   /** Conclusions flagged by one command for one cause, so the flagging can be announced. */
   public List<UUID> conclusionsFlaggedBy(UUID causeFactId, UUID commandId) {
     return jdbc.sql(

@@ -550,6 +550,198 @@ public class IntelligenceRepository {
         .single();
   }
 
+  public Optional<String> findingContentHashOfEvaluation(UUID evaluationId) {
+    return jdbc.sql(
+            "SELECT detail->>'contentHash' FROM intelligence.finding_version"
+                + " WHERE tenant_id = :tenant AND evaluation_id = :e LIMIT 1")
+        .param("tenant", tenant())
+        .param("e", evaluationId)
+        .query(String.class)
+        .optional();
+  }
+
+  /** Findings whose latest version is still open (not "no longer observed"). */
+  public List<UUID> openFindingIds(int limit) {
+    return jdbc.sql(
+            """
+            SELECT f.finding_id FROM intelligence.finding f
+             WHERE f.tenant_id = :tenant
+               AND (SELECT v.assessment FROM intelligence.finding_version v
+                     WHERE v.tenant_id = f.tenant_id AND v.finding_id = f.finding_id
+                     ORDER BY v.version DESC LIMIT 1) <> 'CONDITION_NOT_CURRENTLY_OBSERVED'
+             ORDER BY f.created_at, f.finding_id LIMIT :limit
+            """)
+        .param("tenant", tenant())
+        .param("limit", limit)
+        .query(UUID.class)
+        .list();
+  }
+
+  public record RunRow(
+      UUID runId, String kind, String ruleKey, int ruleVersion, Instant createdAt) {}
+
+  public Optional<RunRow> findRun(UUID runId) {
+    return jdbc.sql(
+            "SELECT run_id, kind, rule_key, rule_version, created_at FROM intelligence.run"
+                + " WHERE tenant_id = :tenant AND run_id = :run")
+        .param("tenant", tenant())
+        .param("run", runId)
+        .query(
+            (rs, i) ->
+                new RunRow(
+                    rs.getObject(1, UUID.class),
+                    rs.getString(2),
+                    rs.getString(3),
+                    rs.getInt(4),
+                    instant(rs, "created_at")))
+        .optional();
+  }
+
+  // ------------------------------------------------------------------ webhooks
+
+  public record SubscriptionRow(
+      UUID subscriptionId,
+      String name,
+      String url,
+      String secretRef,
+      String state,
+      Instant createdAt) {}
+
+  public record DeliveryRow(
+      UUID subscriptionId,
+      String deliveryKey,
+      int attempt,
+      String status,
+      Integer httpStatus,
+      String errorClass,
+      Instant recordedAt) {}
+
+  private static final String SUBSCRIPTION_SELECT =
+      """
+      SELECT s.subscription_id, s.name, s.destination_url, s.secret_ref,
+             COALESCE((SELECT st.state FROM intelligence.webhook_subscription_state st
+                        WHERE st.tenant_id = s.tenant_id AND st.subscription_id = s.subscription_id
+                        ORDER BY st.seq DESC LIMIT 1), 'DISABLED') AS state,
+             s.created_at
+        FROM intelligence.webhook_subscription s WHERE s.tenant_id = :tenant
+      """;
+
+  private static SubscriptionRow subscription(ResultSet rs) throws SQLException {
+    return new SubscriptionRow(
+        rs.getObject("subscription_id", UUID.class),
+        rs.getString("name"),
+        rs.getString("destination_url"),
+        rs.getString("secret_ref"),
+        rs.getString("state"),
+        instant(rs, "created_at"));
+  }
+
+  public void insertSubscription(
+      UUID id, String name, String url, String secretRef, Instant now, UUID by, UUID commandId) {
+    jdbc.sql(
+            """
+            INSERT INTO intelligence.webhook_subscription
+              (tenant_id, subscription_id, name, destination_url, secret_ref, created_at, created_by, command_id)
+            VALUES (:tenant, :id, :name, :url, :secret, :now, :by, :cmd)
+            """)
+        .param("tenant", tenant())
+        .param("id", id)
+        .param("name", name)
+        .param("url", url)
+        .param("secret", secretRef)
+        .param("now", TimeSupport.toDb(now))
+        .param("by", by)
+        .param("cmd", commandId)
+        .update();
+  }
+
+  public void insertSubscriptionState(UUID id, String state, Instant now, UUID actor) {
+    jdbc.sql(
+            "INSERT INTO intelligence.webhook_subscription_state"
+                + " (tenant_id, subscription_id, state, recorded_at, actor_id)"
+                + " VALUES (:tenant, :id, :state, :now, :actor)")
+        .param("tenant", tenant())
+        .param("id", id)
+        .param("state", state)
+        .param("now", TimeSupport.toDb(now))
+        .param("actor", actor)
+        .update();
+  }
+
+  public Optional<SubscriptionRow> findSubscription(UUID id) {
+    return jdbc.sql(SUBSCRIPTION_SELECT + " AND s.subscription_id = :id")
+        .param("tenant", tenant())
+        .param("id", id)
+        .query((rs, i) -> subscription(rs))
+        .optional();
+  }
+
+  public List<SubscriptionRow> listSubscriptions() {
+    return jdbc.sql(SUBSCRIPTION_SELECT + " ORDER BY s.created_at, s.subscription_id")
+        .param("tenant", tenant())
+        .query((rs, i) -> subscription(rs))
+        .list();
+  }
+
+  public void insertDelivery(
+      UUID subscriptionId,
+      String deliveryKey,
+      int attempt,
+      String status,
+      Integer httpStatus,
+      String errorClass,
+      Instant now) {
+    jdbc.sql(
+            """
+            INSERT INTO intelligence.webhook_delivery
+              (tenant_id, subscription_id, delivery_key, attempt, status, http_status, error_class, recorded_at)
+            VALUES (:tenant, :sub, :key, :attempt, :status, :http, :err, :now)
+            """)
+        .param("tenant", tenant())
+        .param("sub", subscriptionId)
+        .param("key", deliveryKey)
+        .param("attempt", attempt)
+        .param("status", status)
+        .param("http", httpStatus)
+        .param("err", errorClass)
+        .param("now", TimeSupport.toDb(now))
+        .update();
+  }
+
+  private static DeliveryRow delivery(ResultSet rs) throws SQLException {
+    return new DeliveryRow(
+        rs.getObject(1, UUID.class),
+        rs.getString(2),
+        rs.getInt(3),
+        rs.getString(4),
+        (Integer) rs.getObject(5),
+        rs.getString(6),
+        instant(rs, "recorded_at"));
+  }
+
+  public Optional<DeliveryRow> latestDelivery(String deliveryKey) {
+    return jdbc.sql(
+            "SELECT subscription_id, delivery_key, attempt, status, http_status, error_class, recorded_at"
+                + " FROM intelligence.webhook_delivery WHERE tenant_id = :tenant AND delivery_key = :key"
+                + " ORDER BY seq DESC LIMIT 1")
+        .param("tenant", tenant())
+        .param("key", deliveryKey)
+        .query((rs, i) -> delivery(rs))
+        .optional();
+  }
+
+  public List<DeliveryRow> deliveriesOf(UUID subscriptionId, int limit) {
+    return jdbc.sql(
+            "SELECT subscription_id, delivery_key, attempt, status, http_status, error_class, recorded_at"
+                + " FROM intelligence.webhook_delivery WHERE tenant_id = :tenant AND subscription_id = :sub"
+                + " ORDER BY seq DESC LIMIT :limit")
+        .param("tenant", tenant())
+        .param("sub", subscriptionId)
+        .param("limit", limit)
+        .query((rs, i) -> delivery(rs))
+        .list();
+  }
+
   // ------------------------------------------------------------------ runs
 
   public void insertRun(

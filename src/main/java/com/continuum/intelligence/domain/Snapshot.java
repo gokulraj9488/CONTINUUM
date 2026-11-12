@@ -18,4 +18,12 @@ public interface Snapshot {
 
   /** Proposed identity matches about this entity that still await a human decision. */
   int pendingReviews(UUID entityId);
+
+  /**
+   * The last known health of a source system at the snapshot's known time: HEALTHY, DEGRADED, DOWN
+   * or UNKNOWN. Status only; nothing from the source itself.
+   */
+  default String sourceHealth(String sourceKey) {
+    return "UNKNOWN";
+  }
 }

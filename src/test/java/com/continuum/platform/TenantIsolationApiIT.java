@@ -64,6 +64,14 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
   @Autowired RuleService ruleService;
 
   private String aFindingId;
+  private String aWebhookId;
+  private String aRunId;
+
+  @org.springframework.test.context.DynamicPropertySource
+  static void webhookPolicy(org.springframework.test.context.DynamicPropertyRegistry r) {
+    r.add("continuum.webhooks.allowed-hosts", () -> "hooks.example.test");
+  }
+
   private String aEvaluationId;
   private static final tools.jackson.databind.json.JsonMapper MAPPER =
       tools.jackson.databind.json.JsonMapper.builder().build();
@@ -235,6 +243,34 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
       worker.pollOnce();
     }
     aMatchId = matchService.pending(aAnalystCtx, 10).get(0).matchId();
+    secretProvider.put("outbound-a", 1, secretProvider.randomKey());
+    secretProvider.put("outbound-b", 1, secretProvider.randomKey());
+    aWebhookId =
+        MAPPER
+            .readTree(
+                api.post(
+                        aAdmin,
+                        "/api/v1/intelligence/webhooks",
+                        Map.of(
+                            "name",
+                            "siem-a",
+                            "url",
+                            "https://hooks.example.test/a",
+                            "secretRef",
+                            "outbound-a"))
+                    .body())
+            .get("subscriptionId")
+            .asString();
+    aRunId =
+        MAPPER
+            .readTree(
+                api.post(
+                        aAdmin,
+                        "/api/v1/intelligence/runs/replay",
+                        Map.of("ruleKey", "R-A-ONLY", "version", 1))
+                    .body())
+            .get("runId")
+            .asString();
     var aFindings = MAPPER.readTree(api.get(aAdmin, "/api/v1/intelligence/findings").body());
     aFindingId = aFindings.get(0).get("findingId").asString();
     aEvaluationId =
@@ -769,6 +805,112 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
           assertThat(api.get(bAdmin, "/api/v1/intelligence/evaluations/" + aEvaluationId).status())
               .isEqualTo(404);
           assertThat(api.get(aAdmin, "/api/v1/intelligence/evaluations/" + aEvaluationId).status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/intelligence/runs/dry-run",
+        () -> {
+          Map<String, Object> body =
+              Map.of(
+                  "ruleKey",
+                  "R-A-ONLY",
+                  "version",
+                  1,
+                  "from",
+                  "2026-01-01T00:00:00Z",
+                  "to",
+                  "2026-12-31T00:00:00Z");
+          assertThat(api.post(bAdmin, "/api/v1/intelligence/runs/dry-run", body).status())
+              .isEqualTo(404);
+          assertThat(api.post(aAdmin, "/api/v1/intelligence/runs/dry-run", body).status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/intelligence/runs/replay",
+        () -> {
+          Map<String, Object> body = Map.of("ruleKey", "R-A-ONLY", "version", 1);
+          assertThat(api.post(bAdmin, "/api/v1/intelligence/runs/replay", body).status())
+              .isEqualTo(404);
+          assertThat(api.post(aAdmin, "/api/v1/intelligence/runs/replay", body).status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/intelligence/runs/{runId}",
+        () -> {
+          assertThat(api.get(bAdmin, "/api/v1/intelligence/runs/" + aRunId).status())
+              .isEqualTo(404);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/runs/" + aRunId).status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/intelligence/webhooks",
+        () -> {
+          Response r =
+              api.post(
+                  bAdmin,
+                  "/api/v1/intelligence/webhooks",
+                  Map.of(
+                      "name",
+                      "siem-b",
+                      "url",
+                      "https://hooks.example.test/b",
+                      "secretRef",
+                      "outbound-b"));
+          assertThat(r.status()).isEqualTo(201);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/webhooks").body())
+              .as("the victim's subscriptions do not include the attacker's")
+              .doesNotContain("siem-b");
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/intelligence/webhooks",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/intelligence/webhooks");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain("siem-a").doesNotContain(aWebhookId);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/webhooks").body())
+              .as("control")
+              .contains("siem-a");
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/intelligence/webhooks/{subscriptionId}/disable",
+        () -> {
+          assertThat(
+                  api.post(bAdmin, "/api/v1/intelligence/webhooks/" + aWebhookId + "/disable", null)
+                      .status())
+              .isEqualTo(404);
+          assertThat(api.get(aAdmin, "/api/v1/intelligence/webhooks").body())
+              .as("the victim's subscription is still active")
+              .contains("ACTIVE")
+              .doesNotContain("DISABLED");
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/intelligence/webhooks/{subscriptionId}/deliveries",
+        () -> {
+          assertThat(
+                  api.get(bAdmin, "/api/v1/intelligence/webhooks/" + aWebhookId + "/deliveries")
+                      .status())
+              .isEqualTo(404);
+          assertThat(
+                  api.get(aAdmin, "/api/v1/intelligence/webhooks/" + aWebhookId + "/deliveries")
+                      .status())
               .as("control")
               .isEqualTo(200);
           return null;
