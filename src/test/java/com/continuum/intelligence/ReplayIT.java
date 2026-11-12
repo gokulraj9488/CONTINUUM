@@ -2,6 +2,7 @@ package com.continuum.intelligence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.continuum.intelligence.app.ReplayService;
 import com.continuum.intelligence.app.RuleService;
 import com.continuum.platform.actor.CommandContext;
 import com.continuum.testsupport.IntegrationFlowTest;
@@ -24,6 +25,7 @@ class ReplayIT extends IntegrationFlowTest {
   private static final Instant END = Instant.parse("2026-03-10T17:00:00Z");
 
   @Autowired RuleService rules;
+  @Autowired ReplayService replayService;
 
   private TenantFixture tenant;
   private String token;
@@ -154,6 +156,35 @@ class ReplayIT extends IntegrationFlowTest {
     assertThat(d.get("storedOutcome").asString()).isEqualTo("NO_MATCH");
     assertThat(d.get("replayedOutcome").asString()).isEqualTo("MATCH");
     assertThat(d.get("reason").asString()).isEqualTo("the outcome changed");
+  }
+
+  @Test
+  void aSlicedParallelDryRunGivesTheSameReportAsOnePassAndChangesNothingLive() {
+    seed();
+    JsonNode doc = rules.get(admin(tenant), "R-ACCESS-001", 1).document();
+    rules.createVersion(
+        admin(tenant),
+        JSON.readTree(doc.toString().replace("\"base\":\"HIGH\"", "\"base\":\"LOW\"")));
+    long before = liveVersions();
+    Instant from = Instant.now().minus(Duration.ofDays(1));
+    Instant to = Instant.now().plus(Duration.ofDays(1));
+    var single = replayService.dryRun(admin(tenant), "R-ACCESS-001", 2, from, to, 100_000);
+    var sliced =
+        replayService.dryRunSliced(
+            admin(tenant), "R-ACCESS-001", 2, from, to, Duration.ofHours(3), 4);
+    var again =
+        replayService.dryRunSliced(
+            admin(tenant), "R-ACCESS-001", 2, from, to, Duration.ofHours(5), 2);
+    assertThat(single.report().get("evaluations").asInt()).isGreaterThanOrEqualTo(1);
+    assertThat(deterministic(sliced.report())).isEqualTo(deterministic(single.report()));
+    assertThat(deterministic(again.report())).isEqualTo(deterministic(single.report()));
+    assertThat(liveVersions()).as("zero live finding mutations").isEqualTo(before);
+  }
+
+  private static String deterministic(JsonNode report) {
+    var copy = (tools.jackson.databind.node.ObjectNode) report.deepCopy();
+    copy.remove("elapsedMillis");
+    return copy.toString();
   }
 
   @Test

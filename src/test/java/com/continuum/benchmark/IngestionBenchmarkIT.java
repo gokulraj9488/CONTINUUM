@@ -588,6 +588,24 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
     }
     say(stats("Outbox lag: age of oldest due event (s)", lagSeconds));
     say(stats("Outbox queue depth (events)", depth));
+    int buckets = Math.min(60, Math.max(1, lag.size() / 10));
+    say(
+        "Queue depth and lag over time ("
+            + buckets
+            + " equal windows of the run, max in each window):");
+    StringBuilder series = new StringBuilder();
+    for (int b = 0; b < buckets; b++) {
+      int from = (int) ((long) lag.size() * b / buckets);
+      int to = (int) ((long) lag.size() * (b + 1) / buckets);
+      double md = 0;
+      double ml = 0;
+      for (int i = from; i < to; i++) {
+        md = Math.max(md, lag.get(i).depth());
+        ml = Math.max(ml, lag.get(i).lagSeconds());
+      }
+      series.append(String.format("  window %2d: depth<=%.0f lag<=%.1fs%n", b + 1, md, ml));
+    }
+    say(series.toString().stripTrailing());
 
     say("");
     say(
@@ -803,6 +821,11 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
   @Test
   void measureIngestionAndAmplification() throws Exception {
     hardware();
+    boolean profile = Boolean.getBoolean("bench.profile");
+    if (profile) {
+      superuser().sql("create extension if not exists pg_stat_statements").update();
+      superuser().sql("select pg_stat_statements_reset()").query().listOfRows();
+    }
     int tenants = intProp("bench.tenants", 10);
     int threads = intProp("bench.threads", 8);
     String workerMode = strProp("bench.worker", "drain");
@@ -856,10 +879,46 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
         dryRunAndReplay(benches.get(0), ev);
       }
     }
+    if (profile) {
+      profileReport();
+    }
     Path out = Path.of("benchmark-output");
     Files.createDirectories(out);
     Files.writeString(
         out.resolve("p3-ingest-report-" + strProp("bench.label", "run") + ".txt"),
         report.toString());
+  }
+
+  /** Statement statistics for the whole run: where the worker's time and round trips go. */
+  private void profileReport() {
+    long done = scalar("select count(*) from platform.outbox where status = 'DONE'");
+    long totalCalls = scalar("select coalesce(sum(calls),0) from pg_stat_statements");
+    say("");
+    say("### Statement profile (pg_stat_statements, whole run)");
+    say(
+        "Outbox rows DONE: "
+            + done
+            + "; statements executed: "
+            + totalCalls
+            + "; statements per outbox row (all traffic): "
+            + String.format("%.1f", totalCalls / (double) Math.max(1, done)));
+    say("calls/row | ms total/row | mean ms | statement");
+    for (var row :
+        superuser()
+            .sql(
+                "select calls, total_exec_time, mean_exec_time, left(regexp_replace(query, '\s+', ' ', 'g'), 110) q"
+                    + " from pg_stat_statements order by calls desc limit 30")
+            .query()
+            .listOfRows()) {
+      double calls = ((Number) row.get("calls")).doubleValue();
+      double total = ((Number) row.get("total_exec_time")).doubleValue();
+      say(
+          String.format(
+              "%8.2f | %8.3f | %7.3f | %s",
+              calls / Math.max(1, done),
+              total / Math.max(1, done),
+              ((Number) row.get("mean_exec_time")).doubleValue(),
+              row.get("q")));
+    }
   }
 }

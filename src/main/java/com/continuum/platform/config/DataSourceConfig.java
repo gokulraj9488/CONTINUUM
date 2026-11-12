@@ -71,6 +71,9 @@ public class DataSourceConfig {
     config.setUsername(c.username());
     config.setPassword(c.password());
     config.setMaximumPoolSize(c.maximumPoolSize());
+    // Open connections on demand: a pool sized for parallel work does not hold them all idle.
+    config.setMinimumIdle(Math.min(2, c.maximumPoolSize()));
+    config.setIdleTimeout(60_000);
     config.setAutoCommit(true);
     // Fail fast at startup when the database is unreachable or the credentials are wrong.
     config.setInitializationFailTimeout(10_000);

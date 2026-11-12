@@ -566,6 +566,489 @@ public final class SyntheticOrganisation {
     return 4;
   }
 
+  /** A termination the generator knows the answer for, to check the evaluated result against. */
+  public record ExpectedTermination(
+      UUID personId, UUID accountId, Instant terminationRecordedAt, boolean accountEnabledThen) {}
+
+  /** What a change-history load created. */
+  public record ChangeHistory(
+      long events,
+      long persons,
+      long entities,
+      long facts,
+      long supersessions,
+      long terminations,
+      long expectedMatches,
+      List<ExpectedTermination> oracle,
+      Instant from,
+      Instant to) {}
+
+  private static final Basis OBSERVED = Basis.OBSERVED;
+
+  /**
+   * A change history shaped by the measured event mix of the ingestion benchmark (6 percent joiners
+   * with an account, 5 percent terminations, 40 percent account state changes, 25 percent
+   * entitlement changes, 20 percent employment changes, normalised to events that produce facts)
+   * and the mapped facts per event type, over {@code days} days that end at {@code end}. Each fact
+   * has exactly the shape the normalisation handler writes (same predicates, observed, superseding
+   * series, recorded a minute after it became valid). It does not create raw events or processing
+   * rows: rule evaluation reads memory only.
+   *
+   * <p>Deterministic for a given seed. Rows are loaded with COPY in committed batches.
+   */
+  public ChangeHistory loadChangeHistory(
+      TenantFixture tenant,
+      int tenantIndex,
+      long events,
+      int days,
+      int basePersons,
+      Instant end,
+      int oracleSize)
+      throws Exception {
+    SplittableRandom rnd = new SplittableRandom(seed * 7_919L + tenantIndex);
+    UUID tenantId = tenant.id();
+    UUID actorHris = uuid(rnd);
+    UUID actorIdp = uuid(rnd);
+    Counter counter = new Counter();
+    counter.fixedLagSeconds = 60;
+    Instant start = end.minus(Duration.ofDays(days));
+    long window = Duration.ofDays(days).toSeconds();
+    long weights = 96;
+    long joiners = events * 6 / weights;
+    long terminations = events * 5 / weights;
+    long stateChanges = events * 40 / weights;
+    long entitlements = events * 25 / weights;
+    long employmentChanges = events * 20 / weights;
+    int persons = Math.toIntExact(basePersons + joiners);
+
+    int[] stateChangesOf = new int[persons];
+    int[] entitlementsOf = new int[persons];
+    int[] employmentChangesOf = new int[persons];
+    boolean[] terminated = new boolean[persons];
+    for (long i = 0; i < stateChanges; i++) {
+      stateChangesOf[rnd.nextInt(persons)]++;
+    }
+    for (long i = 0; i < entitlements; i++) {
+      entitlementsOf[rnd.nextInt(persons)]++;
+    }
+    for (long i = 0; i < employmentChanges; i++) {
+      employmentChangesOf[rnd.nextInt(persons)]++;
+    }
+    for (long done = 0; done < terminations; ) {
+      int p = rnd.nextInt(persons);
+      if (!terminated[p]) {
+        terminated[p] = true;
+        done++;
+      }
+    }
+
+    try (Connection c = TestDatabase.superuserConnection()) {
+      c.setAutoCommit(false);
+      try (Statement s = c.createStatement()) {
+        // Privileged bulk load, as in the Phase 2 generator: row and foreign-key triggers are
+        // skipped, every CHECK constraint still applies.
+        s.execute("set session_replication_role = replica");
+      }
+      CopyManager copy = c.unwrap(PGConnection.class).getCopyAPI();
+      Sinks sink = new Sinks(copy, tenantId);
+
+      List<UUID> assets = entities(sink, rnd, "ASSET", 300, counter);
+      List<UUID> risks = entities(sink, rnd, "RISK", 300, counter);
+      List<UUID> policies = entities(sink, rnd, "POLICY", 75, counter);
+      List<UUID> obligations = entities(sink, rnd, "OBLIGATION", 150, counter);
+      List<UUID> controls = entities(sink, rnd, "CONTROL", 450, counter);
+      for (int i = 0; i < controls.size(); i++) {
+        UUID ctl = controls.get(i);
+        series(
+            sink,
+            counter,
+            rnd,
+            ctl,
+            "CONTROL",
+            "implementation_status",
+            "STRING",
+            OBSERVED,
+            "grc",
+            actorHris,
+            List.of(start.minus(Duration.ofDays(400))),
+            List.of("OPERATING"));
+        relationship(
+            sink,
+            counter,
+            rnd,
+            ctl,
+            "CONTROL",
+            "mitigates",
+            risks.get(i % 300),
+            "RISK",
+            "grc",
+            actorHris,
+            start.minus(Duration.ofDays(400)),
+            null);
+        relationship(
+            sink,
+            counter,
+            rnd,
+            ctl,
+            "CONTROL",
+            "protects",
+            assets.get(i % 300),
+            "ASSET",
+            "grc",
+            actorHris,
+            start.minus(Duration.ofDays(400)),
+            null);
+        relationship(
+            sink,
+            counter,
+            rnd,
+            ctl,
+            "CONTROL",
+            "implements",
+            policies.get(i % 75),
+            "POLICY",
+            "grc",
+            actorHris,
+            start.minus(Duration.ofDays(400)),
+            null);
+      }
+      for (int i = 0; i < policies.size(); i++) {
+        relationship(
+            sink,
+            counter,
+            rnd,
+            policies.get(i),
+            "POLICY",
+            "satisfies",
+            obligations.get(i % 150),
+            "OBLIGATION",
+            "grc",
+            actorHris,
+            start.minus(Duration.ofDays(400)),
+            null);
+      }
+      sink.flushAll();
+      c.commit();
+
+      List<ExpectedTermination> oracle = new ArrayList<>();
+      long terminatedStillEnabled = 0;
+      long terminationCount = 0;
+      long lastCommitFacts = counter.facts;
+      for (int p = 0; p < persons; p++) {
+        boolean joiner = p >= basePersons;
+        Instant t0 =
+            joiner
+                ? start.plusSeconds(rnd.nextLong(window - 3_600))
+                : start.minus(Duration.ofDays(1));
+        UUID person = uuid(rnd);
+        UUID account = uuid(rnd);
+        appendEntity(sink, counter, person, "PERSON", t0, uuid(rnd));
+        appendEntity(sink, counter, account, "IDENTITY_ACCOUNT", t0, uuid(rnd));
+        Instant a0 = t0.plusSeconds(60 + rnd.nextLong(600));
+        Instant tt = null;
+        if (terminated[p]) {
+          long room = Duration.between(a0, end).toSeconds() - 7_200;
+          if (room > 3_600) {
+            tt = a0.plusSeconds(3_600 + rnd.nextLong(room - 3_600));
+          }
+        }
+        // person: employment status, with a termination when there is one
+        if (tt == null) {
+          series(
+              sink,
+              counter,
+              rnd,
+              person,
+              "PERSON",
+              "employment_status",
+              "STRING",
+              OBSERVED,
+              "hris",
+              actorHris,
+              List.of(t0),
+              List.of("ACTIVE"));
+        } else {
+          series(
+              sink,
+              counter,
+              rnd,
+              person,
+              "PERSON",
+              "employment_status",
+              "STRING",
+              OBSERVED,
+              "hris",
+              actorHris,
+              List.of(t0, tt),
+              List.of("ACTIVE", "TERMINATED"));
+          series(
+              sink,
+              counter,
+              rnd,
+              person,
+              "PERSON",
+              "employment_end",
+              "DATE",
+              OBSERVED,
+              "hris",
+              actorHris,
+              List.of(tt),
+              List.of(tt.toString().substring(0, 10)));
+          terminationCount++;
+        }
+        if (joiner) {
+          series(
+              sink,
+              counter,
+              rnd,
+              person,
+              "PERSON",
+              "source_identifier",
+              "STRING",
+              OBSERVED,
+              "hris",
+              actorHris,
+              List.of(t0),
+              List.of("E" + p));
+          series(
+              sink,
+              counter,
+              rnd,
+              person,
+              "PERSON",
+              "employment_start",
+              "DATE",
+              OBSERVED,
+              "hris",
+              actorHris,
+              List.of(t0),
+              List.of(t0.toString().substring(0, 10)));
+          series(
+              sink,
+              counter,
+              rnd,
+              person,
+              "PERSON",
+              "display_name",
+              "STRING",
+              OBSERVED,
+              "hris",
+              actorHris,
+              List.of(t0),
+              List.of("Person " + p));
+          series(
+              sink,
+              counter,
+              rnd,
+              person,
+              "PERSON",
+              "email",
+              "STRING",
+              OBSERVED,
+              "hris",
+              actorHris,
+              List.of(t0),
+              List.of("p" + p + "@example.test"));
+        }
+        // employment changes
+        if (employmentChangesOf[p] > 0) {
+          Instant horizon = tt == null ? end : tt;
+          List<Instant> times =
+              sortedTimes(rnd, t0.plusSeconds(120), horizon, employmentChangesOf[p]);
+          List<String> values = new ArrayList<>();
+          for (int i = 0; i < times.size(); i++) {
+            values.add(i % 2 == 0 ? "CONTRACTOR" : "EMPLOYEE");
+          }
+          series(
+              sink,
+              counter,
+              rnd,
+              person,
+              "PERSON",
+              "employment_type",
+              "STRING",
+              OBSERVED,
+              "hris",
+              actorHris,
+              times,
+              values);
+        }
+        // account: identity, holds, enabled series
+        if (joiner) {
+          series(
+              sink,
+              counter,
+              rnd,
+              account,
+              "IDENTITY_ACCOUNT",
+              "account_identifier",
+              "STRING",
+              OBSERVED,
+              "idp",
+              actorIdp,
+              List.of(a0),
+              List.of("user" + p));
+          series(
+              sink,
+              counter,
+              rnd,
+              account,
+              "IDENTITY_ACCOUNT",
+              "privileged",
+              "BOOLEAN",
+              OBSERVED,
+              "idp",
+              actorIdp,
+              List.of(a0),
+              List.of(rnd.nextInt(20) == 0));
+        }
+        relationship(
+            sink,
+            counter,
+            rnd,
+            person,
+            "PERSON",
+            "holds",
+            account,
+            "IDENTITY_ACCOUNT",
+            "idp",
+            actorIdp,
+            a0,
+            null);
+        List<Instant> flips = new ArrayList<>();
+        flips.add(a0);
+        int randomFlips = stateChangesOf[p];
+        boolean disableAfterTermination = tt != null && rnd.nextInt(100) < 85;
+        if (disableAfterTermination && randomFlips > 0) {
+          randomFlips--; // the follow-up disable is one of this account's state changes
+        }
+        if (randomFlips > 0) {
+          // random flips fall before the termination, so that "still enabled" afterwards is decided
+          // only by the follow-up disable
+          Instant bound = tt == null ? end : tt;
+          flips.addAll(sortedTimes(rnd, a0.plusSeconds(120), bound, randomFlips));
+        }
+        flips.sort(Instant::compareTo);
+        List<Boolean> states = new ArrayList<>();
+        for (int i = 0; i < flips.size(); i++) {
+          states.add(i % 2 == 0);
+        }
+        if (disableAfterTermination && states.get(states.size() - 1)) {
+          flips.add(tt.plusSeconds(300 + rnd.nextLong(3 * 86_400)));
+          states.add(false);
+        }
+        series(
+            sink,
+            counter,
+            rnd,
+            account,
+            "IDENTITY_ACCOUNT",
+            "enabled",
+            "BOOLEAN",
+            OBSERVED,
+            "idp",
+            actorIdp,
+            flips,
+            states);
+        if (tt != null) {
+          // the account's state when the termination was recorded; skipped when a flip is too
+          // close to the termination for the generator to be sure which came first
+          boolean enabledThen = true;
+          boolean clear = true;
+          for (int i = 0; i < flips.size(); i++) {
+            long gap = Duration.between(flips.get(i), tt).getSeconds();
+            if (Math.abs(gap) < 30) {
+              clear = false;
+            }
+            if (gap > 0) {
+              enabledThen = states.get(i);
+            }
+          }
+          if (enabledThen) {
+            terminatedStillEnabled++;
+          }
+          if (clear && oracle.size() < oracleSize) {
+            oracle.add(new ExpectedTermination(person, account, tt, enabledThen));
+          }
+        }
+        // entitlements
+        if (entitlementsOf[p] > 0) {
+          for (Instant at : sortedTimes(rnd, a0.plusSeconds(60), end, entitlementsOf[p])) {
+            relationship(
+                sink,
+                counter,
+                rnd,
+                account,
+                "IDENTITY_ACCOUNT",
+                "grants_access_to",
+                assets.get(rnd.nextInt(assets.size())),
+                "ASSET",
+                "idp",
+                actorIdp,
+                at,
+                null);
+          }
+        }
+        if (counter.facts - lastCommitFacts > 500_000) {
+          sink.flushAll();
+          c.commit();
+          lastCommitFacts = counter.facts;
+        }
+      }
+      sink.flushAll();
+      c.commit();
+      return new ChangeHistory(
+          events,
+          persons,
+          counter.entities,
+          counter.facts,
+          counter.supersessions,
+          terminationCount,
+          terminatedStillEnabled,
+          oracle,
+          start,
+          end);
+    }
+  }
+
+  private static List<Instant> sortedTimes(SplittableRandom rnd, Instant from, Instant to, int n) {
+    long span = Math.max(1, Duration.between(from, to).toSeconds());
+    List<Instant> out = new ArrayList<>(n);
+    for (int i = 0; i < n; i++) {
+      out.add(from.plusSeconds(rnd.nextLong(span)));
+    }
+    out.sort(Instant::compareTo);
+    // strictly increasing, so each fact supersedes the previous one
+    for (int i = 1; i < out.size(); i++) {
+      if (!out.get(i).isAfter(out.get(i - 1))) {
+        out.set(i, out.get(i - 1).plusSeconds(1));
+      }
+    }
+    return out;
+  }
+
+  private static void appendEntity(
+      Sinks sink, Counter counter, UUID id, String type, Instant createdAt, UUID by)
+      throws Exception {
+    sink.entity
+        .append(sink.tenant)
+        .append(',')
+        .append(id)
+        .append(',')
+        .append(type)
+        .append(',')
+        .append(createdAt)
+        .append(',')
+        .append(by)
+        .append(',')
+        .append(by)
+        .append('\n');
+    counter.entities++;
+    sink.maybeFlush(
+        sink.entity,
+        "memory.entity (tenant_id, id, entity_type, created_at, created_by, command_id)");
+  }
+
   private static UUID uuid(SplittableRandom rnd) {
     return new UUID(rnd.nextLong(), rnd.nextLong());
   }
@@ -745,7 +1228,10 @@ public final class SyntheticOrganisation {
     UUID object = rel ? (UUID) objectInfo[0] : null;
     String objectType = rel ? (String) objectInfo[1] : null;
     String valueJson = rel ? null : json(value);
-    Instant recorded = from.plusSeconds(3_600 + rnd.nextLong(2 * DAY));
+    Instant recorded =
+        counter.fixedLagSeconds >= 0
+            ? from.plusSeconds(counter.fixedLagSeconds + rnd.nextLong(5))
+            : from.plusSeconds(3_600 + rnd.nextLong(2 * DAY));
     byte[] hash =
         FactContentHash.compute(
             sink.tenantId,
@@ -887,6 +1373,7 @@ public final class SyntheticOrganisation {
     long facts;
     long supersessions;
     long conflicts;
+    int fixedLagSeconds = -1;
   }
 
   private static final String FACT_COPY =

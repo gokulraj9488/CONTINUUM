@@ -12,6 +12,7 @@ import com.continuum.platform.actor.CommandContext;
 import com.continuum.platform.authz.Action;
 import com.continuum.platform.authz.AuthorisationService;
 import com.continuum.platform.command.CommandRunner;
+import com.continuum.platform.command.CommandScope;
 import com.continuum.platform.error.NotFoundException;
 import com.continuum.platform.error.ValidationException;
 import com.continuum.platform.tenancy.TenantContext;
@@ -21,15 +22,21 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.LongAdder;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -92,6 +99,39 @@ public class ReplayService {
     this.clock = clock;
   }
 
+  /** The earliest match seen for a root; "earliest" makes the report independent of slice order. */
+  private record MatchSample(Instant recordedAt, UUID factId, String severity, String resultHash) {
+    MatchSample earlier(MatchSample other) {
+      int c = recordedAt.compareTo(other.recordedAt);
+      if (c == 0) {
+        c = factId.compareTo(other.factId);
+      }
+      return c <= 0 ? this : other;
+    }
+  }
+
+  /** Thread-safe totals of a dry-run, merged from one or more slices. */
+  private static final class DryRunTotals {
+    final LongAdder triggers = new LongAdder();
+    final LongAdder evaluated = new LongAdder();
+    final Map<String, LongAdder> outcomes = new ConcurrentHashMap<>();
+    final Map<String, LongAdder> unknowns = new ConcurrentHashMap<>();
+    final Map<UUID, MatchSample> wouldCreate = new ConcurrentHashMap<>();
+    final Set<UUID> alreadyLive = ConcurrentHashMap.newKeySet();
+    volatile boolean truncated;
+
+    void outcome(String name) {
+      outcomes.computeIfAbsent(name, k -> new LongAdder()).increment();
+    }
+
+    void unknown(String code) {
+      unknowns.computeIfAbsent(code, k -> new LongAdder()).increment();
+    }
+  }
+
+  private record DryRunStart(UUID runId, Rule rule, Instant now, long before) {}
+
+  /** The bounded, single-transaction dry-run behind the API (at most MAX_LIMIT triggers). */
   public RunView dryRun(
       CommandContext ctx, String ruleKey, int version, Instant from, Instant to, Integer limit) {
     int cap = limit == null ? DEFAULT_LIMIT : Math.max(1, Math.min(limit, MAX_LIMIT));
@@ -99,142 +139,256 @@ public class ReplayService {
         ctx,
         "intelligence.run.dry_run",
         scope -> {
-          authorisation.require(ctx, Action.REPLAY_RUN);
-          if (from == null || to == null || !to.isAfter(from)) {
-            throw new ValidationException(
-                "WINDOW_INVALID", "A window with from before to is required");
-          }
-          RuleVersionRow row =
-              repository
-                  .findRuleVersion(ruleKey, version)
-                  .orElseThrow(() -> new NotFoundException("Rule version not found"));
-          Rule rule = catalog.parse(row.documentJson());
           long started = System.nanoTime();
-          Instant now = TimeSupport.now(clock);
-          UUID runId = UUID.randomUUID();
-          repository.insertRun(
-              runId,
-              "DRY_RUN",
-              ruleKey,
-              version,
-              scopeJson(from, to, cap),
-              ctx.actor().id(),
-              now,
-              scope.commandId());
-          long before = repository.countFindingVersions();
-
-          List<String> predicates =
-              rule.triggers().stream()
-                  .map(t -> t.predicate())
-                  .filter(p -> !p.startsWith("@"))
-                  .distinct()
-                  .toList();
-          List<RecordedFactRef> triggers =
-              predicates.isEmpty()
-                  ? List.of()
-                  : queries.factsRecordedBetween(ctx, predicates, from, to, cap + 1);
-          boolean truncated = triggers.size() > cap;
-          if (truncated) {
-            triggers = triggers.subList(0, cap);
-          }
-
-          int evaluated = 0;
-          Map<String, Integer> outcomes =
-              new TreeMap<>(Map.of("MATCH", 0, "NO_MATCH", 0, "INDETERMINATE", 0));
-          Map<String, Integer> unknowns = new TreeMap<>();
-          Set<UUID> wouldCreate = new LinkedHashSet<>();
-          Set<UUID> alreadyLive = new LinkedHashSet<>();
-          List<Map<String, Object>> sample = new ArrayList<>();
-          for (RecordedFactRef t : triggers) {
-            Set<UUID> roots =
-                evaluation.rootsFor(
-                    ctx,
-                    rule,
-                    t.predicate(),
-                    t.subjectEntityId(),
-                    t.objectEntityId(),
-                    t.recordedAt());
-            for (UUID root : roots) {
-              EvaluationResult r =
-                  evaluation.evaluateAt(
-                      ctx, rule, root, t.recordedAt(), t.recordedAt(), t.recordedAt());
-              evaluated++;
-              outcomes.merge(r.outcome().name(), 1, Integer::sum);
-              r.unknowns().forEach(u -> unknowns.merge(u.code(), 1, Integer::sum));
-              if (r.outcome() == Outcome.MATCH) {
-                if (wouldCreate.add(root)) {
-                  if (repository
-                      .latestEpisode(FindingService.keyFor(TenantContext.require(), r))
-                      .isPresent()) {
-                    alreadyLive.add(root);
-                  }
-                  if (sample.size() < SAMPLE) {
-                    Map<String, Object> s = new LinkedHashMap<>();
-                    s.put("rootEntityId", root.toString());
-                    s.put("severity", r.severity());
-                    s.put("resultHash", r.resultHash());
-                    sample.add(s);
-                  }
-                  repository.insertEvaluation(
-                      new EvaluationRow(
-                          UUID.randomUUID(),
-                          runId,
-                          "DRY_RUN",
-                          ruleKey,
-                          version,
-                          root,
-                          "FACT",
-                          t.factId().toString(),
-                          t.recordedAt(),
-                          t.recordedAt(),
-                          t.recordedAt(),
-                          r.outcome().name(),
-                          r.resultHash(),
-                          json.writeValueAsString(r.trace()),
-                          r.citedFactIds()),
-                      now,
-                      scope.commandId());
-                }
-              }
-            }
-          }
-          long after = repository.countFindingVersions();
-          if (after != before) {
-            throw new IllegalStateException("A dry-run changed live findings");
-          }
-
-          Map<String, Object> report = new LinkedHashMap<>();
-          report.put("kind", "DRY_RUN");
-          report.put("ruleKey", ruleKey);
-          report.put("ruleVersion", version);
-          report.put("window", Map.of("from", from.toString(), "to", to.toString()));
-          report.put("triggerFactsConsidered", triggers.size());
-          report.put("truncated", truncated);
-          report.put("evaluations", evaluated);
-          report.put("outcomes", outcomes);
-          report.put("wouldCreateFindings", wouldCreate.size());
-          report.put("alreadyHaveALiveFinding", alreadyLive.size());
-          report.put("unknownCounts", unknowns);
-          report.put("sample", sample);
-          report.put("liveFindingVersionsBefore", before);
-          report.put("liveFindingVersionsAfter", after);
-          return finish(
-              scope,
-              runId,
-              ruleKey,
-              version,
-              "DRY_RUN",
-              report,
-              evaluated,
-              outcomes.get("MATCH"),
-              0,
-              0,
-              wouldCreate.size(),
-              before,
-              after,
-              now,
-              started);
+          DryRunStart start = startRun(ctx, scope, ruleKey, version, from, to, cap);
+          DryRunTotals totals = new DryRunTotals();
+          evaluateSlice(ctx, scope, start, ruleKey, version, from, to, cap, totals);
+          return finishRun(scope, start, ruleKey, version, from, to, totals, started);
         });
+  }
+
+  /**
+   * The same dry-run for a window too large for one transaction: the window is cut into time slices
+   * that are evaluated as separate audited commands, several at a time, and merged into one run and
+   * one report. Slices only partition the facts recorded in the window, so the totals are the same
+   * as for one pass; the sample of matches is the earliest match per root so the report does not
+   * depend on which slice finished first.
+   */
+  public RunView dryRunSliced(
+      CommandContext ctx,
+      String ruleKey,
+      int version,
+      Instant from,
+      Instant to,
+      Duration slice,
+      int parallelism) {
+    if (slice == null || slice.isNegative() || slice.isZero() || parallelism < 1) {
+      throw new ValidationException("SLICE_INVALID", "A positive slice and parallelism are needed");
+    }
+    long started = System.nanoTime();
+    DryRunStart start =
+        runner.execute(
+            ctx,
+            "intelligence.run.dry_run_start",
+            scope -> startRun(ctx, scope, ruleKey, version, from, to, 0));
+    DryRunTotals totals = new DryRunTotals();
+    ExecutorService pool = Executors.newFixedThreadPool(parallelism);
+    try {
+      List<Future<?>> futures = new ArrayList<>();
+      for (Instant at = from; at.isBefore(to); at = at.plus(slice)) {
+        Instant sliceFrom = at;
+        Instant sliceTo = at.plus(slice).isAfter(to) ? to : at.plus(slice);
+        futures.add(
+            pool.submit(
+                () ->
+                    runner.execute(
+                        ctx,
+                        "intelligence.run.dry_run_slice",
+                        scope -> {
+                          authorisation.require(ctx, Action.REPLAY_RUN);
+                          evaluateSlice(
+                              ctx,
+                              scope,
+                              start,
+                              ruleKey,
+                              version,
+                              sliceFrom,
+                              sliceTo,
+                              Integer.MAX_VALUE - 1,
+                              totals);
+                          return null;
+                        })));
+      }
+      for (Future<?> f : futures) {
+        try {
+          f.get();
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new IllegalStateException("Dry-run interrupted", e);
+        } catch (ExecutionException e) {
+          throw new IllegalStateException(
+              "A dry-run slice failed: " + e.getCause().getClass().getSimpleName(), e.getCause());
+        }
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+    return runner.execute(
+        ctx,
+        "intelligence.run.dry_run_finish",
+        scope -> {
+          authorisation.require(ctx, Action.REPLAY_RUN);
+          return finishRun(scope, start, ruleKey, version, from, to, totals, started);
+        });
+  }
+
+  private DryRunStart startRun(
+      CommandContext ctx,
+      CommandScope scope,
+      String ruleKey,
+      int version,
+      Instant from,
+      Instant to,
+      int cap) {
+    authorisation.require(ctx, Action.REPLAY_RUN);
+    if (from == null || to == null || !to.isAfter(from)) {
+      throw new ValidationException("WINDOW_INVALID", "A window with from before to is required");
+    }
+    RuleVersionRow row =
+        repository
+            .findRuleVersion(ruleKey, version)
+            .orElseThrow(() -> new NotFoundException("Rule version not found"));
+    Rule rule = catalog.parse(row.documentJson());
+    Instant now = TimeSupport.now(clock);
+    UUID runId = UUID.randomUUID();
+    repository.insertRun(
+        runId,
+        "DRY_RUN",
+        ruleKey,
+        version,
+        scopeJson(from, to, cap),
+        ctx.actor().id(),
+        now,
+        scope.commandId());
+    return new DryRunStart(runId, rule, now, repository.countFindingVersions());
+  }
+
+  private void evaluateSlice(
+      CommandContext ctx,
+      CommandScope scope,
+      DryRunStart start,
+      String ruleKey,
+      int version,
+      Instant from,
+      Instant to,
+      int cap,
+      DryRunTotals totals) {
+    Rule rule = start.rule();
+    List<String> predicates =
+        rule.triggers().stream()
+            .map(t -> t.predicate())
+            .filter(p -> !p.startsWith("@"))
+            .distinct()
+            .toList();
+    List<RecordedFactRef> triggers =
+        predicates.isEmpty()
+            ? List.of()
+            : queries.factsRecordedBetween(ctx, predicates, from, to, cap + 1);
+    if (triggers.size() > cap) {
+      totals.truncated = true;
+      triggers = triggers.subList(0, cap);
+    }
+    totals.triggers.add(triggers.size());
+    for (RecordedFactRef t : triggers) {
+      Set<UUID> roots =
+          evaluation.rootsFor(
+              ctx, rule, t.predicate(), t.subjectEntityId(), t.objectEntityId(), t.recordedAt());
+      for (UUID root : roots) {
+        EvaluationResult r =
+            evaluation.evaluateAt(ctx, rule, root, t.recordedAt(), t.recordedAt(), t.recordedAt());
+        totals.evaluated.increment();
+        totals.outcome(r.outcome().name());
+        r.unknowns().forEach(u -> totals.unknown(u.code()));
+        if (r.outcome() != Outcome.MATCH) {
+          continue;
+        }
+        MatchSample sample =
+            new MatchSample(t.recordedAt(), t.factId(), r.severity(), r.resultHash());
+        MatchSample previous = totals.wouldCreate.putIfAbsent(root, sample);
+        if (previous != null) {
+          totals.wouldCreate.merge(root, sample, MatchSample::earlier);
+          continue;
+        }
+        if (repository
+            .latestEpisode(FindingService.keyFor(TenantContext.require(), r))
+            .isPresent()) {
+          totals.alreadyLive.add(root);
+        }
+        repository.insertEvaluation(
+            new EvaluationRow(
+                UUID.randomUUID(),
+                start.runId(),
+                "DRY_RUN",
+                ruleKey,
+                version,
+                root,
+                "FACT",
+                t.factId().toString(),
+                t.recordedAt(),
+                t.recordedAt(),
+                t.recordedAt(),
+                r.outcome().name(),
+                r.resultHash(),
+                json.writeValueAsString(r.trace()),
+                r.citedFactIds()),
+            start.now(),
+            scope.commandId());
+      }
+    }
+  }
+
+  private RunView finishRun(
+      CommandScope scope,
+      DryRunStart start,
+      String ruleKey,
+      int version,
+      Instant from,
+      Instant to,
+      DryRunTotals totals,
+      long startedNanos) {
+    long after = repository.countFindingVersions();
+    if (after != start.before()) {
+      throw new IllegalStateException("A dry-run changed live findings");
+    }
+    Map<String, Long> outcomes =
+        new TreeMap<>(Map.of("MATCH", 0L, "NO_MATCH", 0L, "INDETERMINATE", 0L));
+    totals.outcomes.forEach((k, v) -> outcomes.put(k, v.sum()));
+    Map<String, Long> unknowns = new TreeMap<>();
+    totals.unknowns.forEach((k, v) -> unknowns.put(k, v.sum()));
+    List<Map<String, Object>> sample = new ArrayList<>();
+    totals.wouldCreate.entrySet().stream()
+        .sorted(Map.Entry.comparingByKey())
+        .limit(SAMPLE)
+        .forEach(
+            e -> {
+              Map<String, Object> s = new LinkedHashMap<>();
+              s.put("rootEntityId", e.getKey().toString());
+              s.put("severity", e.getValue().severity());
+              s.put("resultHash", e.getValue().resultHash());
+              sample.add(s);
+            });
+    int evaluated = Math.toIntExact(totals.evaluated.sum());
+    Map<String, Object> report = new LinkedHashMap<>();
+    report.put("kind", "DRY_RUN");
+    report.put("ruleKey", ruleKey);
+    report.put("ruleVersion", version);
+    report.put("window", Map.of("from", from.toString(), "to", to.toString()));
+    report.put("triggerFactsConsidered", totals.triggers.sum());
+    report.put("truncated", totals.truncated);
+    report.put("evaluations", evaluated);
+    report.put("outcomes", outcomes);
+    report.put("wouldCreateFindings", totals.wouldCreate.size());
+    report.put("alreadyHaveALiveFinding", totals.alreadyLive.size());
+    report.put("unknownCounts", unknowns);
+    report.put("sample", sample);
+    report.put("liveFindingVersionsBefore", start.before());
+    report.put("liveFindingVersionsAfter", after);
+    return finish(
+        scope,
+        start.runId(),
+        ruleKey,
+        version,
+        "DRY_RUN",
+        report,
+        evaluated,
+        Math.toIntExact(outcomes.get("MATCH")),
+        0,
+        0,
+        totals.wouldCreate.size(),
+        start.before(),
+        after,
+        start.now(),
+        startedNanos);
   }
 
   public RunView replay(CommandContext ctx, String ruleKey, int version, Integer limit) {

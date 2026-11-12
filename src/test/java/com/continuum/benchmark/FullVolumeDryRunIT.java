@@ -1,0 +1,316 @@
+package com.continuum.benchmark;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.continuum.intelligence.app.ReplayService;
+import com.continuum.intelligence.app.RuleService;
+import com.continuum.platform.actor.CommandContext;
+import com.continuum.testsupport.IntegrationFlowTest;
+import com.continuum.testsupport.TenantFixture;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * P3-AC-04 at full volume (benchmark, not part of the normal build): a dry-run of a NEW version of
+ * R-ACCESS-001 against 90 days of synthetic history at 100,000 events a day for one tenant, which
+ * is 9,000,000 events.
+ *
+ * <pre>
+ *   mvn verify -Pbenchmark -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false \
+ *       -Dit.test=FullVolumeDryRunIT -Dbench.events=9000000 -Dbench.days=90
+ * </pre>
+ *
+ * <p>The history is loaded with COPY in the exact shapes the normalisation handler writes (see
+ * {@link SyntheticOrganisation#loadChangeHistory}); it contains facts, entities and relationships,
+ * not raw events, because rule evaluation reads memory only. The dry-run is evaluated by the real
+ * {@link ReplayService} in time slices, several at a time, as audited commands.
+ */
+@Tag("benchmark")
+class FullVolumeDryRunIT extends IntegrationFlowTest {
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+
+  @Autowired RuleService rules;
+  @Autowired ReplayService replayService;
+
+  private final StringBuilder report = new StringBuilder();
+
+  private void say(String line) {
+    System.out.println(line);
+    report.append(line).append('\n');
+  }
+
+  private long scalar(String sql) {
+    return superuser().sql(sql).query(Long.class).single();
+  }
+
+  private Instant sliceFrom(Instant end, int days) {
+    return end.minus(Duration.ofDays(days));
+  }
+
+  @Test
+  void dryRunOfANewRuleVersionAgainstNinetyDaysAtTheAgreedProfile() throws Exception {
+    long events = Long.getLong("bench.events", 9_000_000L);
+    int days = Integer.getInteger("bench.days", 90);
+    int basePersons = Integer.getInteger("bench.basePersons", 100_000);
+    int parallelism = Integer.getInteger("bench.parallelism", 8);
+    int sliceHours = Integer.getInteger("bench.sliceHours", 6);
+    String label = System.getProperty("bench.label", "fullvolume");
+    Instant end = SyntheticOrganisation.END;
+
+    say("## P3-AC-04 full-volume dry-run: " + events + " events over " + days + " days");
+    say(
+        "Date: "
+            + Instant.now()
+            + "   JVM max heap: "
+            + Runtime.getRuntime().maxMemory() / (1 << 20)
+            + " MB");
+
+    TenantFixture tenant = newTenant();
+    CommandContext ctx = admin(tenant);
+    rules.installBuiltIns(ctx);
+    JsonNode doc = rules.get(ctx, "R-ACCESS-001", 1).document();
+    int newVersion =
+        rules
+            .createVersion(
+                ctx,
+                JSON.readTree(doc.toString().replace("\"base\":\"HIGH\"", "\"base\":\"MEDIUM\"")))
+            .version();
+
+    long t0 = System.nanoTime();
+    SyntheticOrganisation.ChangeHistory h =
+        new SyntheticOrganisation(20260101L)
+            .loadChangeHistory(tenant, 0, events, days, basePersons, end, 400);
+    double loadSeconds = (System.nanoTime() - t0) / 1e9;
+    long facts = scalar("select count(*) from memory.fact where tenant_id = '" + tenant.id() + "'");
+    long entities =
+        scalar("select count(*) from memory.entity where tenant_id = '" + tenant.id() + "'");
+    long dbBytes = scalar("select pg_database_size(current_database())");
+    say(
+        String.format(
+            "History loaded in %.1f s: %d persons, %d entities, %d facts (%.3f per event), %d supersessions, %d terminations; database size %.2f GB",
+            loadSeconds,
+            h.persons(),
+            entities,
+            facts,
+            (double) facts / events,
+            h.supersessions(),
+            h.terminations(),
+            dbBytes / 1e9));
+    assertThat(facts).isEqualTo(h.facts());
+    assertThat(h.facts() / (double) events)
+        .as("facts per event near the measured 1.5")
+        .isBetween(1.2, 1.8);
+
+    UUID tid = tenant.id();
+    long factsBefore = scalar("select count(*) from memory.fact where tenant_id = '" + tid + "'");
+    long findingVersionsBefore =
+        scalar("select count(*) from intelligence.finding_version where tenant_id = '" + tid + "'");
+    long findingsBefore =
+        scalar("select count(*) from intelligence.finding where tenant_id = '" + tid + "'");
+    long outboxBefore =
+        scalar("select count(*) from platform.outbox where tenant_id = '" + tid + "'");
+    long auditBefore =
+        scalar("select count(*) from platform.audit_record where tenant_id = '" + tid + "'");
+    long conclusionsBefore =
+        scalar(
+            "select count(*) from memory.fact where tenant_id = '"
+                + tid
+                + "' and basis = 'DERIVED'");
+
+    Instant from = sliceFrom(end, days);
+    long slices = (long) Math.ceil(Duration.between(from, end).toMinutes() / (sliceHours * 60.0));
+    say(
+        String.format(
+            "Dry-run of R-ACCESS-001 version %d over [%s, %s): %d slices of %d h, %d at a time",
+            newVersion, from, end, slices, sliceHours, parallelism));
+
+    Runtime rt = Runtime.getRuntime();
+    long r0 = System.nanoTime();
+    ReplayService.RunView run =
+        replayService.dryRunSliced(
+            ctx, "R-ACCESS-001", newVersion, from, end, Duration.ofHours(sliceHours), parallelism);
+    double runSeconds = (System.nanoTime() - r0) / 1e9;
+    JsonNode rep = run.report();
+    long evaluations = rep.get("evaluations").asLong();
+    say(
+        String.format(
+            "Dry-run finished in %.1f s (%.2f h): %d trigger facts, %d evaluations (%.1f per second, %.2f ms each), outcomes %s",
+            runSeconds,
+            runSeconds / 3600,
+            rep.get("triggerFactsConsidered").asLong(),
+            evaluations,
+            evaluations / runSeconds,
+            runSeconds * 1000 / Math.max(1, evaluations),
+            rep.get("outcomes")));
+    say(
+        "Would create "
+            + rep.get("wouldCreateFindings").asLong()
+            + " findings; "
+            + rep.get("alreadyHaveALiveFinding").asLong()
+            + " already live; unknowns "
+            + rep.get("unknownCounts")
+            + "; truncated="
+            + rep.get("truncated").asBoolean());
+    say(
+        "JVM heap in use at the end: "
+            + (rt.totalMemory() - rt.freeMemory()) / (1 << 20)
+            + " MB of "
+            + rt.maxMemory() / (1 << 20)
+            + " MB");
+
+    // ---- zero live mutation
+    long factsAfter = scalar("select count(*) from memory.fact where tenant_id = '" + tid + "'");
+    long findingVersionsAfter =
+        scalar("select count(*) from intelligence.finding_version where tenant_id = '" + tid + "'");
+    long findingsAfter =
+        scalar("select count(*) from intelligence.finding where tenant_id = '" + tid + "'");
+    long outboxAfter =
+        scalar("select count(*) from platform.outbox where tenant_id = '" + tid + "'");
+    long auditAfter =
+        scalar("select count(*) from platform.audit_record where tenant_id = '" + tid + "'");
+    long conclusionsAfter =
+        scalar(
+            "select count(*) from memory.fact where tenant_id = '"
+                + tid
+                + "' and basis = 'DERIVED'");
+    say(
+        String.format(
+            "Live state before -> after: facts %d -> %d, derived conclusions %d -> %d, findings %d -> %d, finding versions %d -> %d, outbox rows %d -> %d; audit records %d -> %d (%d dry-run commands expected)",
+            factsBefore,
+            factsAfter,
+            conclusionsBefore,
+            conclusionsAfter,
+            findingsBefore,
+            findingsAfter,
+            findingVersionsBefore,
+            findingVersionsAfter,
+            outboxBefore,
+            outboxAfter,
+            auditBefore,
+            auditAfter,
+            slices + 2));
+    assertThat(factsAfter).as("zero live fact mutations").isEqualTo(factsBefore);
+    assertThat(conclusionsAfter).as("no derived conclusion written").isEqualTo(conclusionsBefore);
+    assertThat(findingsAfter).as("zero live findings created").isEqualTo(findingsBefore);
+    assertThat(findingVersionsAfter)
+        .as("zero live finding versions")
+        .isEqualTo(findingVersionsBefore);
+    assertThat(outboxAfter).as("no outbox event written by a dry-run").isEqualTo(outboxBefore);
+    assertThat(auditAfter - auditBefore)
+        .as("one audit record per dry-run command: start, each slice, finish")
+        .isEqualTo(slices + 2);
+    assertThat(rep.get("liveFindingVersionsBefore").asLong())
+        .isEqualTo(rep.get("liveFindingVersionsAfter").asLong());
+    assertThat(rep.get("truncated").asBoolean()).isFalse();
+    assertThat(
+            scalar(
+                "select count(*) from intelligence.run_result where tenant_id = '"
+                    + tid
+                    + "' and run_id = '"
+                    + run.runId()
+                    + "' and live_findings_before = live_findings_after"))
+        .isEqualTo(1);
+
+    // ---- independent oracle: the generator knows who should match
+    List<UUID> oraclePersons = new ArrayList<>();
+    for (var e : h.oracle()) {
+      oraclePersons.add(e.personId());
+    }
+    List<UUID> matched =
+        superuser()
+            .sql(
+                "select distinct root_entity_id from intelligence.evaluation where tenant_id = :t and run_id = :r and result = 'MATCH' and root_entity_id = any(:ids)")
+            .param("t", tid)
+            .param("r", run.runId())
+            .param("ids", oraclePersons.toArray(new UUID[0]))
+            .query(UUID.class)
+            .list();
+    int agree = 0;
+    List<String> disagree = new ArrayList<>();
+    for (var e : h.oracle()) {
+      boolean did = matched.contains(e.personId());
+      if (did == e.accountEnabledThen()) {
+        agree++;
+      } else if (disagree.size() < 5) {
+        disagree.add(e.personId() + " expected=" + e.accountEnabledThen() + " matched=" + did);
+      }
+    }
+    say(
+        "Independent oracle (generator's own knowledge of "
+            + h.oracle().size()
+            + " terminations): "
+            + agree
+            + " agree, "
+            + (h.oracle().size() - agree)
+            + " disagree "
+            + disagree);
+    say(
+        "Generator expectation: about "
+            + h.expectedMatches()
+            + " terminations with the account still enabled when the termination was recorded; the dry-run would create "
+            + rep.get("wouldCreateFindings").asLong()
+            + " findings");
+    assertThat(agree).as("oracle agreement").isEqualTo(h.oracle().size());
+    assertThat(rep.get("wouldCreateFindings").asLong())
+        .as("would-create close to the generator's expectation")
+        .isBetween((long) (h.expectedMatches() * 0.98), (long) (h.expectedMatches() * 1.02) + 5);
+
+    // ---- determinism: a second, differently sliced run over a slice of the window gives the
+    // same report as the same slice run again
+    Instant sf = from;
+    Instant st = from.plus(Duration.ofDays(1));
+    var a =
+        replayService.dryRunSliced(
+            ctx, "R-ACCESS-001", newVersion, sf, st, Duration.ofHours(6), parallelism);
+    var b =
+        replayService.dryRunSliced(ctx, "R-ACCESS-001", newVersion, sf, st, Duration.ofHours(4), 3);
+    var single = replayService.dryRun(ctx, "R-ACCESS-001", newVersion, sf, st, 100_000);
+    String ha = deterministicPart(a.report());
+    String hb = deterministicPart(b.report());
+    String hs = deterministicPart(single.report());
+    say(
+        "Determinism over the first day ("
+            + a.report().get("evaluations").asLong()
+            + " evaluations): 6 h slices x"
+            + parallelism
+            + " == 4 h slices x3: "
+            + ha.equals(hb)
+            + "; == single-transaction dry-run: "
+            + ha.equals(hs));
+    assertThat(hb).isEqualTo(ha);
+    assertThat(hs).isEqualTo(ha);
+    assertThat(
+            scalar(
+                "select count(*) from intelligence.finding_version where tenant_id = '"
+                    + tid
+                    + "'"))
+        .isEqualTo(findingVersionsBefore);
+
+    say(
+        String.format(
+            "Resource note: database size after the run %.2f GB",
+            scalar("select pg_database_size(current_database())") / 1e9));
+
+    Path out = Path.of("benchmark-output");
+    Files.createDirectories(out);
+    Files.writeString(out.resolve("p3-fullvolume-" + label + ".txt"), report.toString());
+  }
+
+  /** The report without timing: what makes a run reproducible. */
+  private static String deterministicPart(JsonNode report) {
+    var copy = (tools.jackson.databind.node.ObjectNode) report.deepCopy();
+    copy.remove("elapsedMillis");
+    return copy.toString();
+  }
+}

@@ -40,6 +40,10 @@ public final class TestDatabase {
             .withDatabaseName(DATABASE)
             .withUsername("postgres")
             .withPassword(SUPERUSER_PASSWORD);
+    if (Boolean.getBoolean("bench.profile")) {
+      // Benchmark profiling only: statement statistics for the performance investigation.
+      POSTGRES.withCommand("postgres", "-c", "shared_preload_libraries=pg_stat_statements");
+    }
     POSTGRES.start();
     try (Connection c = superuserConnection();
         Statement s = c.createStatement()) {

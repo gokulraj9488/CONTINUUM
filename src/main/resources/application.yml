@@ -52,9 +52,9 @@ springdoc:
 continuum:
   database:
     app:
-      maximum-pool-size: 10
+      maximum-pool-size: 20
     worker:
-      maximum-pool-size: 2
+      maximum-pool-size: 8
   security:
     tenant-claim: tenant
     public-api-docs: false
@@ -65,5 +65,6 @@ continuum:
     max-attempts: 5
     lock-duration: 5m
     retry-backoff-base: 2s
+    parallelism: 6
   startup:
     verify-database-roles: true

@@ -17,17 +17,22 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -41,7 +46,12 @@ import org.springframework.stereotype.Component;
  * with exponential backoff and, after the configured number of attempts, parked as DEAD where it
  * stays visible through the API and metrics.
  *
- * <p>Ordering per partition key holds for a single worker instance (documented limitation).
+ * <p>Ordering per partition key holds for a single worker instance (documented limitation). A
+ * claimed batch is processed with <em>tenant affinity</em>: each tenant's events run one after the
+ * other in claim order on one thread, while different tenants run in parallel (up to {@code
+ * continuum.outbox.parallelism}). Tenants never share a transaction or data, so this changes
+ * throughput and nothing else: per-tenant order, idempotency and audit are exactly as before. The
+ * claim itself already guarantees at most one pending event per partition key in a batch.
  */
 @Component
 public final class OutboxWorker implements SmartLifecycle {
@@ -63,6 +73,8 @@ public final class OutboxWorker implements SmartLifecycle {
   private final Counter dead;
   private final AtomicBoolean running = new AtomicBoolean(false);
   private final AtomicBoolean polling = new AtomicBoolean(false);
+  private final int parallelism;
+  private ExecutorService tenantPool;
   private ScheduledExecutorService executor;
 
   public OutboxWorker(
@@ -74,7 +86,12 @@ public final class OutboxWorker implements SmartLifecycle {
       ContinuumProperties properties,
       Clock clock,
       List<OutboxHandler> handlerBeans,
-      MeterRegistry meters) {
+      MeterRegistry meters,
+      @Value("${continuum.outbox.parallelism:1}") int parallelism) {
+    if (parallelism < 1) {
+      throw new IllegalArgumentException("continuum.outbox.parallelism must be at least 1");
+    }
+    this.parallelism = parallelism;
     this.repository = repository;
     this.runner = runner;
     this.authorisation = authorisation;
@@ -116,12 +133,58 @@ public final class OutboxWorker implements SmartLifecycle {
       Instant now = TimeSupport.now(clock);
       List<OutboxEvent> batch =
           repository.claim(config.batchSize(), now, now.plus(config.lockDuration()));
-      for (OutboxEvent event : batch) {
-        process(event);
-      }
+      processBatch(batch);
       return batch.size();
     } finally {
       polling.set(false);
+    }
+  }
+
+  /** Created on first use and again after a stop, so the worker can be stopped and restarted. */
+  private synchronized ExecutorService pool() {
+    if (tenantPool == null || tenantPool.isShutdown()) {
+      tenantPool =
+          Executors.newFixedThreadPool(
+              parallelism,
+              r -> {
+                Thread t = new Thread(r, "continuum-outbox-tenant");
+                t.setDaemon(true);
+                return t;
+              });
+    }
+    return tenantPool;
+  }
+
+  /** Runs each tenant's events in claim order; different tenants in parallel. */
+  private void processBatch(List<OutboxEvent> batch) {
+    if (parallelism < 2 || batch.size() < 2) {
+      for (OutboxEvent event : batch) {
+        process(event);
+      }
+      return;
+    }
+    Map<UUID, List<OutboxEvent>> byTenant = new LinkedHashMap<>();
+    for (OutboxEvent event : batch) {
+      byTenant.computeIfAbsent(event.tenantId(), t -> new ArrayList<>()).add(event);
+    }
+    if (byTenant.size() == 1) {
+      batch.forEach(this::process);
+      return;
+    }
+    List<Future<?>> futures = new ArrayList<>();
+    for (List<OutboxEvent> events : byTenant.values()) {
+      futures.add(pool().submit(() -> events.forEach(this::process)));
+    }
+    for (Future<?> f : futures) {
+      try {
+        f.get();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        return;
+      } catch (java.util.concurrent.ExecutionException e) {
+        // process() records its own failures; anything else is a defect worth surfacing
+        log.error("Outbox tenant task failed: {}", e.getCause().getClass().getSimpleName());
+      }
     }
   }
 
@@ -222,25 +285,29 @@ public final class OutboxWorker implements SmartLifecycle {
   }
 
   private Actor systemActor(UUID tenantId) {
-    return systemActors.computeIfAbsent(
-        tenantId,
-        t ->
-            transactions.executeReadOnly(
-                t,
-                () -> {
-                  UUID id =
-                      appJdbc
-                          .sql(
-                              """
-                              SELECT id FROM platform.actor
-                               WHERE tenant_id = :tenant AND subject = :subject AND actor_type = 'SYSTEM'
-                              """)
-                          .param("tenant", t)
-                          .param("subject", SYSTEM_SUBJECT)
-                          .query((rs, i) -> rs.getObject("id", UUID.class))
-                          .single();
-                  return new Actor(id, ActorType.SYSTEM, SYSTEM_SUBJECT);
-                }));
+    Actor known = systemActors.get(tenantId);
+    if (known != null) {
+      return known;
+    }
+    Actor loaded =
+        transactions.executeReadOnly(
+            tenantId,
+            () -> {
+              UUID id =
+                  appJdbc
+                      .sql(
+                          """
+                          SELECT id FROM platform.actor
+                           WHERE tenant_id = :tenant AND subject = :subject AND actor_type = 'SYSTEM'
+                          """)
+                      .param("tenant", tenantId)
+                      .param("subject", SYSTEM_SUBJECT)
+                      .query((rs, i) -> rs.getObject("id", UUID.class))
+                      .single();
+              return new Actor(id, ActorType.SYSTEM, SYSTEM_SUBJECT);
+            });
+    Actor raced = systemActors.putIfAbsent(tenantId, loaded);
+    return raced != null ? raced : loaded;
   }
 
   @Override
@@ -279,6 +346,11 @@ public final class OutboxWorker implements SmartLifecycle {
       return;
     }
     executor.shutdown();
+    synchronized (this) {
+      if (tenantPool != null) {
+        tenantPool.shutdown();
+      }
+    }
     try {
       if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
         executor.shutdownNow();
