@@ -3,6 +3,7 @@ package com.continuum.platform.security;
 import com.continuum.platform.config.ContinuumProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -35,6 +36,10 @@ public class SecurityConfig {
               if (properties.security().publicApiDocs()) {
                 auth.requestMatchers("/v3/api-docs", "/v3/api-docs/**").permitAll();
               }
+              // Signed webhooks carry an HMAC signature instead of a bearer token. The controller
+              // verifies
+              // it before anything is persisted.
+              auth.requestMatchers(HttpMethod.POST, "/api/v1/integration/webhooks/*/*").permitAll();
               auth.anyRequest().authenticated();
             })
         .oauth2ResourceServer(

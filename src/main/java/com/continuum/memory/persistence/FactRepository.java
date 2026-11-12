@@ -92,6 +92,27 @@ public class FactRepository {
     this.jdbc = jdbc;
   }
 
+  /**
+   * The earliest valid-from among this entity's non-erased facts for a predicate that starts after
+   * the given instant. Used to bound a late-arriving state so it cannot overwrite a newer one.
+   */
+  public java.util.Optional<java.time.Instant> nextValidFromAfter(
+      UUID subjectEntityId, String predicate, java.time.Instant after) {
+    return jdbc.sql(
+            """
+            SELECT min(lower(valid_period)) FROM memory.fact
+             WHERE tenant_id = :tenant AND subject_entity_id = :subject AND predicate = :predicate
+               AND kind = 'ATTRIBUTE' AND erased_at IS NULL AND lower(valid_period) > :after
+            """)
+        .param("tenant", TenantContext.require())
+        .param("subject", subjectEntityId)
+        .param("predicate", predicate)
+        .param("after", com.continuum.platform.time.TimeSupport.toDb(after))
+        .query((rs, n) -> rs.getObject(1, java.time.OffsetDateTime.class))
+        .optional()
+        .map(java.time.OffsetDateTime::toInstant);
+  }
+
   // ---------------------------------------------------------------- locks
 
   /**

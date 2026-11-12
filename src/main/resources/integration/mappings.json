@@ -1,0 +1,57 @@
+[
+  {
+    "canonicalType": "person.employment.started",
+    "mappingVersion": "1",
+    "facts": [
+      {"predicate": "source_identifier", "field": "personRef"},
+      {"predicate": "employment_status", "literal": "ACTIVE"},
+      {"predicate": "employment_start", "field": "effectiveAt", "as": "DATE"},
+      {"predicate": "display_name", "field": "displayName", "optional": true},
+      {"predicate": "email", "field": "email", "optional": true},
+      {"predicate": "employment_type", "field": "employmentType", "optional": true}
+    ]
+  },
+  {
+    "canonicalType": "person.employment.changed",
+    "mappingVersion": "1",
+    "facts": [
+      {"predicate": "employment_type", "field": "employmentType", "optional": true}
+    ]
+  },
+  {
+    "canonicalType": "person.employment.terminated",
+    "mappingVersion": "1",
+    "facts": [
+      {"predicate": "employment_status", "literal": "TERMINATED"},
+      {"predicate": "employment_end", "field": "effectiveAt", "as": "DATE"}
+    ]
+  },
+  {
+    "canonicalType": "identity.account.created",
+    "mappingVersion": "1",
+    "facts": [
+      {"predicate": "account_identifier", "field": "accountIdentifier"},
+      {"predicate": "enabled", "field": "enabled"},
+      {"predicate": "privileged", "field": "privileged", "optional": true}
+    ]
+  },
+  {
+    "canonicalType": "identity.account.state_changed",
+    "mappingVersion": "1",
+    "facts": [
+      {"predicate": "enabled", "field": "enabled"}
+    ]
+  },
+  {
+    "canonicalType": "identity.account.entitlement_changed",
+    "mappingVersion": "1",
+    "facts": []
+  },
+  {
+    "canonicalType": "identity.account.deleted",
+    "mappingVersion": "1",
+    "facts": [
+      {"predicate": "enabled", "literal": false}
+    ]
+  }
+]

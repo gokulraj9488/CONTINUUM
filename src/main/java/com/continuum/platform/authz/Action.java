@@ -15,7 +15,26 @@ public enum Action {
   EVIDENCE_READ("memory.evidence.read"),
   CONCLUSION_READ("memory.conclusion.read"),
   CONCLUSION_FLAG("memory.conclusion.flag"),
-  ERASURE_EXECUTE("memory.erasure.execute");
+  ERASURE_EXECUTE("memory.erasure.execute"),
+  INTEGRATION_SOURCE_MANAGE("integration.source.manage"),
+  INTEGRATION_SOURCE_READ("integration.source.read"),
+  INTEGRATION_EVENT_INGEST("integration.event.ingest"),
+  INTEGRATION_EVENT_READ("integration.event.read"),
+  INTEGRATION_RAWEVENT_READ("integration.rawevent.read"),
+  INTEGRATION_EVENT_PROCESS("integration.event.process"),
+  INTEGRATION_READBACK("integration.readback"),
+  MATCH_READ("memory.match.read"),
+  MATCH_DECIDE("memory.match.decide"),
+  RULE_READ("rule.read"),
+  RULE_AUTHOR("rule.author"),
+  RULE_ACTIVATE("rule.activate"),
+  RULE_EVALUATE("rule.evaluate"),
+  FINDING_READ("finding.read"),
+  FINDING_WRITE("finding.write"),
+  REPLAY_RUN("replay.run"),
+  WEBHOOK_MANAGE("webhook.manage"),
+  WEBHOOK_DELIVER("webhook.deliver"),
+  POLICY_READ("platform.policy.read");
 
   private final String code;
 

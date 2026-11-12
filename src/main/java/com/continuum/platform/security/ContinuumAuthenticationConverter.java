@@ -52,6 +52,19 @@ public class ContinuumAuthenticationConverter
         actorDirectory
             .findBySubject(tenantId, subject)
             .orElseThrow(() -> new BadCredentialsException("Token is not acceptable"));
-    return new ContinuumAuthentication(new ContinuumPrincipal(tenantId, actor));
+    return new ContinuumAuthentication(new ContinuumPrincipal(tenantId, actor), scopesOf(jwt));
+  }
+
+  private static java.util.Set<String> scopesOf(Jwt jwt) {
+    java.util.Set<String> scopes = new java.util.HashSet<>();
+    Object scope = jwt.getClaims().get("scope");
+    if (scope instanceof String s && !s.isBlank()) {
+      scopes.addAll(java.util.Arrays.asList(s.trim().split(" +")));
+    }
+    Object scp = jwt.getClaims().get("scp");
+    if (scp instanceof java.util.Collection<?> c) {
+      c.stream().filter(String.class::isInstance).map(String.class::cast).forEach(scopes::add);
+    }
+    return scopes;
   }
 }

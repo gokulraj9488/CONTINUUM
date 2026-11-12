@@ -114,6 +114,16 @@ public class FactCommandService {
     return runner.execute(ctx, "memory.fact.record", scope -> doRecord(ctx, cmd, scope));
   }
 
+  /**
+   * Records a fact inside a command that is already running (an outbox handler or another service's
+   * command), so the fact commits atomically with that command. {@code ctx} names the actor the
+   * fact is attributed to and authorised for; the caller's runner writes the audit record.
+   */
+  public RecordFactResult recordWithinCommand(
+      CommandContext ctx, RecordFactCommand cmd, CommandScope scope) {
+    return doRecord(ctx, cmd, scope);
+  }
+
   private RecordFactResult doRecord(CommandContext ctx, RecordFactCommand cmd, CommandScope scope) {
     UUID tenant = TenantContext.require();
     if (cmd.basis() == null) {
@@ -318,6 +328,17 @@ public class FactCommandService {
           Map.of(
               "supersedingFactId", factId.toString(), "supersededFactIds", toStrings(superseded)));
     }
+
+    // 7. Announce every new fact (change detection starts here), atomically with the write.
+    Map<String, Object> recorded = new java.util.LinkedHashMap<>();
+    recorded.put("factId", factId.toString());
+    recorded.put("entityId", subject.id().toString());
+    recorded.put("predicate", def.predicate());
+    recorded.put("basis", basis.name());
+    recorded.put("validFrom", period.from().toString());
+    recorded.put("recordedAt", recordedAt.toString());
+    outbox.publish(
+        ctx, "fact", factId.toString(), "memory.fact.recorded", subject.id().toString(), recorded);
 
     scope.detail("factId", factId);
     scope.detail("entityId", subject.id());

@@ -7,6 +7,7 @@ import com.continuum.platform.audit.AuditOutcome;
 import com.continuum.platform.authz.Action;
 import com.continuum.platform.authz.AuthorisationService;
 import com.continuum.platform.command.CommandRunner;
+import com.continuum.platform.command.CommandScope;
 import com.continuum.platform.error.ConflictException;
 import com.continuum.platform.error.NotFoundException;
 import com.continuum.platform.error.ValidationException;
@@ -54,29 +55,30 @@ public class EntityService {
    */
   public EntityView create(CommandContext ctx, String type, UUID requestedId) {
     return runner.execute(
-        ctx,
-        "memory.entity.create",
-        scope -> {
-          authorisation.require(ctx, Action.ENTITY_CREATE);
-          if (type == null || !predicates.entityTypeExists(type)) {
-            throw new ValidationException("ENTITY_TYPE_UNKNOWN", "Unknown entity type");
-          }
-          UUID id = requestedId != null ? requestedId : UUID.randomUUID();
-          Instant now = TimeSupport.now(clock);
-          scope.detail("entityId", id);
-          scope.detail("entityType", type);
-          boolean inserted =
-              entities.insertIfAbsent(id, type, now, ctx.actor().id(), scope.commandId());
-          var row = entities.find(id).orElseThrow();
-          if (!inserted) {
-            if (!row.type().equals(type)) {
-              throw new ConflictException(
-                  "ENTITY_ID_IN_USE", "The entity id is already used by another type");
-            }
-            scope.outcome(AuditOutcome.DUPLICATE);
-          }
-          return new EntityView(row.id(), row.type(), row.createdAt());
-        });
+        ctx, "memory.entity.create", scope -> createWithinCommand(ctx, type, requestedId, scope));
+  }
+
+  /** Creates (or recognises) an entity inside a command that is already running. */
+  public EntityView createWithinCommand(
+      CommandContext ctx, String type, UUID requestedId, CommandScope scope) {
+    authorisation.require(ctx, Action.ENTITY_CREATE);
+    if (type == null || !predicates.entityTypeExists(type)) {
+      throw new ValidationException("ENTITY_TYPE_UNKNOWN", "Unknown entity type");
+    }
+    UUID id = requestedId != null ? requestedId : UUID.randomUUID();
+    Instant now = TimeSupport.now(clock);
+    scope.detail("entityId", id);
+    scope.detail("entityType", type);
+    boolean inserted = entities.insertIfAbsent(id, type, now, ctx.actor().id(), scope.commandId());
+    var row = entities.find(id).orElseThrow();
+    if (!inserted) {
+      if (!row.type().equals(type)) {
+        throw new ConflictException(
+            "ENTITY_ID_IN_USE", "The entity id is already used by another type");
+      }
+      scope.outcome(AuditOutcome.DUPLICATE);
+    }
+    return new EntityView(row.id(), row.type(), row.createdAt());
   }
 
   public EntityView get(CommandContext ctx, UUID id) {

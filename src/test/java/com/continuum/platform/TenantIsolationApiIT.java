@@ -2,8 +2,12 @@ package com.continuum.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.continuum.integration.app.SourceSystemService;
+import com.continuum.integration.app.SourceSystemService.RegisterSource;
+import com.continuum.integration.security.WebhookAuthenticator;
 import com.continuum.memory.app.FactCommandService.RecordFactCommand;
 import com.continuum.memory.domain.Basis;
+import com.continuum.memory.resolution.EntityMatchService;
 import com.continuum.platform.actor.ActorType;
 import com.continuum.platform.actor.CommandContext;
 import com.continuum.platform.command.CommandRunner;
@@ -13,6 +17,8 @@ import com.continuum.testsupport.TenantFixture;
 import com.continuum.testsupport.TestApi;
 import com.continuum.testsupport.TestApi.Response;
 import com.continuum.testsupport.TestOutboxHandlers;
+import com.continuum.testsupport.TestSecretProvider;
+import com.continuum.testsupport.TestTokens;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -51,6 +57,16 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
 
   @Autowired CommandRunner runner;
   @Autowired OutboxPublisher publisher;
+  @Autowired SourceSystemService sourceService;
+  @Autowired EntityMatchService matchService;
+  @Autowired TestSecretProvider secretProvider;
+
+  private UUID aSourceId;
+  private String aConnector;
+  private byte[] aWebhookSecret;
+  private UUID aEventId;
+  private UUID aMatchId;
+  private String bIntegrationAdmin;
 
   private TestApi api;
   private String marker;
@@ -147,6 +163,72 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
     bAdmin = b.tokenFor(b.adminSubject());
     bAnalyst = b.tokenFor("analyst-b");
     bPrivacy = b.tokenFor("dpo-b");
+    actor(b, "intadmin-b", ActorType.HUMAN, List.of("integration_admin"), List.of());
+    bIntegrationAdmin = b.tokenFor("intadmin-b");
+
+    // Phase 3 fixtures in tenant A: two sources, accepted events, a refused event, a proposed
+    // match,
+    // and a policy rollout record.
+    CommandContext aHrisActor = source(a, "svc-int-hris-a", "hris-a");
+    CommandContext aIdpActor = source(a, "svc-int-idp-a", "idp-a");
+    aSourceId =
+        sourceService
+            .register(
+                aAdminCtx,
+                new RegisterSource("hris-a", "HRIS A", "HRIS", aHrisActor.actor().id(), "1"))
+            .sourceId();
+    sourceService.register(
+        aAdminCtx, new RegisterSource("idp-a", "IDP A", "IDP", aIdpActor.actor().id(), "1"));
+    aConnector =
+        TestTokens.tokenWithScope(
+            a.issuer(),
+            a.claim(),
+            "svc-int-hris-a",
+            "continuum.events.ingest continuum.source:hris-a");
+    String idpToken =
+        TestTokens.tokenWithScope(
+            a.issuer(),
+            a.claim(),
+            "svc-int-idp-a",
+            "continuum.events.ingest continuum.source:idp-a");
+    aWebhookSecret = secretProvider.randomKey();
+    secretProvider.put("inbound-" + aSourceId, 1, aWebhookSecret);
+    String stamp = "2026-03-01T09:00:00Z";
+    Response ev =
+        api.post(
+            aConnector,
+            "/api/v1/integration/events",
+            "{\"specversion\":\"1.0\",\"id\":\"iso-1\",\"source\":\"urn:t\",\"type\":\"person.employment.started\","
+                + "\"time\":\""
+                + stamp
+                + "\",\"sourcesystem\":\"hris-a\",\"connectorversion\":\"1\","
+                + "\"data\":{\"personRef\":\"ISO1\",\"effectiveAt\":\""
+                + stamp
+                + "\",\"email\":\"iso@example.test\"}}");
+    aEventId = UUID.fromString((String) ev.map().get("eventId"));
+    api.post(
+        idpToken,
+        "/api/v1/integration/events",
+        "{\"specversion\":\"1.0\",\"id\":\"iso-2\",\"source\":\"urn:t\",\"type\":\"identity.account.created\","
+            + "\"time\":\""
+            + stamp
+            + "\",\"sourcesystem\":\"idp-a\",\"connectorversion\":\"1\","
+            + "\"data\":{\"accountRef\":\"ISO-A\",\"accountIdentifier\":\"iso\",\"effectiveAt\":\""
+            + stamp
+            + "\",\"enabled\":true,\"email\":\"iso@example.test\"}}");
+    api.post(
+        aConnector, "/api/v1/integration/events", "{\"specversion\":\"1.0\",\"type\":\"made.up\"}");
+    for (int i = 0; i < 10; i++) {
+      worker.pollOnce();
+    }
+    aMatchId = matchService.pending(aAnalystCtx, 10).get(0).matchId();
+    superuser()
+        .sql(
+            "insert into platform.policy_rollout (tenant_id, from_version, to_version, rules_added, reason, performed_by)"
+                + " values (:t, 1, 2, 1, :reason, 'test')")
+        .param("t", a.id())
+        .param("reason", marker)
+        .update();
   }
 
   /**
@@ -365,6 +447,194 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
           assertThat(api.get(aAdmin, "/api/v1/outbox/dead").body())
               .as("control")
               .contains(aDeadEvent.toString());
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/integration/events",
+        () -> {
+          String body = "{\"specversion\":\"1.0\",\"type\":\"person.employment.started\"}";
+          assertThat(api.post(bAdmin, "/api/v1/integration/events", body).status()).isEqualTo(403);
+          assertThat(api.post(bAnalyst, "/api/v1/integration/events", body).status())
+              .isEqualTo(403);
+          assertThat(api.post(aConnector, "/api/v1/integration/events", body).status())
+              .as("control: the real connector is understood (and the body is refused as invalid)")
+              .isEqualTo(400);
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/integration/webhooks/{tenantSlug}/{sourceKey}",
+        () -> {
+          long ts = clock.instant().getEpochSecond();
+          String body =
+              "{\"specversion\":\"1.0\",\"id\":\"iso-w\",\"source\":\"urn:t\",\"type\":\"person.employment.started\","
+                  + "\"time\":\"2026-03-01T09:00:00Z\",\"sourcesystem\":\"hris-a\",\"connectorversion\":\"1\","
+                  + "\"data\":{\"personRef\":\"ISO-W\",\"effectiveAt\":\"2026-03-01T09:00:00Z\"}}";
+          String path = "/api/v1/integration/webhooks/" + a.slug() + "/hris-a";
+          assertThat(
+                  api.postWithHeaders(
+                          bAdmin,
+                          path,
+                          body,
+                          WebhookAuthenticator.TIMESTAMP_HEADER,
+                          Long.toString(ts),
+                          WebhookAuthenticator.SIGNATURE_HEADER,
+                          "v1=00")
+                      .status())
+              .as("another tenant's token is not a signature")
+              .isEqualTo(401);
+          String good =
+              WebhookAuthenticator.sign(
+                  aWebhookSecret, ts, body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+          assertThat(
+                  api.postWithHeaders(
+                          null,
+                          path,
+                          body,
+                          WebhookAuthenticator.TIMESTAMP_HEADER,
+                          Long.toString(ts),
+                          WebhookAuthenticator.SIGNATURE_HEADER,
+                          good)
+                      .status())
+              .as("control")
+              .isEqualTo(202);
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/integration/sources",
+        () -> {
+          Response r =
+              api.post(
+                  bAdmin,
+                  "/api/v1/integration/sources",
+                  Map.of(
+                      "key",
+                      "hris-a",
+                      "displayName",
+                      "stolen",
+                      "kind",
+                      "HRIS",
+                      "actorId",
+                      aSourceId.toString(),
+                      "connectorVersion",
+                      "1"));
+          assertThat(r.status()).isEqualTo(400);
+          assertThat(api.get(aAdmin, "/api/v1/integration/sources").list()).hasSize(2);
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/integration/sources",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/integration/sources");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain("hris-a").doesNotContain("idp-a");
+          assertThat(api.get(aAdmin, "/api/v1/integration/sources").body())
+              .as("control")
+              .contains("hris-a");
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/integration/sources/{sourceId}/state",
+        () -> {
+          Response r =
+              api.post(
+                  bAdmin,
+                  "/api/v1/integration/sources/" + aSourceId + "/state",
+                  Map.of("state", "SUSPENDED"));
+          assertThat(r.status()).isEqualTo(404);
+          assertThat(api.get(aAdmin, "/api/v1/integration/sources").body())
+              .as("the victim's source is still active")
+              .doesNotContain("SUSPENDED");
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/integration/events",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/integration/events");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain(aEventId.toString());
+          assertThat(api.get(aAdmin, "/api/v1/integration/events").body())
+              .as("control")
+              .contains(aEventId.toString());
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/integration/events/{eventId}",
+        () -> {
+          assertThat(api.get(bAdmin, "/api/v1/integration/events/" + aEventId).status())
+              .isEqualTo(404);
+          assertThat(api.get(aAdmin, "/api/v1/integration/events/" + aEventId).status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/integration/events/{eventId}/raw",
+        () -> {
+          assertThat(
+                  api.get(bIntegrationAdmin, "/api/v1/integration/events/" + aEventId + "/raw")
+                      .status())
+              .isEqualTo(404);
+          assertThat(api.get(bAdmin, "/api/v1/integration/events/" + aEventId + "/raw").status())
+              .isEqualTo(403);
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/integration/rejections",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/integration/rejections");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain("UNKNOWN_EVENT_TYPE");
+          assertThat(api.get(aAdmin, "/api/v1/integration/rejections").body())
+              .as("control")
+              .contains("UNKNOWN_EVENT_TYPE");
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/memory/matches",
+        () -> {
+          Response r = api.get(bAnalyst, "/api/v1/memory/matches");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.list()).isEmpty();
+          assertThat(api.get(aAnalyst, "/api/v1/memory/matches").body())
+              .as("control")
+              .contains(aMatchId.toString());
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/memory/matches/{matchId}/decision",
+        () -> {
+          Response r =
+              api.post(
+                  bAnalyst,
+                  "/api/v1/memory/matches/" + aMatchId + "/decision",
+                  Map.of("decision", "CONFIRMED"));
+          assertThat(r.status()).isEqualTo(404);
+          assertThat(api.get(aAnalyst, "/api/v1/memory/matches").body())
+              .as("the victim's proposal is still undecided")
+              .contains(aMatchId.toString());
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/platform/policy-rollouts",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/platform/policy-rollouts");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain(marker);
+          assertThat(api.get(aAdmin, "/api/v1/platform/policy-rollouts").body())
+              .as("control")
+              .contains(marker);
           return null;
         });
     return c;

@@ -115,6 +115,37 @@ public class MemoryQueryService {
         });
   }
 
+  /**
+   * The same read as {@link #query} for a caller that already runs inside a tenant transaction (an
+   * outbox handler). The caller supplies explicit valid and known times; nothing is read from the
+   * clock, which is what makes rule evaluation reproducible.
+   */
+  public PointInTimeView queryWithinCommand(
+      CommandContext ctx, UUID entityId, Instant validAt, Instant knownAt, boolean incoming) {
+    authorisation.require(ctx, Action.FACT_READ);
+    entities.find(entityId).orElseThrow(() -> new NotFoundException("Entity not found"));
+    List<FactView> rows = facts.pointInTime(entityId, incoming, validAt, knownAt);
+    FactResolver.Resolution r = FactResolver.resolve(rows, knownAt);
+    return new PointInTimeView(
+        entityId,
+        Mode.AS_OF.name(),
+        validAt,
+        knownAt,
+        r.entries(),
+        r.superseded(),
+        r.learnedLater());
+  }
+
+  /**
+   * The next time this attribute is known to change after {@code after}, for a caller inside a
+   * command.
+   */
+  public java.util.Optional<Instant> nextValidFromAfter(
+      CommandContext ctx, UUID entityId, String predicate, Instant after) {
+    authorisation.require(ctx, Action.FACT_READ);
+    return facts.nextValidFromAfter(entityId, predicate, after);
+  }
+
   public FactDetail factDetail(CommandContext ctx, UUID factId) {
     return transactions.executeReadOnly(
         ctx.tenantId(),

@@ -17,6 +17,13 @@ public class TestConfig {
     return TestTokens.decoder();
   }
 
+  /** Secrets for tests: a random payload key, and per-source webhook secrets added by tests. */
+  @Bean
+  @org.springframework.context.annotation.Primary
+  TestSecretProvider testSecretProvider() {
+    return new TestSecretProvider();
+  }
+
   @Bean
   MutableClock clock() {
     return new MutableClock();

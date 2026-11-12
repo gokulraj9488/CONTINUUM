@@ -54,6 +54,12 @@ public final class TestTokens {
     return sign(KEYS, issuer, tenantClaim, subject, Instant.now().plusSeconds(600), null);
   }
 
+  /** A signed token with a space-separated scope claim, as a client-credentials grant issues. */
+  public static String tokenWithScope(
+      String issuer, String tenantClaim, String subject, String scope) {
+    return sign(KEYS, issuer, tenantClaim, subject, Instant.now().plusSeconds(600), null, scope);
+  }
+
   /** A correctly signed, unexpired token that names an audience (or none, when null). */
   public static String tokenWithAudience(
       String issuer, String tenantClaim, String subject, String audience) {
@@ -76,6 +82,17 @@ public final class TestTokens {
       String subject,
       Instant exp,
       String audience) {
+    return sign(keys, issuer, tenantClaim, subject, exp, audience, null);
+  }
+
+  private static String sign(
+      KeyPair keys,
+      String issuer,
+      String tenantClaim,
+      String subject,
+      Instant exp,
+      String audience,
+      String scope) {
     try {
       JWTClaimsSet.Builder claims =
           new JWTClaimsSet.Builder()
@@ -85,6 +102,9 @@ public final class TestTokens {
               .expirationTime(Date.from(exp));
       if (audience != null) {
         claims.audience(audience);
+      }
+      if (scope != null) {
+        claims.claim("scope", scope);
       }
       if (tenantClaim != null) {
         claims.claim("tenant", tenantClaim);
