@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | PHASE_ROADMAP.md |
-| Status | Specification v0.4.0: Phase 3 implemented; acceptance criteria P3-AC-04 PARTIAL and P3-AC-09 NOT VERIFIED; Phase 2 conditionally accepted; D-7 open |
+| Status | Specification v0.4.0: Phase 3 implemented; P3-AC-02 and P3-AC-04 PARTIAL, P3-AC-09 NOT VERIFIED; Phase 2 conditionally accepted; D-7 open |
 | Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md), [MASTER_PRODUCT_SPEC.md](MASTER_PRODUCT_SPEC.md) |
@@ -81,13 +81,15 @@ gantt
 | P2-AC-09 | OpenAPI document validates and every endpoint is covered by contract tests. | CI gate. |
 | P2-AC-10 | Threat model (SECURITY_AND_TRUST §1) reviewed and updated; no open critical findings. | Review record. |
 
-**Status (Phase 2 build complete, awaiting acceptance).** Implemented and verified; see [PHASE2_ACCEPTANCE_REPORT.md](PHASE2_ACCEPTANCE_REPORT.md). The criteria below are unchanged. Evidence status: P2-AC-01, 02, 03, 04, 06, 07, 08, 09, 10 COMPLETE; **P2-AC-05 PARTIAL** (entity scale and latency measured, the 100,000 events/day rate not generated; needs a product-owner ruling). Exit gate approval and ADR set acceptance (D-7) remain with the product owner. Phase 3 has not started.
+**Status (Phase 2 build complete, awaiting acceptance).** Implemented and verified; see [PHASE2_ACCEPTANCE_REPORT.md](PHASE2_ACCEPTANCE_REPORT.md). The criteria below are unchanged. Evidence status: P2-AC-01, 02, 03, 04, 06, 07, 08, 09, 10 COMPLETE; **P2-AC-05 PARTIAL** (entity scale and latency measured, the 100,000 events/day rate not generated; needs a product-owner ruling). Exit gate approval and ADR set acceptance (D-7) remain with the product owner. Phase 3 was subsequently built; see its status below.
 
 **Exit gate.** All P2-AC pass; architecture review confirms module boundaries hold; approval to proceed.
 
 ---
 
 ## Phase 3 — Continuous Change Intelligence
+
+**Status (Phase 3 built, NOT ready for acceptance).** Implemented and verified (404 tests passing, SpotBugs 0); see [PHASE3_ACCEPTANCE_REPORT.md](PHASE3_ACCEPTANCE_REPORT.md). The criteria below are unchanged. Evidence status: P3-AC-01, 03, 05, 06, 07, 08 COMPLETE; **P3-AC-02 PARTIAL** (p95 within five minutes in the measured windows, but one worker's capacity is below 10 tenants at the NFR-06 rate); **P3-AC-04 PARTIAL** (mechanism proven; the 9,000,000-event dry-run was not run); **P3-AC-09 NOT VERIFIED** (no usability session held). Exit gate and D-7 remain with the product owner. Phase 4 has not been started.
 
 **Objective.** Events flow from synthetic connectors through normalisation into memory; deterministic rules produce findings with evidence and freshness policies, with replay and dry-run; detection is entirely AI-independent; no investigations yet.
 

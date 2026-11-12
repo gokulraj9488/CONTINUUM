@@ -52,8 +52,7 @@ com.continuum
     persistence IntelligenceRepository
 ```
 
-Boundaries are enforced by 20 ArchUnit rules (12 from Phase 2, 8 new in the first group plus 2 for outbound HTTP) and a
-source scan: `integration` and `intelligence` depend only on public services of `memory` and `platform`; neither is known to
+Boundaries are enforced by 22 ArchUnit rules (12 from Phase 2 and 10 new) and a source scan: `integration` and `intelligence` depend only on public services of `memory` and `platform`; neither is known to
 `memory` or `platform`; `integration` and `intelligence` do not call each other except through the outbox and one
 provenance service; the domain packages are pure; only one class makes outbound HTTP calls.
 

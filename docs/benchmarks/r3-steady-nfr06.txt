@@ -1,0 +1,71 @@
+## Environment
+Date: 2026-11-12T02:20:37.847178200Z
+OS: Windows 11 10.0, Java 21.0.11
+CPU threads available to the JVM: 12, JVM max heap: 1886 MB
+PostgreSQL server_version = 16.4
+PostgreSQL shared_buffers = 128MB
+PostgreSQL work_mem = 4MB
+PostgreSQL max_connections = 100
+PostgreSQL effective_cache_size = 4GB
+PostgreSQL synchronous_commit = on
+PostgreSQL wal_level = replica
+PostgreSQL max_wal_size = 1GB
+Database role used by the application: continuum_app (non-owner, non-superuser). Outbox: one worker instance, batch 100, driven in mode 'drain'.
+
+### Phase: steady state at the NFR-06 mean rate (10 tenants x 1.157 events/s)
+Planned requests: 6944 (accepted 6689, duplicate 180, rejected as invalid 75, errors 0)
+Send phase: 599.9 s  ->  11.15 events/s accepted (963375 events/day equivalent)
+Backlog after the last request took 116.5 s to drain; end-to-end sustained: 9.34 events/s (806769/day)
+Average per tenant at the NFR-06 mean: 1.16 events/s; measured per-tenant mean over the run: 1.12 events/s for 10 tenants
+HTTP accept latency (ms)                       n=6944   p50=    26.99  p95=    38.13  p99=    48.60  max=   217.96
+Outbox lag: age of oldest due event (s)        n=697    p50=    44.65  p95=    79.11  p99=    81.57  max=    83.05
+Outbox queue depth (events)                    n=697    p50=  1076.00  p95=  2084.00  p99=  2174.00  max=  2199.00
+
+Events stored: 6689   Facts created: 10204   Outbox rows: 21348   Audit records: 28292
+**Facts per accepted event (all facts, including derived finding conclusions): 1.525**
+Facts linked to events by the mapping: 19909 (2.055 per event; the rest are derived conclusions and links created by resolution)
+Facts per event by canonical type (mapped facts only):
+  identity.account.created                 events=388     facts=1552    facts/event=4.000
+  identity.account.entitlement_changed     events=1864    facts=1866    facts/event=1.001
+  identity.account.state_changed           events=2537    facts=2537    facts/event=1.000
+  person.employment.changed                events=1208    facts=1208    facts/event=1.000
+  person.employment.started                events=388     facts=1940    facts/event=5.000
+  person.employment.terminated             events=304     facts=608     facts/event=2.000
+Outbox rows per accepted event: 3.19   Audit records per accepted event: 4.23
+Database growth (bytes, incl. indexes), and per accepted event:
+  integration.raw_event                       6373376  (   952.8 per event)
+  integration.event_processing                3530752  (   527.8 per event)
+  integration.event_fact_link                 2080768  (   311.1 per event)
+  memory.fact                                 6676480  (   998.1 per event)
+  memory.fact_supersession                    1507328  (   225.3 per event)
+  memory.entity                                237568  (    35.5 per event)
+  memory.identity_key                          548864  (    82.1 per event)
+  memory.entity_match                          131072  (    19.6 per event)
+  memory.conclusion_dependency                 679936  (   101.6 per event)
+  intelligence.evaluation                     4972544  (   743.4 per event)
+  intelligence.finding                         204800  (    30.6 per event)
+  intelligence.finding_version                1523712  (   227.8 per event)
+  platform.outbox                            12271616  (  1834.6 per event)
+  platform.audit_record                      19947520  (  2982.1 per event)
+  platform.processed_event                    4325376  (   646.6 per event)
+  TOTAL of listed tables                     65011712  (  9719.2 per event; 926.9 MB per 100,000 events)
+Processing outcomes (events of the measured window):
+  NORMALISED = 9689
+Retries (outbox rows that needed more than one attempt): 0
+Dead outbox events: 0
+Rejected events recorded (metadata only): 75
+Event-to-finding latency, terminations (s)     n=211    p50=    63.51  p95=   129.09  p99=   132.61  max=   134.56
+Event-to-normalised latency (s)                n=6689   p50=    30.90  p95=    66.42  p99=    70.38  max=    73.34
+Findings created: 272
+Per-tenant events accepted (unequal shares on purpose):
+  t-f907ba22 = 2545
+  t-faf4041c = 1479
+  t-fdee4f9f = 1065
+  t-a71df4ff = 861
+  t-cb7ef3eb = 747
+  t-e874edc3 = 712
+  t-ab0faa90 = 629
+  t-83d54ea5 = 595
+  t-628d9ccc = 558
+  t-c25b6a55 = 498
+

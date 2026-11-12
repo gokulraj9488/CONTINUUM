@@ -6,6 +6,7 @@ import com.continuum.intelligence.app.RuleService;
 import com.continuum.testsupport.IntegrationFlowTest;
 import com.continuum.testsupport.TenantFixture;
 import com.continuum.testsupport.TestApi.Response;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -766,6 +767,37 @@ class IngestionBenchmarkIT extends IntegrationFlowTest {
             replay.report().get("findingContentChecked").asLong(),
             replay.report().get("findingContentIdentical").asLong()));
     assertThat(replay.report().get("different").asLong()).isZero();
+  }
+
+  /**
+   * The database in these runs is a container behind Docker Desktop's port forwarding. A worker
+   * that runs a sequence of dependent queries is bound by the round trip of each one, so the round
+   * trip is measured and reported next to the throughput it explains.
+   */
+  @Test
+  void measureDatabaseRoundTrip() {
+    for (int i = 0; i < 300; i++) {
+      jdbc.sql("select 1").query(Integer.class).single();
+    }
+    List<Double> ms = new ArrayList<>();
+    for (int i = 0; i < 3000; i++) {
+      long t0 = System.nanoTime();
+      jdbc.sql("select 1").query(Integer.class).single();
+      ms.add((System.nanoTime() - t0) / 1e6);
+    }
+    Collections.sort(ms);
+    String line =
+        String.format(
+            "Database round trip (select 1, application connection, n=%d): p50=%.3f ms  p95=%.3f ms  p99=%.3f ms  max=%.3f ms",
+            ms.size(), pct(ms, 50), pct(ms, 95), pct(ms, 99), ms.get(ms.size() - 1));
+    System.out.println(line);
+    try {
+      Path out = Path.of("benchmark-output");
+      Files.createDirectories(out);
+      Files.writeString(out.resolve("p3-roundtrip.txt"), line + "\n");
+    } catch (IOException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   @Test
