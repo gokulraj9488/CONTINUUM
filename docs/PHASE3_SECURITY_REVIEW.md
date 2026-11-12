@@ -72,3 +72,25 @@ APPLICABLE** (no code exists). Severity as in the Phase 2 review.
 4. Move policy rollout into the hash-chained audit log.
 5. Add a confirmation step for source-issued identifier links on privileged accounts.
 6. Fuzz both parsers.
+
+## 6. Closure sprint: disposition of the known limitations
+
+None of the following was changed by the closure sprint, and none is claimed to be solved. Each row states whether it blocks
+acceptance of Phase 3 on synthetic data and whether it blocks a pilot with real data.
+
+| Limitation (finding) | Severity | Operational or exploit impact | Blocks synthetic acceptance | Blocks pilot | Required remediation |
+|---|---|---|---|---|---|
+| Raw payloads sit outside Phase 2 erasure (SR-17) | Medium | A data-subject erasure request cannot reach ciphertext in `integration.raw_event`; personal data stays recoverable by anyone holding the key | No (synthetic data only) | **Yes** | Crypto-shredding with a per-tenant (or per-subject) key, or a retention and deletion function for raw events, with tests |
+| One payload key reference for all tenants (SR-16) | Medium | A leak of one key exposes every tenant's raw payloads; tenant-level key revocation is impossible | No | **Yes** | A key reference per tenant, rotation procedure exercised, key access audited |
+| No real secrets manager or KMS (SR-28) | Medium | Keys and webhook secrets come from configuration or environment, so their protection is only as strong as the deployment's handling of them | No | **Yes** | A `SecretProvider` implementation backed by a KMS or secrets manager, with access policy and audit |
+| No mutual TLS for inbound webhooks (SR-15) | Low | HMAC with a timestamp window and replay protection authenticates the sender; there is no transport-level client identity | No | Decision for the product owner (SEC-23 allows HMAC or mTLS) | mTLS at the gateway if a connector vendor cannot sign requests |
+| DNS rebinding between the destination check and the connection (SR-20) | Medium | A destination host on the allowlist that an attacker controls could resolve to an internal address between the check and the connect | No | **Yes** if tenants can influence the allowlist; otherwise low | Connect to the validated address (pinned resolution) or enforce egress at the network layer; the code check is not a substitute |
+| Webhook rate limiting is per instance (SR-21) | Low | With several instances the effective limit is the limit times the instance count | No | Only with several instances | A shared limiter (database or gateway) |
+| Policy rollouts are not in the hash-chained audit log (SR-19) | Low | A rollout is recorded in an insert-only table that the application role cannot write; tampering by a database owner would not break the audit chain | No | Auditor decision | Write the rollout through the audit chain, or extend the chain verification to cover the table |
+| Rule evaluation is isolated from raw payloads by package boundary and tests, not by the database (SR-23) | Medium | A future code change that breaks the boundary would be caught by ArchUnit and the source scan, not by PostgreSQL | No | Decision for the product owner | A separate database role for integration and intelligence, with grants that exclude `raw_event` |
+
+Changes in this sprint that affect the review:
+
+- **Parallel outbox worker.** Events of one tenant run one after another on one thread in claim order; different tenants run in parallel. The claim already allows at most one pending event per partition key in a batch, and tenants share no transaction. Verified by `OutboxParallelIT` (order and tenant context) and the post-run integrity checks in the benchmark (test report, section 6). This does **not** make the worker multi-instance safe: SR-27 stands for several application instances.
+- **Sliced dry-run.** A window too large for one transaction is cut into separate audited commands (SR-26). The bounded API is unchanged (100,000 triggers); the sliced method is a service method used by the benchmark and is not exposed as an endpoint. It writes only sandbox evaluations and run records, and the run result still refuses a run that changed a live finding. The benchmark checks that facts, derived conclusions, findings, finding versions and outbox rows are unchanged.
+- **Connection pools.** The application pool is 20 and the worker pool 8, with two idle connections kept; they are sized for the six parallel worker threads and the HTTP load, and are not a security change.
