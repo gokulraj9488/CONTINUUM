@@ -100,6 +100,15 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
   private UUID aEvidence;
   private UUID aConclusion;
   private UUID aDeadEvent;
+  private String aInvestigationId;
+  private String aActionId;
+  private String aRequirementId;
+  private String aApprovalRequestId;
+  private String bIam;
+  private String bVerifier;
+  private String bRisk;
+  private String bApprover;
+  private String bAuditor;
 
   // attacker (B)
   private TenantFixture b;
@@ -287,6 +296,76 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
         .param("t", a.id())
         .param("reason", marker)
         .update();
+
+    // Phase 4: a victim investigation in A with an action, a requirement and a pending approval
+    // request.
+    String assignee =
+        actorDirectory.findBySubject(a.id(), "analyst-a").orElseThrow().id().toString();
+    String inv = "/api/v1/investigations";
+    aInvestigationId =
+        MAPPER
+            .readTree(api.post(aAnalyst, inv, Map.of("findingId", aFindingId)).body())
+            .get("investigationId")
+            .asString();
+    api.post(aAnalyst, inv + "/" + aInvestigationId + "/start", null);
+    aActionId =
+        MAPPER
+            .readTree(
+                api.post(
+                        aAnalyst,
+                        inv + "/" + aInvestigationId + "/actions",
+                        Map.of(
+                            "description", "Disable it",
+                            "assigneeId", assignee,
+                            "acceptanceCriteria", "Disabled",
+                            "impactClass", "MEDIUM"))
+                    .body())
+            .get("actionId")
+            .asString();
+    aRequirementId =
+        MAPPER
+            .readTree(
+                api.post(
+                        aAnalyst,
+                        inv + "/" + aInvestigationId + "/verification-requirements",
+                        Map.of("predicate", Map.of("d", "x"), "method", "INDEPENDENT_ATTESTATION"))
+                    .body())
+            .get("requirementId")
+            .asString();
+    aApprovalRequestId =
+        MAPPER
+            .readTree(
+                api.post(
+                        aAnalyst,
+                        inv + "/" + aInvestigationId + "/risk-acceptance-proposals",
+                        Map.of(
+                            "justification",
+                            marker,
+                            "expiresAt",
+                            java.time.Instant.now().plus(java.time.Duration.ofDays(90)).toString()))
+                    .body())
+            .get("requestId")
+            .asString();
+    actor(b, "iam-b", ActorType.HUMAN, List.of("action_owner"), List.of());
+    actor(b, "verifier-b", ActorType.HUMAN, List.of("verifier"), List.of());
+    actor(b, "risk-b", ActorType.HUMAN, List.of("risk_acceptor"), List.of());
+    actor(b, "approver-b", ActorType.HUMAN, List.of("approver"), List.of());
+    actor(b, "auditor-b", ActorType.HUMAN, List.of("auditor_readonly"), List.of());
+    bIam = b.tokenFor("iam-b");
+    bVerifier = b.tokenFor("verifier-b");
+    bRisk = b.tokenFor("risk-b");
+    bApprover = b.tokenFor("approver-b");
+    bAuditor = b.tokenFor("auditor-b");
+  }
+
+  /** The victim investigation is untouched by anything B did. */
+  private void assertVictimInvestigationUnchanged() {
+    var v = MAPPER.readTree(api.get(aAnalyst, "/api/v1/investigations/" + aInvestigationId).body());
+    assertThat(v.get("state").asString()).isEqualTo("AWAITING_APPROVAL");
+    assertThat(v.get("actions")).hasSize(1);
+    assertThat(v.get("requirements")).hasSize(1);
+    assertThat(v.get("outcomes")).isEmpty();
+    assertThat(v.path("hypothesis").isNull() || v.path("hypothesis").isMissingNode()).isTrue();
   }
 
   /**
@@ -913,6 +992,263 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
                       .status())
               .as("control")
               .isEqualTo(200);
+          return null;
+        });
+
+    // Phase 4: investigations, actions, claims, approvals, verification, outcomes.
+    String inv = "/api/v1/investigations";
+    c.put(
+        "POST /api/v1/investigations",
+        () -> {
+          assertThat(api.post(bAnalyst, inv, Map.of("findingId", aFindingId)).status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "GET /api/v1/investigations",
+        () -> {
+          Response r = api.get(bAnalyst, inv);
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain(aInvestigationId);
+          assertThat(api.get(aAnalyst, inv).body()).as("control").contains(aInvestigationId);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/investigations/{id}",
+        () -> {
+          assertThat(api.get(bAnalyst, inv + "/" + aInvestigationId).status()).isEqualTo(404);
+          assertThat(api.get(aAnalyst, inv + "/" + aInvestigationId).status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/investigations/{id}/timeline",
+        () -> {
+          assertThat(api.get(bAnalyst, inv + "/" + aInvestigationId + "/timeline").status())
+              .isEqualTo(404);
+          assertThat(api.get(aAnalyst, inv + "/" + aInvestigationId + "/timeline").status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/{id}/details",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          inv + "/" + aInvestigationId + "/details",
+                          Map.of("hypothesis", "stolen"))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/{id}/start",
+        () -> {
+          assertThat(api.post(bAnalyst, inv + "/" + aInvestigationId + "/start", null).status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/{id}/reopen",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst, inv + "/" + aInvestigationId + "/reopen", Map.of("reason", "x"))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/{id}/actions",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          inv + "/" + aInvestigationId + "/actions",
+                          Map.of(
+                              "description", "x",
+                              "assigneeId", UUID.randomUUID().toString(),
+                              "acceptanceCriteria", "x",
+                              "impactClass", "LOW"))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/actions/{actionId}/start",
+        () -> {
+          assertThat(api.post(bIam, inv + "/actions/" + aActionId + "/start", null).status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/actions/{actionId}/withdraw",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          inv + "/actions/" + aActionId + "/withdraw",
+                          Map.of("reason", "x"))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/actions/{actionId}/claims",
+        () -> {
+          assertThat(
+                  api.post(
+                          bIam,
+                          inv + "/actions/" + aActionId + "/claims",
+                          Map.of("statement", "done"))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/{id}/verification-requirements",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          inv + "/" + aInvestigationId + "/verification-requirements",
+                          Map.of(
+                              "predicate", Map.of("d", "x"), "method", "INDEPENDENT_ATTESTATION"))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/verification-requirements/{requirementId}/runs",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          inv + "/verification-requirements/" + aRequirementId + "/runs",
+                          null)
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/verification-requirements/{requirementId}/attestations",
+        () -> {
+          assertThat(
+                  api.post(
+                          bVerifier,
+                          inv + "/verification-requirements/" + aRequirementId + "/attestations",
+                          Map.of(
+                              "result",
+                              "VERIFIED",
+                              "statement",
+                              "x",
+                              "evidenceIds",
+                              List.of(UUID.randomUUID().toString())))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/{id}/verification-exceptions",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          inv + "/" + aInvestigationId + "/verification-exceptions",
+                          Map.of("requirementId", aRequirementId, "justification", "x"))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/{id}/risk-acceptance-proposals",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          inv + "/" + aInvestigationId + "/risk-acceptance-proposals",
+                          Map.of(
+                              "justification",
+                              "x",
+                              "expiresAt",
+                              java.time.Instant.now()
+                                  .plus(java.time.Duration.ofDays(30))
+                                  .toString()))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "GET /api/v1/investigations/approval-requests/{requestId}",
+        () -> {
+          assertThat(api.get(bApprover, inv + "/approval-requests/" + aApprovalRequestId).status())
+              .isEqualTo(404);
+          assertThat(api.get(aAnalyst, inv + "/approval-requests/" + aApprovalRequestId).status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/approval-requests/{requestId}/decision",
+        () -> {
+          assertThat(
+                  api.post(
+                          bRisk,
+                          inv + "/approval-requests/" + aApprovalRequestId + "/decision",
+                          Map.of(
+                              "decision",
+                              "APPROVED",
+                              "justification",
+                              "x",
+                              "packageHash",
+                              "0".repeat(64)))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/{id}/outcomes",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          inv + "/" + aInvestigationId + "/outcomes",
+                          Map.of("kind", "FALSE_POSITIVE", "summary", "x"))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
+        "GET /api/v1/investigations/{id}/export",
+        () -> {
+          assertThat(api.get(bAuditor, inv + "/" + aInvestigationId + "/export").status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/investigations/notifications",
+        () -> {
+          Response r = api.get(bIam, inv + "/notifications");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain(aInvestigationId);
           return null;
         });
     return c;

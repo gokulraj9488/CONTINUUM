@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -496,6 +497,7 @@ class OpenApiContractIT extends MemoryIntegrationTest {
     call("listDeadOutboxEvents", "GET", "/api/v1/outbox/dead", analyst, null, 403);
 
     phase3Operations();
+    phase4Operations();
 
     TreeSet<String> missing = new TreeSet<>(operationIdsInSpec());
     missing.removeAll(covered);
@@ -1035,6 +1037,284 @@ class OpenApiContractIT extends MemoryIntegrationTest {
         admin,
         null,
         404);
+  }
+
+  /** Phase 4 operations: investigations, actions and claims, approvals, verification, outcomes. */
+  @SuppressWarnings("unchecked")
+  private void phase4Operations() {
+    actor(tenant, "iam-1", ActorType.HUMAN, List.of("action_owner"), List.of());
+    actor(tenant, "verifier-1", ActorType.HUMAN, List.of("verifier"), List.of());
+    actor(tenant, "approver-1", ActorType.HUMAN, List.of("approver"), List.of());
+    actor(tenant, "risk-1", ActorType.HUMAN, List.of("risk_acceptor"), List.of());
+    actor(tenant, "auditor-1", ActorType.HUMAN, List.of("auditor_readonly"), List.of());
+    String iam = tenant.tokenFor("iam-1");
+    String verifier = tenant.tokenFor("verifier-1");
+    String approver = tenant.tokenFor("approver-1");
+    String risk = tenant.tokenFor("risk-1");
+    String auditor = tenant.tokenFor("auditor-1");
+    UUID iamId = actorDirectory.findBySubject(tenant.id(), "iam-1").orElseThrow().id();
+    String base = "/api/v1/investigations";
+    String evidenceId =
+        evidence
+            .register(
+                contextFor(tenant, "analyst-1"),
+                new com.continuum.memory.app.EvidenceService.RegisterEvidence(
+                    "DOCUMENT",
+                    "Disable ticket",
+                    "d",
+                    "grc",
+                    "ref-p4",
+                    "a".repeat(64),
+                    null,
+                    "STANDARD",
+                    "LOW",
+                    null))
+            .evidenceId()
+            .toString();
+
+    String findingId =
+        (String)
+            call(
+                    "listFindings",
+                    "GET",
+                    "/api/v1/intelligence/findings?limit=20",
+                    analyst,
+                    null,
+                    200)
+                .list()
+                .get(0)
+                .get("findingId");
+
+    // creation, listing, reading
+    call("createInvestigation", "POST", base, hris, Map.of("findingId", findingId), 403);
+    call("createInvestigation", "POST", base, analyst, Map.of(), 400);
+    Response created =
+        call("createInvestigation", "POST", base, analyst, Map.of("findingId", findingId), 201);
+    String id = (String) created.map().get("investigationId");
+    call("createInvestigation", "POST", base, analyst, Map.of("findingId", findingId), 200);
+    call("listInvestigations", "GET", base + "?limit=10", analyst, null, 200);
+    call("listInvestigations", "GET", base, hris, null, 403);
+    call("getInvestigation", "GET", base + "/" + id, analyst, null, 200);
+    call("getInvestigation", "GET", base + "/" + UUID.randomUUID(), analyst, null, 404);
+    call("getInvestigationTimeline", "GET", base + "/" + id + "/timeline", analyst, null, 200);
+    call(
+        "updateInvestigationDetails",
+        "POST",
+        base + "/" + id + "/details",
+        analyst,
+        Map.of("hypothesis", "Sync delay"),
+        200);
+    call("startInvestigation", "POST", base + "/" + id + "/start", analyst, null, 200);
+
+    // actions, approval of a high-impact action, claims
+    Map<String, Object> action =
+        Map.of(
+            "description", "Disable the account",
+            "assigneeId", iamId.toString(),
+            "acceptanceCriteria", "The account is disabled",
+            "impactClass", "MEDIUM");
+    call("requestRemediationAction", "POST", base + "/" + id + "/actions", hris, action, 403);
+    Response first =
+        call(
+            "requestRemediationAction", "POST", base + "/" + id + "/actions", analyst, action, 201);
+    String firstId = (String) first.map().get("actionId");
+    Response high =
+        call(
+            "requestRemediationAction",
+            "POST",
+            base + "/" + id + "/actions",
+            analyst,
+            Map.of(
+                "description", "Rotate the credentials",
+                "assigneeId", iamId.toString(),
+                "acceptanceCriteria", "Credentials rotated",
+                "impactClass", "HIGH"),
+            201);
+    String highId = (String) high.map().get("actionId");
+    String requestId = (String) high.map().get("approvalRequestId");
+    Response request =
+        call(
+            "getApprovalRequest",
+            "GET",
+            base + "/approval-requests/" + requestId,
+            approver,
+            null,
+            200);
+    call(
+        "getApprovalRequest",
+        "GET",
+        base + "/approval-requests/" + UUID.randomUUID(),
+        approver,
+        null,
+        404);
+    String hash = (String) request.map().get("packageHash");
+    call(
+        "decideApprovalRequest",
+        "POST",
+        base + "/approval-requests/" + requestId + "/decision",
+        analyst,
+        Map.of("decision", "APPROVED", "justification", "ok", "packageHash", hash),
+        403);
+    call(
+        "decideApprovalRequest",
+        "POST",
+        base + "/approval-requests/" + requestId + "/decision",
+        approver,
+        Map.of("decision", "APPROVED", "justification", "Reviewed", "packageHash", hash),
+        200);
+    call("startRemediationAction", "POST", base + "/actions/" + firstId + "/start", iam, null, 200);
+    call(
+        "startRemediationAction",
+        "POST",
+        base + "/actions/" + UUID.randomUUID() + "/start",
+        iam,
+        null,
+        404);
+    call(
+        "withdrawRemediationAction",
+        "POST",
+        base + "/actions/" + highId + "/withdraw",
+        analyst,
+        Map.of("reason", "Not needed"),
+        200);
+
+    // verification
+    Response requirement =
+        call(
+            "defineVerificationRequirement",
+            "POST",
+            base + "/" + id + "/verification-requirements",
+            analyst,
+            Map.of(
+                "predicate",
+                Map.of("description", "Reviewed by someone else"),
+                "method",
+                "INDEPENDENT_ATTESTATION"),
+            201);
+    String requirementId = (String) requirement.map().get("requirementId");
+    call(
+        "claimRemediationAction",
+        "POST",
+        base + "/actions/" + firstId + "/claims",
+        hris,
+        Map.of("statement", "Done"),
+        403);
+    call(
+        "claimRemediationAction",
+        "POST",
+        base + "/actions/" + firstId + "/claims",
+        iam,
+        Map.of("statement", "I disabled the account"),
+        201);
+    call(
+        "runVerification",
+        "POST",
+        base + "/verification-requirements/" + requirementId + "/runs",
+        analyst,
+        null,
+        409);
+    call(
+        "requestVerificationException",
+        "POST",
+        base + "/" + id + "/verification-exceptions",
+        analyst,
+        Map.of("requirementId", requirementId, "justification", "Source unavailable"),
+        201);
+    call(
+        "attestVerification",
+        "POST",
+        base + "/verification-requirements/" + requirementId + "/attestations",
+        iam,
+        Map.of("result", "VERIFIED", "statement", "Confirmed", "evidenceIds", List.of(evidenceId)),
+        403);
+    call(
+        "attestVerification",
+        "POST",
+        base + "/verification-requirements/" + requirementId + "/attestations",
+        verifier,
+        Map.of(
+            "result",
+            "VERIFIED",
+            "statement",
+            "Confirmed in the console",
+            "evidenceIds",
+            List.of(evidenceId)),
+        201);
+
+    // outcomes, export, reopening, risk acceptance
+    call(
+        "recordInvestigationOutcome",
+        "POST",
+        base + "/" + id + "/outcomes",
+        hris,
+        Map.of("kind", "RESOLVED_VERIFIED", "summary", "Done"),
+        403);
+    call(
+        "recordInvestigationOutcome",
+        "POST",
+        base + "/" + id + "/outcomes",
+        analyst,
+        Map.of("kind", "RISK_ACCEPTED", "summary", "No"),
+        400);
+    call(
+        "recordInvestigationOutcome",
+        "POST",
+        base + "/" + id + "/outcomes",
+        analyst,
+        Map.of("kind", "RESOLVED_VERIFIED", "summary", "Account disabled and verified"),
+        200);
+    call("exportInvestigation", "GET", base + "/" + id + "/export", auditor, null, 200);
+    call("exportInvestigation", "GET", base + "/" + id + "/export", analyst, null, 403);
+    call(
+        "reopenInvestigation",
+        "POST",
+        base + "/" + id + "/reopen",
+        analyst,
+        Map.of("reason", "New information"),
+        200);
+    call(
+        "reopenInvestigation",
+        "POST",
+        base + "/" + id + "/reopen",
+        analyst,
+        Map.of("reason", "Again"),
+        409);
+    call("startInvestigation", "POST", base + "/" + id + "/start", analyst, null, 200);
+    Instant expiry = Instant.now().plus(java.time.Duration.ofDays(90));
+    Response proposal =
+        call(
+            "proposeRiskAcceptance",
+            "POST",
+            base + "/" + id + "/risk-acceptance-proposals",
+            analyst,
+            Map.of(
+                "justification", "Compensating control in place", "expiresAt", expiry.toString()),
+            201);
+    String riskRequest = (String) proposal.map().get("requestId");
+    String riskHash = (String) proposal.map().get("packageHash");
+    call(
+        "decideApprovalRequest",
+        "POST",
+        base + "/approval-requests/" + riskRequest + "/decision",
+        approver,
+        Map.of("decision", "APPROVED", "justification", "ok", "packageHash", riskHash),
+        403);
+    call(
+        "decideApprovalRequest",
+        "POST",
+        base + "/approval-requests/" + riskRequest + "/decision",
+        risk,
+        Map.of(
+            "decision",
+            "APPROVED",
+            "justification",
+            "Accepted until expiry",
+            "packageHash",
+            riskHash),
+        200);
+    call(
+        "listMyInvestigationNotifications", "GET", base + "/notifications?limit=5", iam, null, 200);
+    call("listMyInvestigationNotifications", "GET", base + "/notifications", hris, null, 403);
   }
 
   private void worker() {

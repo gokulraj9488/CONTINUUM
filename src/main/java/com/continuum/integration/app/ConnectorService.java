@@ -93,6 +93,84 @@ public class ConnectorService {
         new Registration(tenantId, connector, new StringBuilder()));
   }
 
+  /** True when a connector with the read-back capability is registered for this tenant's source. */
+  public boolean canReadBack(UUID tenantId, String sourceKey) {
+    Registration reg = registry.get(tenantId + "|" + sourceKey);
+    return reg != null && reg.connector().capabilities().contains(Connector.Capability.READBACK);
+  }
+
+  /**
+   * What one on-demand read-back of an account found. {@code sourceStatus} is HEALTHY, DEGRADED,
+   * DOWN, or one of NOT_REGISTERED, NO_READBACK, NO_DATA when no observation could be made; in
+   * those cases {@code enabled}, {@code observedAt} and {@code factId} are null.
+   */
+  public record ReadbackOutcome(
+      String sourceStatus, Boolean enabled, Instant observedAt, UUID factId, String sourceKey) {}
+
+  /**
+   * Reads one account back from its source now and records the observation as an OBSERVED fact
+   * attributed to the source, inside the caller's command and transaction (the caller's runner
+   * writes the audit record). Used by independent verification. Read-only toward the source: this
+   * calls {@code readBack} and {@code probe}, nothing that can change the external system.
+   */
+  public ReadbackOutcome readBackWithinCommand(
+      UUID tenantId,
+      com.continuum.platform.command.CommandScope scope,
+      String sourceKey,
+      String ref) {
+    Registration reg = registry.get(tenantId + "|" + sourceKey);
+    if (reg == null) {
+      return new ReadbackOutcome("NOT_REGISTERED", null, null, null, sourceKey);
+    }
+    Connector connector = reg.connector();
+    if (!connector.capabilities().contains(Connector.Capability.READBACK)) {
+      return new ReadbackOutcome("NO_READBACK", null, null, null, sourceKey);
+    }
+    HealthStatus health = connector.probe();
+    if ("DOWN".equals(health.status())) {
+      return new ReadbackOutcome("DOWN", null, null, null, sourceKey);
+    }
+    Optional<ReadbackResult> read = connector.readBack(connector.readbackEntityType(), ref);
+    if (read.isEmpty() || !(read.get().attributes().get("enabled") instanceof Boolean enabled)) {
+      return new ReadbackOutcome(health.status(), null, null, null, sourceKey);
+    }
+    SourceRow source =
+        repository
+            .findSourceByKey(sourceKey)
+            .orElseThrow(() -> new ValidationException("SOURCE_UNKNOWN", "Unknown source system"));
+    Optional<UUID> account =
+        resolution.findBySourceRef(source.sourceKey(), ref, connector.readbackEntityType());
+    if (account.isEmpty()) {
+      return new ReadbackOutcome("NO_DATA", null, null, null, sourceKey);
+    }
+    CommandContext sourceCtx =
+        new CommandContext(
+            tenantId,
+            new Actor(source.actorId(), ActorType.SYSTEM, "source:" + sourceKey),
+            "verification-readback");
+    Instant observedAt = read.get().observedAt();
+    var recorded =
+        facts.recordWithinCommand(
+            sourceCtx,
+            new RecordFactCommand(
+                account.get(),
+                "enabled",
+                null,
+                enabled,
+                observedAt,
+                null,
+                Basis.OBSERVED,
+                Confidence.CERTAIN,
+                TimePrecision.INSTANT,
+                source.sourceKey(),
+                "readback:" + ref,
+                "readback:" + ref + ":" + observedAt,
+                List.of(),
+                List.of()),
+            scope);
+    return new ReadbackOutcome(health.status(), enabled, observedAt, recorded.factId(), sourceKey);
+  }
+
   public List<UUID> registeredTenants() {
     return registry.values().stream().map(Registration::tenantId).distinct().toList();
   }

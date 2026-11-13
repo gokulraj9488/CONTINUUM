@@ -135,11 +135,12 @@ public class EvidenceService {
   }
 
   public EvidenceView get(CommandContext ctx, UUID id) {
-    return transactions.executeReadOnly(
-        ctx.tenantId(),
-        () -> {
-          authorisation.require(ctx, Action.EVIDENCE_READ);
-          return evidence.find(id).orElseThrow(() -> new NotFoundException("Evidence not found"));
-        });
+    return transactions.executeReadOnly(ctx.tenantId(), () -> getWithinCommand(ctx, id));
+  }
+
+  /** As {@link #get} for a caller that already runs inside a tenant transaction. */
+  public EvidenceView getWithinCommand(CommandContext ctx, UUID id) {
+    authorisation.require(ctx, Action.EVIDENCE_READ);
+    return evidence.find(id).orElseThrow(() -> new NotFoundException("Evidence not found"));
   }
 }

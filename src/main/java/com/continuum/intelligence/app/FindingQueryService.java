@@ -104,21 +104,22 @@ public class FindingQueryService {
   }
 
   public FindingDetail get(CommandContext ctx, UUID findingId) {
-    return transactions.executeReadOnly(
-        ctx.tenantId(),
-        () -> {
-          authorisation.require(ctx, Action.FINDING_READ);
-          FindingRow f =
-              repository
-                  .findFinding(findingId)
-                  .orElseThrow(() -> new NotFoundException("Finding not found"));
-          return new FindingDetail(
-              summary(f),
-              repository.versions(findingId).stream().map(this::version).toList(),
-              repository.triggers(findingId).stream()
-                  .map(t -> new TriggerView(t[0], t[1], t[2].isEmpty() ? null : t[2]))
-                  .toList());
-        });
+    return transactions.executeReadOnly(ctx.tenantId(), () -> getWithinCommand(ctx, findingId));
+  }
+
+  /** As {@link #get} for a caller that already runs inside a tenant transaction (a command). */
+  public FindingDetail getWithinCommand(CommandContext ctx, UUID findingId) {
+    authorisation.require(ctx, Action.FINDING_READ);
+    FindingRow f =
+        repository
+            .findFinding(findingId)
+            .orElseThrow(() -> new NotFoundException("Finding not found"));
+    return new FindingDetail(
+        summary(f),
+        repository.versions(findingId).stream().map(this::version).toList(),
+        repository.triggers(findingId).stream()
+            .map(t -> new TriggerView(t[0], t[1], t[2].isEmpty() ? null : t[2]))
+            .toList());
   }
 
   public EvaluationView evaluation(CommandContext ctx, UUID evaluationId) {

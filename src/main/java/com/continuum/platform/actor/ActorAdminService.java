@@ -23,7 +23,16 @@ import org.springframework.stereotype.Service;
 public class ActorAdminService {
 
   private static final Set<String> HUMAN_ROLES =
-      Set.of("tenant_admin", "analyst", "auditor_readonly", "privacy_admin", "integration_admin");
+      Set.of(
+          "tenant_admin",
+          "analyst",
+          "auditor_readonly",
+          "privacy_admin",
+          "integration_admin",
+          "action_owner",
+          "verifier",
+          "approver",
+          "risk_acceptor");
   private static final Set<String> SYSTEM_ROLES =
       Set.of("source_system", "derivation_engine", "inference_engine");
   private static final Pattern SOURCE_KEY = Pattern.compile("^[a-z0-9][a-z0-9._-]{0,62}$");
