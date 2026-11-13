@@ -1,0 +1,13 @@
+           command_type            | outcome | count |      first_at       |       last_at       
+-----------------------------------+---------+-------+---------------------+---------------------
+ intelligence.run.dry_run_slice    | SUCCESS |   181 | 2026-11-12 19:37:16 | 2026-11-13 02:52:25
+ intelligence.rule.install_builtin | SUCCESS |     1 | 2026-11-12 17:33:50 | 2026-11-12 17:33:50
+ intelligence.run.dry_run_start    | SUCCESS |     1 | 2026-11-12 19:29:37 | 2026-11-12 19:29:37
+ intelligence.rule.create_version  | SUCCESS |     1 | 2026-11-12 17:33:50 | 2026-11-12 17:33:50
+(4 rows)
+
+           taken_at            | db_size |  facts   | live_findings | run_results | outbox_rows 
+-------------------------------+---------+----------+---------------+-------------+-------------
+ 2026-11-13 02:56:30.446441+00 | 8775 MB | 14073562 |             0 |           0 |           0
+(1 row)
+

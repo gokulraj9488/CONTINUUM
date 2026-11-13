@@ -1,0 +1,62 @@
+P3-AC-04 full-volume dry-run: 9,000,000 events, one tenant, 90 days  --  STOPPED AT 180 OF 360 SLICES BY DECISION
+=====================================================================================================================
+
+Status of this evidence: PARTIAL. The dry-run was NOT completed. No report hash, no oracle comparison, no discrepancy
+classification and no determinism check were produced for the 9M history, because those run after the last slice.
+Nothing here is a claim of full-volume acceptance.
+
+Configuration (the benchmark harness, FullVolumeDryRunIT, frozen copy of commit 131baea)
+  history           9,000,000 events over 90 days (2026-08-03 .. 2026-11-01), one tenant, 100,000 base persons, seed fixed
+  dry-run           R-ACCESS-001 version 2, 360 slices of 6 hours, 24 slices evaluated at a time, application pool 28
+  machine           12-thread workstation, Docker VM 3.5 GB, PostgreSQL 16.4 in a Testcontainers container
+
+History load (bulk loader, COPY, load-only PostgreSQL settings reset afterwards, then CHECKPOINT and ANALYZE)
+  duration          6,893.4 s (1.9 hours)  = about 2,041 facts per second (the earlier estimate of about 10,000 per second
+                    came from smaller histories and did not hold at this volume)
+  loaded            662,500 persons, 1,326,275 entities, 14,073,562 facts (1.564 per event), 5,273,846 supersessions,
+                    468,365 terminations; database size 9.15 GB (8,775 MB when the run was stopped)
+
+Dry-run progress (the application's own log, ReplayService, every 20 slices; started 2026-11-13 00:59:37 IST)
+  see r8-fullvolume-9m-progress.txt. Evaluations per second between progress lines (computed from those lines):
+     00:59 -> 01:12   244,321 evaluations in   759 s   322 / s    (slices   0 -  20)
+     01:12 -> 01:29   222,282 evaluations in 1,044 s   213 / s    (slices  20 -  40)
+     01:29 -> 01:54   210,364 evaluations in 1,512 s   139 / s    (slices  40 -  60)
+     01:54 -> 02:27   199,399 evaluations in 1,966 s   101 / s    (slices  60 -  80)
+     02:27 -> 03:07   218,879 evaluations in 2,375 s    92 / s    (slices  80 - 100)
+     03:07 -> 04:02   257,320 evaluations in 3,304 s    78 / s    (slices 100 - 120)
+     04:02 -> 04:58   200,115 evaluations in 3,343 s    60 / s    (slices 120 - 140)
+     04:58 -> 06:30   284,899 evaluations in 5,572 s    51 / s    (slices 140 - 160)
+     06:30 -> 08:22   294,862 evaluations in 6,692 s    44 / s    (slices 160 - 180)
+  Total at the last progress line: 180 of 360 slices, 2,132,441 evaluations in 26,567 s = 80 evaluations per second on
+  average. Time to complete 20 slices grew from 13 minutes to 112 minutes (8.6 times) over the run.
+
+Why it slowed (diagnosed on the running database with read-only queries; no setting was changed during the run)
+  * At every sample about 20 of the 24 database sessions were running the same statement: the point-in-time fact read
+    (FactRepository.pointInTimeSql) for one entity, each running 10 to 20 seconds.
+  * The statement reads ALL facts that point at the entity (object_entity_id = entity), with no predicate filter, and
+    evaluates two correlated sub-selects against fact_supersession for every row returned. The rule filters by
+    predicate afterwards, in the application.
+  * Asset entities are hubs: a 0.2 percent page sample of memory.fact found about 25 sampled facts for each of the
+    most-referenced assets, all grants_access_to, i.e. about 12,500 incoming facts per asset by extrapolation
+    (approximate: page sampling). Each read of such an asset therefore costs about 12,500 heap fetches plus about
+    25,000 supersession index probes, and the fan-in grows as the window advances, so each slice is slower than the last.
+  * Indexes exist (fact_by_object, supersession_by_superseded) and table statistics were fresh (autoanalyze after the
+    load): this is not a missing index or a stale plan.
+  * PostgreSQL container CPU: dry-run phase mean 871 percent of one core, p95 1,253, max 2,845 (about 9 of 12 threads);
+    memory mean 2.0 GiB of the 3.5 GiB VM (r8-fullvolume-9m-resources.txt). The application process used about 19
+    percent of one core. The bottleneck is PostgreSQL CPU, not the application, the pool, the disk or memory.
+  * Earlier measurements on a 1M-event history (535 to 994 evaluations per second) did not predict this because the
+    hub fan-in grows with history length; at 1M it is about nine times smaller.
+
+Live-state checks at the time of stopping (r8-fullvolume-9m-db-evidence.txt, taken from the running database)
+  facts 14,073,562 (equal to the number loaded: no fact written); live findings 0; run_result rows 0 (written only by
+  the final command); outbox rows 0; audit records: 181 intelligence.run.dry_run_slice (all SUCCESS), 1 dry_run_start,
+  plus the 2 setup records. That is, the 180 slices reported by the log were each one audited command, and the
+  database showed no live mutation. (181 audited slice commands against 180 progress-logged: the 181st had committed
+  after the last progress line.)
+
+How the run was stopped
+  2026-11-13 about 08:28 IST, at the product owner's decision, by terminating the test JVM. The Testcontainers database
+  was removed with it, so the 180 slices' database state no longer exists; what is preserved is the log, the progress
+  series, the resource samples and the database evidence above. Resuming would mean reloading the history (1.9 hours).
+  No evaluation result for the 9M window was reported and none is claimed.

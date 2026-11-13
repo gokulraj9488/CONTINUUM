@@ -35,13 +35,14 @@ conditionally accepted and Phase 3 is implemented with two criteria not closed. 
 
 ### Changed
 - The outbox worker keeps claiming batches while a full batch is returned (it previously did one batch per interval).
+- Acceptance closure: the outbox worker processes a claimed batch with tenant affinity (`continuum.outbox.parallelism`, default 6 in `application.yml`); pools are 20 (application) and 8 (worker), with two idle connections; `ReplayService.dryRunSliced` (audited start, per-slice and finish commands; the API dry-run is unchanged); a bulk change-history loader and a full-volume benchmark (tagged, outside the normal build); a hosted P3-AC-09 session environment (`usability` profile). Tests: 406 (175 unit, 231 integration).
 - `ContinuumAuthentication` carries token scopes; `EntityService`, `FactCommandService` and `MemoryQueryService` gained
   in-command variants; `StalenessHandler` announces flagged conclusions.
 
 ### Known limitations
 See [docs/PHASE3_SECURITY_REVIEW.md](docs/PHASE3_SECURITY_REVIEW.md) and [docs/PHASE3_ACCEPTANCE_REPORT.md](docs/PHASE3_ACCEPTANCE_REPORT.md):
 raw payloads are outside erasure; no secrets manager; entitlement revocation unsupported; the 90-day, 9-million-event
-dry-run was not run at full volume; the rule-authoring usability session has not been held; no real connectors.
+dry-run was started and stopped at 180 of 360 slices (P3-AC-04 PARTIAL; see docs/PHASE3_FUTURE_PERFORMANCE_TASK.md); the rule-authoring usability session has not been held (P3-AC-09 NOT VERIFIED); no real connectors.
 
 ## [0.3.0] - 2026-11-12 - Phase 2: Persistent Memory Core and Platform (implemented, awaiting acceptance)
 

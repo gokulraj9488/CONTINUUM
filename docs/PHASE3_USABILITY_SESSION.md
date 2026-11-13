@@ -32,7 +32,9 @@ after a one-line introduction, but not a software engineer. Record only a role d
    guide and **no request bodies**, for Postman or a compatible client) and `facilitator-notes.txt` (who is in the data and
    what the correct answer is; **do not give this file to the participant**). Put a file named `STOP` in that folder to end
    the environment. The class is `src/test/java/com/continuum/usability/UsabilitySessionEnvironmentIT.java`. It simulates no
-   participant and records no result.
+   participant and records no result. It was smoke-run once without a participant (2026-11-13): it started, wrote the four files,
+   served the findings API with the generated token (and refused a request without it), and stopped on the STOP file. That checks the
+   environment only; it is not a session.
 2. Give the participant **only** `usability-session/participant-collection.json` and the guide as a read-only file
    ([RULE_AUTHORING_GUIDE.md](RULE_AUTHORING_GUIDE.md)). No design documents, no engineer to ask, no search for other
    material.

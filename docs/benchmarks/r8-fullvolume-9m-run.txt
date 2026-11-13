@@ -1,0 +1,208 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ----------------------< com.continuum:continuum >-----------------------
+[INFO] Building CONTINUUM 0.1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] The artifact com.atlassian.oai:swagger-request-validator-core:jar:3.0.0 has been relocated to com.atlassian.oai:openapi-request-validator-core:jar:3.0.0: This artifact has moved to com.atlassian.oai:openapi-request-validator-core. Please update your dependencies.
+[INFO] 
+[INFO] --- enforcer:3.6.3:enforce (enforce-java-21-and-banned-dependencies) @ continuum ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion passed
+[INFO] Rule 1: org.apache.maven.enforcer.rules.version.RequireMavenVersion passed
+[INFO] Rule 2: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ continuum ---
+[INFO] Copying 3 resources from src\main\resources to target\classes
+[INFO] Copying 24 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ continuum ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 153 source files with javac [debug parameters release 21] to target\classes
+[WARNING] /C:/Users/ADMIN/AppData/Local/Temp/claude/a5609fa284a3ea5b/36da276d-028f-4974-84d5-649c2d9dc72c/scratchpad/fv3/src/main/java/com/continuum/intelligence/app/FindingQueryService.java:[133,18] unchecked method invocation: constructor <init> in record com.continuum.intelligence.app.FindingQueryService.EvaluationView is applied to given types
+  required: java.util.UUID,java.lang.String,java.lang.String,int,java.util.UUID,java.lang.String,java.lang.String,java.time.Instant,java.time.Instant,java.time.Instant,java.lang.String,java.lang.String,java.util.List<java.lang.String>,java.util.List<java.util.UUID>
+  found:    java.util.UUID,java.lang.String,java.lang.String,int,java.util.UUID,java.lang.String,java.lang.String,java.time.Instant,java.time.Instant,java.time.Instant,java.lang.String,java.lang.String,java.util.List,java.util.List<java.util.UUID>
+[WARNING] /C:/Users/ADMIN/AppData/Local/Temp/claude/a5609fa284a3ea5b/36da276d-028f-4974-84d5-649c2d9dc72c/scratchpad/fv3/src/main/java/com/continuum/intelligence/app/FindingQueryService.java:[146,29] unchecked conversion
+  required: java.util.List<java.lang.String>
+  found:    java.util.List
+[WARNING] /C:/Users/ADMIN/AppData/Local/Temp/claude/a5609fa284a3ea5b/36da276d-028f-4974-84d5-649c2d9dc72c/scratchpad/fv3/src/main/java/com/continuum/intelligence/app/FindingService.java:[151,34] unchecked method invocation: constructor <init> in class java.util.LinkedHashMap is applied to given types
+  required: java.util.Map<? extends K,? extends V>
+  found:    java.util.Map
+[WARNING] /C:/Users/ADMIN/AppData/Local/Temp/claude/a5609fa284a3ea5b/36da276d-028f-4974-84d5-649c2d9dc72c/scratchpad/fv3/src/main/java/com/continuum/intelligence/app/FindingService.java:[151,34] unchecked conversion
+  required: java.util.Map<java.lang.String,java.lang.Object>
+  found:    java.util.LinkedHashMap
+[WARNING] /C:/Users/ADMIN/AppData/Local/Temp/claude/a5609fa284a3ea5b/36da276d-028f-4974-84d5-649c2d9dc72c/scratchpad/fv3/src/main/java/com/continuum/platform/security/ContinuumAuthentication.java:[22,21] possible 'this' escape before subclass is fully initialized
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ continuum ---
+[INFO] skip non existing resourceDirectory C:\Users\ADMIN\AppData\Local\Temp\claude\a5609fa284a3ea5b\36da276d-028f-4974-84d5-649c2d9dc72c\scratchpad\fv3\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ continuum ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 66 source files with javac [debug parameters release 21] to target\test-classes
+[WARNING] /C:/Users/ADMIN/AppData/Local/Temp/claude/a5609fa284a3ea5b/36da276d-028f-4974-84d5-649c2d9dc72c/scratchpad/fv3/src/test/java/com/continuum/integration/EventIngestionIT.java:[149,9] unchecked method invocation: constructor <init> in class java.util.LinkedHashMap is applied to given types
+  required: java.util.Map<? extends K,? extends V>
+  found:    java.util.Map
+[WARNING] /C:/Users/ADMIN/AppData/Local/Temp/claude/a5609fa284a3ea5b/36da276d-028f-4974-84d5-649c2d9dc72c/scratchpad/fv3/src/test/java/com/continuum/integration/EventIngestionIT.java:[149,9] unchecked conversion
+  required: java.util.Map<java.lang.String,java.lang.Object>
+  found:    java.util.LinkedHashMap
+[WARNING] /C:/Users/ADMIN/AppData/Local/Temp/claude/a5609fa284a3ea5b/36da276d-028f-4974-84d5-649c2d9dc72c/scratchpad/fv3/src/test/java/com/continuum/integration/EventIngestionIT.java:[280,61] unchecked cast
+  required: java.util.Map<java.lang.String,java.lang.Object>
+  found:    java.lang.Object
+[WARNING] /C:/Users/ADMIN/AppData/Local/Temp/claude/a5609fa284a3ea5b/36da276d-028f-4974-84d5-649c2d9dc72c/scratchpad/fv3/src/test/java/com/continuum/integration/EventIngestionIT.java:[283,61] unchecked cast
+  required: java.util.Map<java.lang.String,java.lang.Object>
+  found:    java.lang.Object
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ continuum ---
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ continuum ---
+[INFO] Building jar: C:\Users\ADMIN\AppData\Local\Temp\claude\a5609fa284a3ea5b\36da276d-028f-4974-84d5-649c2d9dc72c\scratchpad\fv3\target\continuum-0.1.0-SNAPSHOT.jar
+[INFO] 
+[INFO] --- spring-boot:4.1.2:repackage (repackage) @ continuum ---
+[INFO] Replacing main artifact C:\Users\ADMIN\AppData\Local\Temp\claude\a5609fa284a3ea5b\36da276d-028f-4974-84d5-649c2d9dc72c\scratchpad\fv3\target\continuum-0.1.0-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to C:\Users\ADMIN\AppData\Local\Temp\claude\a5609fa284a3ea5b\36da276d-028f-4974-84d5-649c2d9dc72c\scratchpad\fv3\target\continuum-0.1.0-SNAPSHOT.jar.original
+[INFO] 
+[INFO] --- failsafe:3.5.6:integration-test (default) @ continuum ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.continuum.benchmark.FullVolumeDryRunIT
+23:03:30.033 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.continuum.benchmark.FullVolumeDryRunIT]: FullVolumeDryRunIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+23:03:30.225 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.continuum.ContinuumApplication for test class com.continuum.benchmark.FullVolumeDryRunIT
+23:03:30.351 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.continuum.benchmark.FullVolumeDryRunIT]: FullVolumeDryRunIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+23:03:30.352 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.continuum.testsupport.IntegrationFlowTest]: IntegrationFlowTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+23:03:30.353 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.continuum.testsupport.MemoryIntegrationTest]: MemoryIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+23:03:30.354 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.continuum.testsupport.IntegrationTest]: IntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+23:03:30.357 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.continuum.ContinuumApplication for test class com.continuum.benchmark.FullVolumeDryRunIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-11-12T23:03:31.360+05:30  INFO 22448 --- [continuum] [           main] org.testcontainers.images.PullPolicy     : Image pull policy will be performed by: DefaultPullPolicy()
+2026-11-12T23:03:31.367+05:30  INFO 22448 --- [continuum] [           main] o.t.utility.ImageNameSubstitutor         : Image name substitution will be performed by: DefaultImageNameSubstitutor (composite of 'ConfigurationFileImageNameSubstitutor' and 'PrefixingImageNameSubstitutor')
+2026-11-12T23:03:31.380+05:30  INFO 22448 --- [continuum] [           main] org.testcontainers.DockerClientFactory   : Testcontainers version: 2.0.5
+2026-11-12T23:03:31.843+05:30  INFO 22448 --- [continuum] [           main] o.t.d.DockerClientProviderStrategy       : Loaded org.testcontainers.dockerclient.NpipeSocketClientProviderStrategy from ~/.testcontainers.properties, will try it first
+2026-11-12T23:03:32.659+05:30  INFO 22448 --- [continuum] [           main] o.t.d.DockerClientProviderStrategy       : Found Docker environment with local Npipe socket (npipe:////./pipe/docker_engine)
+2026-11-12T23:03:32.663+05:30  INFO 22448 --- [continuum] [           main] org.testcontainers.DockerClientFactory   : Docker host IP address is localhost
+2026-11-12T23:03:32.695+05:30  INFO 22448 --- [continuum] [           main] org.testcontainers.DockerClientFactory   : Connected to docker: 
+  Server Version: 29.5.3
+  API Version: 1.54
+  Operating System: Docker Desktop
+  Total Memory: 3592 MB
+  Labels: 
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli
+2026-11-12T23:03:32.911+05:30  INFO 22448 --- [continuum] [           main] tc.testcontainers/ryuk:0.14.0            : Creating container for image: testcontainers/ryuk:0.14.0
+2026-11-12T23:03:33.034+05:30  INFO 22448 --- [continuum] [           main] o.t.utility.RegistryAuthLocator          : Credential helper/store (docker-credential-desktop) does not have credentials for https://index.docker.io/v1/
+2026-11-12T23:03:33.400+05:30  INFO 22448 --- [continuum] [           main] tc.testcontainers/ryuk:0.14.0            : Container testcontainers/ryuk:0.14.0 is starting: 1a920d76ba9f0904fa6b3dcdba91fbc32a4c8e374c2b96e504d4e841b6ce1def
+2026-11-12T23:03:34.114+05:30  INFO 22448 --- [continuum] [           main] tc.testcontainers/ryuk:0.14.0            : Container testcontainers/ryuk:0.14.0 started in PT1.2028701S
+2026-11-12T23:03:34.131+05:30  INFO 22448 --- [continuum] [           main] o.t.utility.RyukResourceReaper           : Ryuk started - will monitor and terminate Testcontainers containers on JVM exit
+2026-11-12T23:03:34.132+05:30  INFO 22448 --- [continuum] [           main] org.testcontainers.DockerClientFactory   : Checking the system...
+2026-11-12T23:03:34.133+05:30  INFO 22448 --- [continuum] [           main] org.testcontainers.DockerClientFactory   : ?? Docker server version should be at least 1.6.0
+2026-11-12T23:03:34.134+05:30  INFO 22448 --- [continuum] [           main] tc.postgres:16.4-alpine                  : Creating container for image: postgres:16.4-alpine
+2026-11-12T23:03:34.399+05:30  INFO 22448 --- [continuum] [           main] tc.postgres:16.4-alpine                  : Container postgres:16.4-alpine is starting: 4b3aa3e47d21a784f037b06de316ed4387e5722ab10d7e4289c9725d155a52a7
+2026-11-12T23:03:39.213+05:30  INFO 22448 --- [continuum] [           main] tc.postgres:16.4-alpine                  : Container postgres:16.4-alpine started in PT5.0789955S
+2026-11-12T23:03:39.215+05:30  INFO 22448 --- [continuum] [           main] tc.postgres:16.4-alpine                  : Container is started (JDBC URL: jdbc:postgresql://localhost:57513/continuum?loggerLevel=OFF)
+2026-11-12T23:03:39.489+05:30  INFO 22448 --- [continuum] [           main] c.c.benchmark.FullVolumeDryRunIT         : Starting FullVolumeDryRunIT using Java 21.0.11 with PID 22448 (started by ADMIN in C:\Users\ADMIN\AppData\Local\Temp\claude\a5609fa284a3ea5b\36da276d-028f-4974-84d5-649c2d9dc72c\scratchpad\fv3)
+2026-11-12T23:03:39.491+05:30  INFO 22448 --- [continuum] [           main] c.c.benchmark.FullVolumeDryRunIT         : No active profile set, falling back to 1 default profile: "default"
+2026-11-12T23:03:42.807+05:30  INFO 22448 --- [continuum] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 0 (http)
+2026-11-12T23:03:42.833+05:30  INFO 22448 --- [continuum] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-11-12T23:03:42.834+05:30  INFO 22448 --- [continuum] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-11-12T23:03:42.917+05:30  INFO 22448 --- [continuum] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 3400 ms
+2026-11-12T23:03:43.440+05:30  INFO 22448 --- [continuum] [           main] com.zaxxer.hikari.HikariDataSource       : continuum-app - Starting...
+2026-11-12T23:03:43.487+05:30  INFO 22448 --- [continuum] [           main] com.zaxxer.hikari.pool.HikariPool        : continuum-app - Added connection org.postgresql.jdbc.PgConnection@3c5cb013
+2026-11-12T23:03:43.490+05:30  INFO 22448 --- [continuum] [           main] com.zaxxer.hikari.HikariDataSource       : continuum-app - Start completed.
+2026-11-12T23:03:43.893+05:30  INFO 22448 --- [continuum] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:57513/continuum?loggerLevel=OFF (PostgreSQL 16.4)
+2026-11-12T23:03:44.064+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.database.base.Schema   : Creating schema "platform" ...
+2026-11-12T23:03:44.068+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.database.base.Schema   : Creating schema "memory" ...
+2026-11-12T23:03:44.079+05:30  INFO 22448 --- [continuum] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "platform"."flyway_schema_history" ...
+2026-11-12T23:03:44.192+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "platform": null
+2026-11-12T23:03:44.208+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "001 - foundation"
+2026-11-12T23:03:44.265+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "002 - tenant registry"
+2026-11-12T23:03:44.374+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "003 - actors and policy"
+2026-11-12T23:03:44.486+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "004 - audit"
+2026-11-12T23:03:44.542+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "005 - outbox"
+2026-11-12T23:03:44.642+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "006 - entities and predicates"
+2026-11-12T23:03:44.784+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "007 - evidence metadata"
+2026-11-12T23:03:44.902+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "008 - facts"
+2026-11-12T23:03:45.077+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "009 - conclusions"
+2026-11-12T23:03:45.173+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "010 - erasure"
+2026-11-12T23:03:45.266+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "011 - integration foundation"
+2026-11-12T23:03:45.344+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "012 - integration events"
+2026-11-12T23:03:45.472+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "013 - entity resolution"
+2026-11-12T23:03:45.567+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "014 - intelligence"
+2026-11-12T23:03:45.765+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "015 - webhook source resolution"
+2026-11-12T23:03:45.807+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "016 - findings in memory"
+2026-11-12T23:03:45.851+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "017 - history scan index"
+2026-11-12T23:03:45.883+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "platform" to version "018 - evaluation trigger health"
+2026-11-12T23:03:45.916+05:30  INFO 22448 --- [continuum] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 18 migrations to schema "platform", now at version v018 (execution time 00:01.178s)
+2026-11-12T23:03:46.622+05:30  INFO 22448 --- [continuum] [           main] com.zaxxer.hikari.HikariDataSource       : continuum-worker - Starting...
+2026-11-12T23:03:46.649+05:30  INFO 22448 --- [continuum] [           main] com.zaxxer.hikari.pool.HikariPool        : continuum-worker - Added connection org.postgresql.jdbc.PgConnection@141874c8
+2026-11-12T23:03:46.649+05:30  INFO 22448 --- [continuum] [           main] com.zaxxer.hikari.HikariDataSource       : continuum-worker - Start completed.
+2026-11-12T23:03:48.095+05:30  INFO 22448 --- [continuum] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoints beneath base path '/actuator'
+2026-11-12T23:03:48.200+05:30  INFO 22448 --- [continuum] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 57528 (http) with context path '/'
+2026-11-12T23:03:48.213+05:30  INFO 22448 --- [continuum] [           main] c.c.benchmark.FullVolumeDryRunIT         : Started FullVolumeDryRunIT in 17.548 seconds (process running for 19.506)
+2026-11-12T23:03:48.403+05:30  WARN 22448 --- [continuum] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (C:\Users\ADMIN\.m2\repository\net\bytebuddy\byte-buddy-agent\1.18.15\byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+## P3-AC-04 full-volume dry-run: 9000000 events over 90 days
+Date: 2026-11-12T17:33:49.315606900Z   JVM max heap: 1886 MB
+Load-only PostgreSQL settings applied: max_wal_size 16GB, checkpoint_timeout 30min, synchronous_commit off, full_page_writes off, wal_compression on
+Load-only settings reset; CHECKPOINT and ANALYZE of the loaded tables took 14.2 s (planner statistics for the evaluation)
+History loaded in 6893.4 s: 662500 persons, 1326275 entities, 14073562 facts (1.564 per event), 5273846 supersessions, 468365 terminations; database size 9.15 GB
+Dry-run of R-ACCESS-001 version 2 over [2026-08-03T00:00:00Z, 2026-11-01T00:00:00Z): 360 slices of 6 h, 24 at a time
+2026-11-13T01:12:16.114+05:30  INFO 22448 --- [continuum] [           main] c.c.intelligence.app.ReplayService       : dry-run progress: 20/360 slices, 244321 evaluations so far
+2026-11-13T01:29:40.590+05:30  INFO 22448 --- [continuum] [           main] c.c.intelligence.app.ReplayService       : dry-run progress: 40/360 slices, 466603 evaluations so far
+2026-11-13T01:54:52.693+05:30  INFO 22448 --- [continuum] [           main] c.c.intelligence.app.ReplayService       : dry-run progress: 60/360 slices, 676967 evaluations so far
+2026-11-13T02:27:38.425+05:30  INFO 22448 --- [continuum] [           main] c.c.intelligence.app.ReplayService       : dry-run progress: 80/360 slices, 876366 evaluations so far
+2026-11-13T03:07:13.754+05:30  INFO 22448 --- [continuum] [           main] c.c.intelligence.app.ReplayService       : dry-run progress: 100/360 slices, 1095245 evaluations so far
+2026-11-13T04:02:16.965+05:30  INFO 22448 --- [continuum] [           main] c.c.intelligence.app.ReplayService       : dry-run progress: 120/360 slices, 1352565 evaluations so far
+2026-11-13T04:58:00.000+05:30  INFO 22448 --- [continuum] [           main] c.c.intelligence.app.ReplayService       : dry-run progress: 140/360 slices, 1552680 evaluations so far
+2026-11-13T06:30:51.875+05:30  INFO 22448 --- [continuum] [           main] c.c.intelligence.app.ReplayService       : dry-run progress: 160/360 slices, 1837579 evaluations so far
+2026-11-13T08:22:23.754+05:30  INFO 22448 --- [continuum] [           main] c.c.intelligence.app.ReplayService       : dry-run progress: 180/360 slices, 2132441 evaluations so far
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 0, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- failsafe:3.5.6:verify (default) @ continuum ---
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  09:26 h
+[INFO] Finished at: 2026-11-13T08:29:31+05:30
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-failsafe-plugin:3.5.6:verify (default) on project continuum: 
+[ERROR] 
+[ERROR] See C:\Users\ADMIN\AppData\Local\Temp\claude\a5609fa284a3ea5b\36da276d-028f-4974-84d5-649c2d9dc72c\scratchpad\fv3\target\failsafe-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] The forked VM terminated without properly saying goodbye. VM crash or System.exit called?
+[ERROR] Command was cmd.exe /X /C ""C:\Program Files\Java\jdk-21.0.11\bin\java" -jar C:\Users\ADMIN\AppData\Local\Temp\surefire10599754375743468357\surefirebooter-20261112230328578_3.jar C:\Users\ADMIN\AppData\Local\Temp\surefire10599754375743468357 2026-11-12T23-03-28_351-jvmRun1 surefire-20261112230328578_1tmp surefire_0-20261112230328578_2tmp"
+[ERROR] Error occurred in starting fork, check output in log
+[ERROR] Process Exit Code: -1
+[ERROR] Crashed tests:
+[ERROR] com.continuum.benchmark.FullVolumeDryRunIT
+[ERROR] 
+[ERROR] org.apache.maven.surefire.booter.SurefireBooterForkException: The forked VM terminated without properly saying goodbye. VM crash or System.exit called?
+[ERROR] Command was cmd.exe /X /C ""C:\Program Files\Java\jdk-21.0.11\bin\java" -jar C:\Users\ADMIN\AppData\Local\Temp\surefire10599754375743468357\surefirebooter-20261112230328578_3.jar C:\Users\ADMIN\AppData\Local\Temp\surefire10599754375743468357 2026-11-12T23-03-28_351-jvmRun1 surefire-20261112230328578_1tmp surefire_0-20261112230328578_2tmp"
+[ERROR] Error occurred in starting fork, check output in log
+[ERROR] Process Exit Code: -1
+[ERROR] Crashed tests:
+[ERROR] com.continuum.benchmark.FullVolumeDryRunIT
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoExecutionException

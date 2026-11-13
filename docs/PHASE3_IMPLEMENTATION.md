@@ -95,6 +95,10 @@ condition later (a grace period, a contract end date) without a scheduler.
 | I-10 | `integration.event.normalised` is not published | `memory.fact.recorded` already drives evaluation; one fewer outbox hop |
 | I-11 | Entitlement revocation is a permanent mapping failure | The Phase 2 memory model cannot end a relationship's validity |
 | I-12 | Rules are JSON documents | Canonical, hash-stable and validated by a parser; YAML would add ambiguity |
+| I-13 | A claimed outbox batch is processed with tenant affinity: each tenant's events one after another in claim order on one thread, different tenants in parallel (`continuum.outbox.parallelism`) | The statement profile showed the worker waiting on round trips (about 35 to 50 ms a row against about 8 ms of database time), not the database CPU. The claim already allows one pending event per partition key per batch, and tenants share no transaction, so order, idempotency and audit are unchanged. Measured: P3-AC-02 (test report 6.9). Not changed: queries per row, and the single worker instance (SR-27) |
+| I-14 | `ReplayService.dryRunSliced`: a dry-run as one audited start command, one audited command per time slice on a thread pool, and one finish command; the API dry-run is unchanged and still bounded (100,000 triggers, one transaction) | A 90-day, 9,000,000-event dry-run cannot be one transaction. The report hash is independent of slice order (the earliest match per root is kept; the sample is the 25 smallest root ids); `finishRun` verifies finding versions are unchanged. Service-level only: not exposed beyond the existing endpoint. Test: `ReplayIT.aSlicedParallelDryRunGivesTheSameReportAsOnePassAndChangesNothingLive`. **Its read path does not scale to the 9M history** (test report 6.11, [PHASE3_FUTURE_PERFORMANCE_TASK.md](PHASE3_FUTURE_PERFORMANCE_TASK.md)) |
+| I-15 | Hikari `minimumIdle` is `min(2, max)` with a 60 s idle timeout | Larger pools multiplied by many cached Spring test contexts exhausted the database's connection slots during the full build |
+| I-16 | A hosted environment for the P3-AC-09 usability session (`UsabilitySessionEnvironmentIT`, Maven profile `usability`, tag `usability`, excluded from the normal build) | Gives a real participant a running application with a synthetic tenant, a three-hour token, a request collection without bodies and facilitator notes. It simulates no participant and records no result; the session procedure is [PHASE3_USABILITY_SESSION.md](PHASE3_USABILITY_SESSION.md) |
 
 ## 5. Configuration
 
@@ -109,6 +113,8 @@ condition later (a grace period, a contract end date) without a scheduler.
 | `continuum.webhooks.allowed-hosts` | The only hosts a webhook may call, over HTTPS | empty (no webhooks) |
 | `continuum.webhooks.insecure-hosts` | Plain HTTP and loopback allowed for these hosts. Production refuses to start if set | empty |
 | `continuum.webhooks.timeout`, `max-attempts`, `retry-base` | Delivery behaviour | 5 s, 5, 5 s |
+| `continuum.outbox.parallelism` | Tenant-affine worker threads per claimed batch (1 means sequential). The Java default is 1; `application.yml` sets 6 | 6 |
+| `continuum.database.app.maximum-pool-size`, `continuum.database.worker.maximum-pool-size` | Connection pools of the application and the outbox worker | 20, 8 |
 
 Secret references used: `payload-default` (AES-256 key, 32 bytes), `inbound-<sourceId>` (HMAC key of a signed source),
 and the `secretRef` named by each webhook subscription (HMAC key for outbound signatures).
@@ -148,6 +154,15 @@ template at provisioning.
 The synthetic connectors are reference implementations of the contract, driven by a script. They are not real integrations
 and nothing in this repository talks to a real system.
 
+### 6.1 Benchmarks and the usability environment (not part of the normal build)
+
+```
+mvn verify -Pbenchmark  ...   ingestion and amplification benchmark; FullVolumeDryRunIT (bulk loader + sliced dry-run), see test report 6
+mvn verify -Pusability  ...   UsabilitySessionEnvironmentIT: hosts the application for a P3-AC-09 session until a STOP file appears
+```
+
+Both profiles run tagged tests that the default build excludes (`excluded.test.groups` is `benchmark,usability`). The full-volume dry-run is configured with `bench.events`, `bench.days`, `bench.basePersons`, `bench.parallelism`, `bench.sliceHours`, and needs several hours and a multi-gigabyte database; at 9,000,000 events it did not complete (test report 6.11).
+
 ## 7. Requirement coverage
 
 | Requirement | Status | Note |
@@ -174,4 +189,4 @@ and nothing in this repository talks to a real system.
 Investigations, actions, claims, approvals and verification (Phase 4); AI enrichment (Phase 5); real connectors and write-back;
 a user interface; a message broker; mutual TLS for inbound webhooks; a secrets-manager client; per-tenant payload keys;
 raw-payload retention and crypto-shredding; entitlement revocation; evidence artefacts from read-back; multi-instance rate
-limiting; a per-tenant evaluation budget.
+limiting; a per-tenant evaluation budget; a dry-run read path that scales to a 9,000,000-event history ([PHASE3_FUTURE_PERFORMANCE_TASK.md](PHASE3_FUTURE_PERFORMANCE_TASK.md)).

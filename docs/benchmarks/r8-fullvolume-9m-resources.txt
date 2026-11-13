@@ -1,0 +1,4 @@
+load phase: PostgreSQL container samples 203; CPU% of one core mean 88 p95 128 max 235; memory MiB mean 1957 max 2175
+  application JVM: CPU seconds 257 over 6926 s = 4% of one core; working set (reported) max 443 MB
+dry-run phase: PostgreSQL container samples 685; CPU% of one core mean 871 p95 1253 max 2845; memory MiB mean 2047 max 2351
+  application JVM: CPU seconds 5031 over 26832 s = 19% of one core; working set (reported) max 390 MB
