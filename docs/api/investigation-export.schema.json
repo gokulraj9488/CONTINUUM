@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://continuum.invalid/schemas/investigation-export/1",
+  "title": "CONTINUUM investigation export, schema version 1",
+  "description": "The full evidentiary record of one investigation (FR-I-15, P4-AC-10), as returned by GET /api/v1/investigations/{id}/export. Every piece of evidence cited by a finding, a claim or an attestation is listed under record.evidence with its content hash. contentHash is the SHA-256 of the canonical form of record (object members sorted by name, no whitespace), so a change to the record is detectable. The record is built from insert-only tables and contains the whole history, including earlier closures.",
+  "type": "object",
+  "required": ["title", "exportedAt", "contentHash", "record"],
+  "properties": {
+    "title": { "type": "string" },
+    "exportedAt": { "type": "string", "format": "date-time" },
+    "contentHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "record": {
+      "type": "object",
+      "required": [
+        "schemaVersion", "investigation", "versions", "states", "timeline", "findings",
+        "actions", "approvals", "requirements", "outcomes", "evidence"
+      ],
+      "properties": {
+        "schemaVersion": { "const": "1" },
+        "investigation": {
+          "type": "object",
+          "required": [
+            "investigationId", "title", "priority", "state", "ownerId", "scopeEntityIds", "findingIds",
+            "actions", "requirements", "outcomes", "createdAt"
+          ],
+          "properties": {
+            "investigationId": { "$ref": "#/$defs/uuid" },
+            "title": { "type": "string" },
+            "priority": { "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+            "state": {
+              "enum": [
+                "PROPOSED", "OPEN", "INVESTIGATING", "AWAITING_APPROVAL", "AWAITING_ACTION",
+                "ACTION_CLAIMED", "AWAITING_VERIFICATION", "VERIFIED", "CLOSED"
+              ]
+            },
+            "outcome": { "type": ["string", "null"] },
+            "ownerId": { "$ref": "#/$defs/uuid" },
+            "scopeEntityIds": { "type": "array", "items": { "$ref": "#/$defs/uuid" } },
+            "hypothesis": { "type": ["string", "null"] },
+            "findingIds": { "type": "array", "items": { "$ref": "#/$defs/uuid" } },
+            "actions": { "type": "array" },
+            "requirements": { "type": "array" },
+            "outcomes": { "type": "array" },
+            "createdAt": { "type": "string", "format": "date-time" }
+          }
+        },
+        "versions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["version", "ownerId", "scopeEntityIds", "recordedBy", "recordedAt"],
+            "properties": {
+              "version": { "type": "integer", "minimum": 1 },
+              "ownerId": { "$ref": "#/$defs/uuid" },
+              "scopeEntityIds": { "type": "array", "items": { "$ref": "#/$defs/uuid" } },
+              "hypothesis": { "type": ["string", "null"] },
+              "recordedBy": { "$ref": "#/$defs/uuid" },
+              "recordedAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        "states": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["seq", "state", "actorId", "recordedAt"],
+            "properties": {
+              "seq": { "type": "integer" },
+              "state": { "type": "string" },
+              "outcomeKind": { "type": ["string", "null"] },
+              "reason": { "type": ["string", "null"] },
+              "actorId": { "$ref": "#/$defs/uuid" },
+              "recordedAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        "timeline": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["seq", "kind", "actorId", "at", "payload"],
+            "properties": {
+              "seq": { "type": "integer" },
+              "kind": { "type": "string" },
+              "actorId": { "$ref": "#/$defs/uuid" },
+              "at": { "type": "string", "format": "date-time" },
+              "payload": { "type": "object" }
+            }
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["findingId", "ruleKey", "findingType", "rootEntityId", "versions"],
+            "properties": {
+              "findingId": { "$ref": "#/$defs/uuid" },
+              "ruleKey": { "type": "string" },
+              "findingType": { "type": "string" },
+              "rootEntityId": { "$ref": "#/$defs/uuid" },
+              "versions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["version", "assessment", "severity", "recordedAt", "supportingFactIds", "evidenceIds"],
+                  "properties": {
+                    "version": { "type": "integer" },
+                    "assessment": { "type": "string" },
+                    "severity": { "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+                    "recordedAt": { "type": "string", "format": "date-time" },
+                    "supportingFactIds": { "type": "array", "items": { "$ref": "#/$defs/uuid" } },
+                    "evidenceIds": { "type": "array", "items": { "$ref": "#/$defs/uuid" } }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["action", "states", "claims"],
+            "properties": {
+              "action": {
+                "type": "object",
+                "required": ["actionId", "description", "assigneeId", "acceptanceCriteria", "impactClass", "state", "requestedBy"],
+                "properties": {
+                  "actionId": { "$ref": "#/$defs/uuid" },
+                  "description": { "type": "string" },
+                  "assigneeId": { "$ref": "#/$defs/uuid" },
+                  "acceptanceCriteria": { "type": "string" },
+                  "impactClass": { "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+                  "state": {
+                    "enum": ["REQUESTED", "IN_PROGRESS", "COMPLETED_CLAIMED", "VERIFIED", "VERIFICATION_FAILED", "WITHDRAWN"]
+                  },
+                  "requestedBy": { "$ref": "#/$defs/uuid" }
+                }
+              },
+              "states": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["seq", "state", "actorId", "recordedAt"],
+                  "properties": {
+                    "seq": { "type": "integer" },
+                    "state": { "type": "string" },
+                    "reason": { "type": ["string", "null"] },
+                    "actorId": { "$ref": "#/$defs/uuid" },
+                    "recordedAt": { "type": "string", "format": "date-time" }
+                  }
+                }
+              },
+              "claims": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["claimId", "claimantId", "statement", "evidenceIds", "claimedAt"],
+                  "properties": {
+                    "claimId": { "$ref": "#/$defs/uuid" },
+                    "claimantId": { "$ref": "#/$defs/uuid" },
+                    "statement": { "type": "string" },
+                    "evidenceIds": { "type": "array", "items": { "$ref": "#/$defs/uuid" } },
+                    "claimedAt": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["requestId", "subjectKind", "subjectId", "requestedBy", "requestedAt", "decisionPackage", "packageHash"],
+            "properties": {
+              "requestId": { "$ref": "#/$defs/uuid" },
+              "subjectKind": { "enum": ["ACTION", "OUTCOME", "EXCEPTION"] },
+              "subjectId": { "$ref": "#/$defs/uuid" },
+              "requestedBy": { "$ref": "#/$defs/uuid" },
+              "requestedAt": { "type": "string", "format": "date-time" },
+              "decisionPackage": { "type": "object" },
+              "packageHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "decision": { "enum": ["APPROVED", "REJECTED", null] },
+              "approverId": { "type": ["string", "null"] },
+              "decidedAt": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["requirementId", "predicate", "method", "independenceRule", "required", "results"],
+            "properties": {
+              "requirementId": { "$ref": "#/$defs/uuid" },
+              "method": { "enum": ["CONNECTOR_READBACK", "INDEPENDENT_ATTESTATION", "DOCUMENT_EVIDENCE", "EXTERNAL_ATTESTATION"] },
+              "independenceRule": { "enum": ["SOURCE_NOT_CLAIMANT", "SOURCE_IS_SYSTEM_OF_RECORD", "TWO_PERSON", "NONE"] },
+              "required": { "type": "boolean" },
+              "predicate": { "type": "object" },
+              "results": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["resultId", "attemptNo", "attemptedAt", "methodUsed", "source", "actorId", "result", "evidence"],
+                  "properties": {
+                    "resultId": { "$ref": "#/$defs/uuid" },
+                    "attemptNo": { "type": "integer", "minimum": 1 },
+                    "attemptedAt": { "type": "string", "format": "date-time" },
+                    "methodUsed": { "type": "string" },
+                    "source": { "type": "string" },
+                    "actorId": { "$ref": "#/$defs/uuid" },
+                    "result": { "enum": ["VERIFIED", "FAILED", "INCONCLUSIVE"] },
+                    "evidence": { "type": "object" },
+                    "failureReason": { "type": ["string", "null"] }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["outcomeId", "kind", "recordedBy", "recordedAt", "summary"],
+            "properties": {
+              "outcomeId": { "$ref": "#/$defs/uuid" },
+              "kind": { "enum": ["RESOLVED_VERIFIED", "RISK_ACCEPTED", "FALSE_POSITIVE", "DUPLICATE", "SUPERSEDED", "NOT_APPLICABLE"] },
+              "recordedBy": { "$ref": "#/$defs/uuid" },
+              "recordedAt": { "type": "string", "format": "date-time" },
+              "summary": { "type": "string" },
+              "approvalId": { "type": ["string", "null"] },
+              "expiryAt": { "type": ["string", "null"] },
+              "referenceId": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "description": "Every piece of evidence cited by a finding version, a claim or an attestation, with its hash (null when none was declared).",
+          "items": {
+            "type": "object",
+            "required": ["evidenceId", "evidenceType", "title", "contentHash", "hashVerified"],
+            "properties": {
+              "evidenceId": { "$ref": "#/$defs/uuid" },
+              "evidenceType": { "type": "string" },
+              "title": { "type": "string" },
+              "contentHash": { "type": ["string", "null"], "pattern": "^[0-9a-fA-F]{64}$" },
+              "hashVerified": { "type": "boolean" },
+              "capturedAt": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uuid": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
+  }
+}

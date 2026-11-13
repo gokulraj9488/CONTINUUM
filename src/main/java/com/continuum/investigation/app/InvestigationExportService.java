@@ -73,7 +73,19 @@ public class InvestigationExportService {
           body.put("investigation", support.treeOf(support.view(investigationId, null, false)));
           body.put("versions", support.treeOf(repository.versions(investigationId)));
           body.put("states", support.treeOf(repository.states(investigationId)));
-          body.put("timeline", support.treeOf(repository.events(investigationId, null)));
+          body.put(
+              "timeline",
+              support.treeOf(
+                  repository.events(investigationId, null).stream()
+                      .map(
+                          e ->
+                              new com.continuum.investigation.app.InvestigationViews.EventView(
+                                  e.seq(),
+                                  e.kind(),
+                                  e.actorId(),
+                                  e.recordedAt(),
+                                  support.tree(e.payloadJson())))
+                      .toList()));
 
           List<Object> findingDocs = new ArrayList<>();
           for (UUID findingId : repository.findingsOf(investigationId)) {

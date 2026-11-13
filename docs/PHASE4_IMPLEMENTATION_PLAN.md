@@ -31,7 +31,7 @@ A new module `investigation` beside `platform`, `memory`, `integration`, `intell
 * **Time-based behaviour** (retry of an inconclusive verification, escalation, risk-acceptance expiry) uses delayed outbox events, the mechanism Phase 3 already uses for time conditions. No scheduler is added.
 * **Memory is not written by claims.** A claim is a row in `investigation.claim` with basis `asserted`; it creates no fact (domain invariant 2, FR-I-04). Only a connector read-back writes an `observed` fact, through the existing read-back path.
 * **The state machine is a pure domain class** (`InvestigationStateMachine`) with the guards of DOMAIN_MODEL 6.1 as code, unit-tested exhaustively; the database has CHECK constraints on the allowed state names as a second line.
-* **No AI code path exists** in the module (SEC-54): an ArchUnit rule forbids it from depending on anything AI-related (none exists yet) and the only actors that can transition state are human users and the named process `investigation_system`.
+* **No AI code path exists** in the module (SEC-54): an ArchUnit rule forbids it from depending on anything AI-related (none exists yet) and the only actors that can transition state are human users and the tenant's internal system actor (`system:continuum`, the named process that runs the outbox handlers).
 
 ## 3. Data model (migration V022, schema `investigation`)
 
@@ -71,20 +71,21 @@ Roles are the existing SECURITY_AND_TRUST 5.1 set: `analyst` (investigations, ac
 
 ## 6. Acceptance mapping (what proves each criterion)
 
-| Criterion | Proof (an executed test, recorded in section 7 when it passes) |
+| Criterion | Proof (an executed test) |
 |---|---|
-| P4-AC-01 AC-04 to AC-08 and AC-10 on synthetic connectors, no AI | `SignatureInvestigationE2EIT`: termination event, finding, investigation, action, claim (memory still shows enabled), failed verification, disabled, verified, closed; audit chain valid |
-| P4-AC-02 closure blocked without verification, rejection audited | `OutcomeClosureIT` |
-| P4-AC-03 claimant, requester, owner separation | `SeparationOfDutyIT` |
-| P4-AC-04 failed verification reopens the action and notifies within 1 minute | `VerificationIT` (notification time minus verification time) |
-| P4-AC-05 inconclusive retries then escalates | `VerificationRetryIT` |
-| P4-AC-06 risk acceptance expiry reopens | `RiskAcceptanceExpiryIT` (time-travel with the test clock) |
-| P4-AC-07 approval package immutable and equal to what was rendered | `ApprovalPackageIT` |
-| P4-AC-08 / AC-09 point-in-time | `InvestigationPointInTimeIT` |
-| P4-AC-10 export validates against a published schema and contains every evidence hash | `InvestigationExportIT` against `docs/api/investigation-export.schema.json` |
-| AC-11 no duplicate investigation | `InvestigationCreationIT` |
-| AC-12 auditor read-only, cross-tenant isolation | `InvestigationTenantIsolationIT`, `TenantIsolationApiIT` extended |
-| Existing guarantees | `mvn -B clean verify` stays green; ArchUnit rules extended; `OpenApiContractIT` matches `api/openapi.json` |
+| P4-AC-01 AC-04 to AC-08 and AC-10 on synthetic connectors, no AI | `SignatureInvestigationE2EIT`: termination, finding, investigation, action, claim (memory still shows enabled, no fact written), failed verification, account disabled, verified, closed; audit chain valid |
+| P4-AC-02 closure blocked without verification, bypass rejected and audited | `InvestigationControlsIT.closureAsResolvedIsRefusedInEveryStateBeforeVerification...` (every state, other outcomes, and over HTTP); `InvestigationStateMachineTest` |
+| P4-AC-03 claimant, requester, owner separation | `InvestigationControlsIT`: `theClaimantCannotVerifyTheirOwnAction`, `theRequesterCannotApproveTheirOwnRequest...`, `theOwnerCannotAcceptTheRiskOfTheirOwnInvestigation`, `aPersonWithoutTheRiskAcceptorRole...` |
+| P4-AC-04 failed verification reopens the action and notifies within 1 minute | `SignatureInvestigationE2EIT` (notification time minus result time) |
+| P4-AC-05 inconclusive retries then escalates | `InvestigationControlsIT.anInconclusiveVerificationRetries...` (retry on the policy interval, escalation after the maximum, no further retries, a person can still run it) |
+| P4-AC-06 risk acceptance expiry reopens | `InvestigationControlsIT.aRiskAcceptanceReopensTheInvestigationWhenItExpires...` and `anExpiryThatArrivesAfterAPersonAlreadyReopened...` (time-travel with the test clock) |
+| P4-AC-07 approval package immutable and equal to what was shown | `InvestigationControlsIT.anApprovalPackageIsImmutable...` (hash of the rendered package, a decision bound to that hash, the table refuses an update) |
+| P4-AC-08 / AC-09 point-in-time | `SignatureInvestigationE2EIT` (investigation and memory as of a moment between the first claim and the verified result) |
+| P4-AC-10 export validates against a published schema, every evidence hash | `InvestigationExportIT` against `docs/api/investigation-export.schema.json` |
+| AC-11 no duplicate investigation | `SignatureInvestigationE2EIT` and `OpenApiContractIT` (200 on the second request) |
+| AC-12 auditor read-only, cross-tenant isolation | `SignatureInvestigationE2EIT`; `TenantIsolationApiIT` (a cross-tenant case for each of the 21 new endpoints, 100 percent coverage enforced) |
+| Deterministic demonstration | `DeterministicDemonstrationIT`: the scenario runs twice in two tenants, the transcripts are byte-identical and equal to the committed `docs/demo/SIGNATURE_DEMONSTRATION.md` |
+| Existing guarantees | `mvn -B clean verify`; 31 ArchUnit rules (7 new); `OpenApiContractIT` 63 of 63 operations against `docs/api/openapi.json` |
 | P4-AC-09 | **Not built** (section 1) |
 
 ## 7. Implementation log (executed results only)

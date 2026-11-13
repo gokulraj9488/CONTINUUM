@@ -2,7 +2,9 @@ package com.continuum;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.continuum.integration.app.ConnectorService;
 import com.continuum.integration.app.EventProvenanceService;
+import com.continuum.intelligence.app.FindingQueryService;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -288,4 +290,106 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .haveFullyQualifiedName("com.continuum.intelligence.app.WebhookDestinationPolicy");
+
+  // ------------------------------------------------------------------
+  // Phase 4: the investigation module
+  // ------------------------------------------------------------------
+
+  @ArchTest
+  static final ArchRule noOtherModuleKnowsTheInvestigationModule =
+      noClasses()
+          .that()
+          .resideInAnyPackage(
+              "com.continuum.platform..",
+              "com.continuum.memory..",
+              "com.continuum.integration..",
+              "com.continuum.intelligence..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.continuum.investigation..")
+          .because(
+              "investigations are created from findings and verified through connectors, so the dependency points one way");
+
+  @ArchTest
+  static final ArchRule investigationUsesOtherModulesOnlyThroughTheirServices =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.investigation..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.memory.persistence..",
+              "com.continuum.platform..internal..",
+              "com.continuum.intelligence.persistence..",
+              "com.continuum.integration.persistence..",
+              "com.continuum.integration.security..");
+
+  @ArchTest
+  static final ArchRule investigationReachesIntegrationAndIntelligenceThroughOneServiceEach =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.investigation..")
+          .should()
+          .dependOnClassesThat(
+              JavaClass.Predicates.resideInAnyPackage(
+                      "com.continuum.integration..", "com.continuum.intelligence..")
+                  .and(
+                      JavaClass.Predicates.belongToAnyOf(
+                              ConnectorService.class,
+                              ConnectorService.ReadbackOutcome.class,
+                              FindingQueryService.class,
+                              FindingQueryService.FindingDetail.class,
+                              FindingQueryService.VersionView.class,
+                              FindingQueryService.FindingSummary.class)
+                          .negate()))
+          .because(
+              "verification reads a connector through ConnectorService and findings through"
+                  + " FindingQueryService; nothing else, and never raw payloads (P3-AC-08)");
+
+  @ArchTest
+  static final ArchRule aClaimCanNeverWriteAFact =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.investigation..")
+          .should()
+          .dependOnClassesThat()
+          .haveFullyQualifiedName("com.continuum.memory.app.FactCommandService")
+          .because(
+              "FR-I-04 and domain invariant 2: only a connector read-back writes an observed fact, and it does so through ConnectorService");
+
+  @ArchTest
+  static final ArchRule investigationDomainIsPure =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.investigation.domain..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.investigation.app..",
+              "com.continuum.investigation.persistence..",
+              "com.continuum.investigation.api..",
+              "org.springframework..",
+              "java.net.http..",
+              "java.sql..");
+
+  @ArchTest
+  static final ArchRule investigationControllersNeverTouchPersistence =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.investigation.api..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.investigation.persistence..", "org.springframework.jdbc..");
+
+  @ArchTest
+  static final ArchRule noAiCodePathCanTransitionAnInvestigation =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.investigation..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..ai..", "..llm..", "..enrichment..", "..modelprovider..")
+          .because(
+              "SEC-54: AI has no code path to any state transition, approval, verification or outcome");
 }
