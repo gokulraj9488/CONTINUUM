@@ -28,24 +28,67 @@ public final class TestDatabase {
   public static final String DATABASE = "continuum";
 
   private static final PostgreSQLContainer POSTGRES;
+  private static final String JDBC_URL;
+
+  /**
+   * Benchmark use only: when this environment variable holds a JDBC URL the tests attach to that
+   * existing server instead of starting a container, and no history is loaded by the harness. The
+   * superuser password comes from {@code BENCH_EXTERNAL_DB_SUPERUSER_PASSWORD}. It exists so a
+   * 9,000,000-event history that took hours to load survives an interrupted run.
+   */
+  public static final String EXTERNAL_URL = System.getenv("BENCH_EXTERNAL_DB_URL");
+
   public static final String OWNER_PASSWORD = random();
   public static final String APP_PASSWORD = random();
   public static final String WORKER_PASSWORD = random();
   public static final String PROVISIONER_PASSWORD = random();
   public static final String PAYLOAD_PASSWORD = random();
-  private static final String SUPERUSER_PASSWORD = random();
+  private static final String SUPERUSER_PASSWORD =
+      EXTERNAL_URL != null ? System.getenv("BENCH_EXTERNAL_DB_SUPERUSER_PASSWORD") : random();
 
   static {
-    POSTGRES =
+    if (EXTERNAL_URL != null) {
+      POSTGRES = null;
+      JDBC_URL = EXTERNAL_URL;
+      try (Connection c = superuserConnection();
+          Statement s = c.createStatement()) {
+        // The roles exist from the run that loaded the history; their passwords were random and
+        // died with that JVM. Give them this run's passwords (nothing else about them changes).
+        s.execute("alter role continuum_owner password '" + OWNER_PASSWORD + "'");
+        s.execute("alter role continuum_app password '" + APP_PASSWORD + "'");
+        s.execute("alter role continuum_worker password '" + WORKER_PASSWORD + "'");
+        s.execute("alter role continuum_provisioner password '" + PROVISIONER_PASSWORD + "'");
+        // A database loaded before migration V020 has no payload role; one loaded after has it.
+        s.execute(
+            "do $$ begin if exists (select 1 from pg_roles where rolname = 'continuum_payload') then"
+                + " alter role continuum_payload password '"
+                + PAYLOAD_PASSWORD
+                + "'; end if; end $$");
+      } catch (Exception e) {
+        throw new IllegalStateException("Could not attach to the external benchmark database", e);
+      }
+    } else {
+      POSTGRES = startContainer();
+      JDBC_URL = POSTGRES.getJdbcUrl();
+      createRoles();
+    }
+  }
+
+  private static PostgreSQLContainer startContainer() {
+    PostgreSQLContainer postgres =
         new PostgreSQLContainer(IMAGE)
             .withDatabaseName(DATABASE)
             .withUsername("postgres")
             .withPassword(SUPERUSER_PASSWORD);
     if (Boolean.getBoolean("bench.profile")) {
       // Benchmark profiling only: statement statistics for the performance investigation.
-      POSTGRES.withCommand("postgres", "-c", "shared_preload_libraries=pg_stat_statements");
+      postgres.withCommand("postgres", "-c", "shared_preload_libraries=pg_stat_statements");
     }
-    POSTGRES.start();
+    postgres.start();
+    return postgres;
+  }
+
+  private static void createRoles() {
     try (Connection c = superuserConnection();
         Statement s = c.createStatement()) {
       String sql =
@@ -64,7 +107,7 @@ public final class TestDatabase {
   private TestDatabase() {}
 
   public static String jdbcUrl() {
-    return POSTGRES.getJdbcUrl();
+    return JDBC_URL;
   }
 
   /** For tests of the startup self-check, which must connect as a superuser on purpose. */
@@ -85,35 +128,33 @@ public final class TestDatabase {
 
   /** A privileged connection for tamper simulation and physical-storage inspection ONLY. */
   public static Connection superuserConnection() throws SQLException {
-    return DriverManager.getConnection(POSTGRES.getJdbcUrl(), "postgres", SUPERUSER_PASSWORD);
+    return DriverManager.getConnection(JDBC_URL, "postgres", SUPERUSER_PASSWORD);
   }
 
   public static DataSource superuserDataSource() {
-    return new DriverManagerDataSource(POSTGRES.getJdbcUrl(), "postgres", SUPERUSER_PASSWORD);
+    return new DriverManagerDataSource(JDBC_URL, "postgres", SUPERUSER_PASSWORD);
   }
 
   /** Connects as the application role, bypassing the application, for raw adversarial SQL. */
   public static Connection appConnection() throws SQLException {
-    return DriverManager.getConnection(POSTGRES.getJdbcUrl(), "continuum_app", APP_PASSWORD);
+    return DriverManager.getConnection(JDBC_URL, "continuum_app", APP_PASSWORD);
   }
 
   public static Connection workerConnection() throws SQLException {
-    return DriverManager.getConnection(POSTGRES.getJdbcUrl(), "continuum_worker", WORKER_PASSWORD);
+    return DriverManager.getConnection(JDBC_URL, "continuum_worker", WORKER_PASSWORD);
   }
 
   /** The only role that can read raw payloads (V020). */
   public static Connection payloadConnection() throws SQLException {
-    return DriverManager.getConnection(
-        POSTGRES.getJdbcUrl(), "continuum_payload", PAYLOAD_PASSWORD);
+    return DriverManager.getConnection(JDBC_URL, "continuum_payload", PAYLOAD_PASSWORD);
   }
 
   public static Connection provisionerConnection() throws SQLException {
-    return DriverManager.getConnection(
-        POSTGRES.getJdbcUrl(), "continuum_provisioner", PROVISIONER_PASSWORD);
+    return DriverManager.getConnection(JDBC_URL, "continuum_provisioner", PROVISIONER_PASSWORD);
   }
 
   public static DataSource appDataSource() {
-    return new DriverManagerDataSource(POSTGRES.getJdbcUrl(), "continuum_app", APP_PASSWORD);
+    return new DriverManagerDataSource(JDBC_URL, "continuum_app", APP_PASSWORD);
   }
 
   private static String random() {

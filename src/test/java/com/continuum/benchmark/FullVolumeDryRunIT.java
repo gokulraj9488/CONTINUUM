@@ -7,6 +7,7 @@ import com.continuum.intelligence.app.RuleService;
 import com.continuum.platform.actor.CommandContext;
 import com.continuum.testsupport.IntegrationFlowTest;
 import com.continuum.testsupport.TenantFixture;
+import com.continuum.testsupport.TestDatabase;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -114,68 +115,135 @@ class FullVolumeDryRunIT extends IntegrationFlowTest {
             + Runtime.getRuntime().maxMemory() / (1 << 20)
             + " MB");
 
-    TenantFixture tenant = newTenant();
-    CommandContext ctx = admin(tenant);
-    rules.installBuiltIns(ctx);
-    JsonNode doc = rules.get(ctx, "R-ACCESS-001", 1).document();
-    int newVersion =
-        rules
-            .createVersion(
-                ctx,
-                JSON.readTree(doc.toString().replace("\"base\":\"HIGH\"", "\"base\":\"MEDIUM\"")))
-            .version();
+    boolean reuse = TestDatabase.EXTERNAL_URL != null;
+    TenantFixture tenant;
+    CommandContext ctx;
+    int newVersion;
+    long facts;
+    double loadSeconds = 0;
+    SyntheticOrganisation.ChangeHistory h;
+    if (reuse) {
+      // The history was loaded by an earlier run of this same test and survives in the database
+      // this run attached to. Nothing is loaded. The generator is run again from the same seed
+      // WITHOUT writing, so the expectations (matches, oracle, counts) are the generator's own,
+      // and the stored history is compared with them below.
+      say(
+          "REUSING an already loaded history (BENCH_EXTERNAL_DB_URL): the generator re-derives its expectations from the seed and writes nothing");
+      UUID tid0 =
+          superuser().sql("select tenant_id from memory.fact limit 1").query(UUID.class).single();
+      String slug =
+          superuser()
+              .sql("select slug from platform.tenant where id = :i")
+              .param("i", tid0)
+              .query(String.class)
+              .single();
+      tenant = new TenantFixture(tid0, slug, TenantFixture.ISSUER, slug, "admin@" + slug);
+      ctx = admin(tenant);
+      newVersion =
+          superuser()
+              .sql(
+                  "select max(version) from intelligence.rule_version where tenant_id = :t and rule_key = 'R-ACCESS-001'")
+              .param("t", tid0)
+              .query(Integer.class)
+              .single();
+      assertThat(newVersion)
+          .as("the modified rule version created by the loading run")
+          .isEqualTo(2);
+      long g0 = System.nanoTime();
+      h =
+          new SyntheticOrganisation(20260101L, true)
+              .loadChangeHistory(tenant, 0, events, days, basePersons, end, 400);
+      say(
+          String.format(
+              "Expectations re-derived in %.1f s (no rows written)",
+              (System.nanoTime() - g0) / 1e9));
+      facts = scalar("select count(*) from memory.fact where tenant_id = '" + tenant.id() + "'");
+      long entities0 =
+          scalar("select count(*) from memory.entity where tenant_id = '" + tenant.id() + "'");
+      long supersessions0 =
+          scalar(
+              "select count(*) from memory.fact_supersession where tenant_id = '"
+                  + tenant.id()
+                  + "'");
+      say(
+          String.format(
+              "Stored history: %d facts, %d entities, %d supersessions; generator expects %d, %d and %d; database size %.2f GB",
+              facts,
+              entities0,
+              supersessions0,
+              h.facts(),
+              h.entities(),
+              h.supersessions(),
+              scalar("select pg_database_size(current_database())") / 1e9));
+      assertThat(entities0).as("stored entities equal the generator's").isEqualTo(h.entities());
+      assertThat(supersessions0)
+          .as("stored supersessions equal the generator's")
+          .isEqualTo(h.supersessions());
+    } else {
+      tenant = newTenant();
+      ctx = admin(tenant);
+      rules.installBuiltIns(ctx);
+      JsonNode doc = rules.get(ctx, "R-ACCESS-001", 1).document();
+      newVersion =
+          rules
+              .createVersion(
+                  ctx,
+                  JSON.readTree(doc.toString().replace("\"base\":\"HIGH\"", "\"base\":\"MEDIUM\"")))
+              .version();
 
-    // The first full attempt spent 3.5 hours loading 14 million facts with the container's default
-    // write-ahead-log settings (1 GB max_wal_size: a checkpoint every few seconds). The settings
-    // below are reloadable, apply to the LOAD ONLY, and are reset before the dry-run, so the
-    // evaluation runs on the same PostgreSQL configuration as every other benchmark.
-    String[][] loadTuning = {
-      {"max_wal_size", "'16GB'"},
-      {"checkpoint_timeout", "'30min'"},
-      {"synchronous_commit", "'off'"},
-      {"full_page_writes", "'off'"},
-      {"wal_compression", "'on'"},
-    };
-    for (String[] t : loadTuning) {
-      superuser().sql("alter system set " + t[0] + " = " + t[1]).update();
-    }
-    superuser().sql("select pg_reload_conf()").query().listOfRows();
-    say(
-        "Load-only PostgreSQL settings applied: max_wal_size 16GB, checkpoint_timeout 30min, synchronous_commit off, full_page_writes off, wal_compression on");
+      // The first full attempt spent 3.5 hours loading 14 million facts with the container's
+      // default
+      // write-ahead-log settings (1 GB max_wal_size: a checkpoint every few seconds). The settings
+      // below are reloadable, apply to the LOAD ONLY, and are reset before the dry-run, so the
+      // evaluation runs on the same PostgreSQL configuration as every other benchmark.
+      String[][] loadTuning = {
+        {"max_wal_size", "'16GB'"},
+        {"checkpoint_timeout", "'30min'"},
+        {"synchronous_commit", "'off'"},
+        {"full_page_writes", "'off'"},
+        {"wal_compression", "'on'"},
+      };
+      for (String[] t : loadTuning) {
+        superuser().sql("alter system set " + t[0] + " = " + t[1]).update();
+      }
+      superuser().sql("select pg_reload_conf()").query().listOfRows();
+      say(
+          "Load-only PostgreSQL settings applied: max_wal_size 16GB, checkpoint_timeout 30min, synchronous_commit off, full_page_writes off, wal_compression on");
 
-    long t0 = System.nanoTime();
-    SyntheticOrganisation.ChangeHistory h =
-        new SyntheticOrganisation(20260101L)
-            .loadChangeHistory(tenant, 0, events, days, basePersons, end, 400);
-    double loadSeconds = (System.nanoTime() - t0) / 1e9;
-    for (String[] t : loadTuning) {
-      superuser().sql("alter system reset " + t[0]).update();
+      long t0 = System.nanoTime();
+      h =
+          new SyntheticOrganisation(20260101L)
+              .loadChangeHistory(tenant, 0, events, days, basePersons, end, 400);
+      loadSeconds = (System.nanoTime() - t0) / 1e9;
+      for (String[] t : loadTuning) {
+        superuser().sql("alter system reset " + t[0]).update();
+      }
+      superuser().sql("select pg_reload_conf()").query().listOfRows();
+      long a0 = System.nanoTime();
+      superuser().sql("checkpoint").update();
+      for (String table : List.of("memory.fact", "memory.fact_supersession", "memory.entity")) {
+        superuser().sql("analyze " + table).update();
+      }
+      say(
+          String.format(
+              "Load-only settings reset; CHECKPOINT and ANALYZE of the loaded tables took %.1f s (planner statistics for the evaluation)",
+              (System.nanoTime() - a0) / 1e9));
+      facts = scalar("select count(*) from memory.fact where tenant_id = '" + tenant.id() + "'");
+      long entities =
+          scalar("select count(*) from memory.entity where tenant_id = '" + tenant.id() + "'");
+      long dbBytes = scalar("select pg_database_size(current_database())");
+      say(
+          String.format(
+              "History loaded in %.1f s: %d persons, %d entities, %d facts (%.3f per event), %d supersessions, %d terminations; database size %.2f GB",
+              loadSeconds,
+              h.persons(),
+              entities,
+              facts,
+              (double) facts / events,
+              h.supersessions(),
+              h.terminations(),
+              dbBytes / 1e9));
     }
-    superuser().sql("select pg_reload_conf()").query().listOfRows();
-    long a0 = System.nanoTime();
-    superuser().sql("checkpoint").update();
-    for (String table : List.of("memory.fact", "memory.fact_supersession", "memory.entity")) {
-      superuser().sql("analyze " + table).update();
-    }
-    say(
-        String.format(
-            "Load-only settings reset; CHECKPOINT and ANALYZE of the loaded tables took %.1f s (planner statistics for the evaluation)",
-            (System.nanoTime() - a0) / 1e9));
-    long facts = scalar("select count(*) from memory.fact where tenant_id = '" + tenant.id() + "'");
-    long entities =
-        scalar("select count(*) from memory.entity where tenant_id = '" + tenant.id() + "'");
-    long dbBytes = scalar("select pg_database_size(current_database())");
-    say(
-        String.format(
-            "History loaded in %.1f s: %d persons, %d entities, %d facts (%.3f per event), %d supersessions, %d terminations; database size %.2f GB",
-            loadSeconds,
-            h.persons(),
-            entities,
-            facts,
-            (double) facts / events,
-            h.supersessions(),
-            h.terminations(),
-            dbBytes / 1e9));
     assertThat(facts).isEqualTo(h.facts());
     assertThat(h.facts() / (double) events)
         .as("facts per event near the measured 1.5")
