@@ -114,4 +114,6 @@ What stops acceptance, each with the single next action:
 
 P3-AC-02 is COMPLETE with stated limits (one hour at 10 tenants, one machine, no 24-hour soak). Security limitations that remain open, with severity and category (1 acceptance blocker, 2 must close before acceptance, 3 deferred pilot blocker), are in [PHASE3_SECURITY_REVIEW.md](PHASE3_SECURITY_REVIEW.md) sections 6 and 7: none is category 1 or 2.
 
+**Closing the remaining items is prepared:** the decisions on one page ([PHASE3_DECISIONS_FOR_APPROVAL.md](PHASE3_DECISIONS_FOR_APPROVAL.md)), a one-page session run sheet ([usability/P3_AC_09_RUNSHEET.md](usability/P3_AC_09_RUNSHEET.md)), a blank contract freeze record ([CONNECTOR_CONTRACT_V1.md](CONNECTOR_CONTRACT_V1.md) section 11) and the acceptance record with every engineering fact filled in and the human items marked OUTSTANDING ([PHASE3_ACCEPTANCE_RECORD.md](PHASE3_ACCEPTANCE_RECORD.md)). It is still NOT READY until those are filled by a real participant and the product owner.
+
 Phase 4 has not been started. D-7 remains open.

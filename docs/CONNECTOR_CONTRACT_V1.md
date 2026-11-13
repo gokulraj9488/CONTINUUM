@@ -133,5 +133,19 @@ The classes below are in the committed test suite and were part of the final `mv
 
 ## 10. What this contract does not cover
 
-Real connectors; a causation identifier (the envelope carries `correlationid` only; decision CC-2); the write-back path (decision D-5); mutual TLS for inbound webhooks (SR-15; SEC-23 permits HMAC); a shared rate limiter across instances (SR-21);
+Real connectors; a causation identifier (the envelope carries `correlationid` only; decision CC-2, recommended to defer, and addable later without a new version); the write-back path (decision D-5); mutual TLS for inbound webhooks (SR-15; SEC-23 permits HMAC); a shared rate limiter across instances (SR-21);
 a secrets-manager or KMS provider (SR-28); per-tenant payload keys and crypto-shredding (SR-16, SR-17). See [PHASE3_SECURITY_REVIEW.md](PHASE3_SECURITY_REVIEW.md) section 6.
+
+## 11. Freeze record (BLANK: completed only when the product owner records CC-1 and CC-2)
+
+Until every line below is filled, this contract is **PROPOSED FOR FREEZE. Not frozen.** Options and recommendations: [PHASE3_DECISIONS_FOR_APPROVAL.md](PHASE3_DECISIONS_FOR_APPROVAL.md).
+
+| Item | Entry |
+|---|---|
+| Contract version frozen | `1` (`Connector.CONTRACT_VERSION`; envelope attributes section 2, event types and closed schemas section 3, authentication section 4, idempotency section 5, retry semantics section 6) |
+| CC-1 decision (product owner's words, date, source) | OUTSTANDING |
+| CC-2 decision (product owner's words, date, source) | OUTSTANDING |
+| Known limits accepted with the freeze | Entitlement revocation is a permanent mapping failure; mutual TLS for inbound webhooks not implemented (HMAC accepted, SEC-23); rate limit per instance (SR-21); no secrets manager (SR-28); no causation identifier unless CC-2 says otherwise |
+| Source files frozen against | `integration/connector/Connector.java`, `integration/domain/EnvelopeParser.java`, `integration/domain/EventCatalog.java`, `integration/security/WebhookAuthenticator.java`, `integration/api/EventIngestController.java`, at the merge commit |
+| Frozen at commit | OUTSTANDING (the merge commit; tag `connector-contract-v1`) |
+| Compatibility rule from the freeze | Section "What frozen would mean" at the top of this document: additive changes keep version 1; removal, rename, re-meaning, a new required field, a new major schema version or a new authentication rule is version 2 |
