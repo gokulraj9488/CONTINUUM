@@ -69,9 +69,21 @@ public final class SyntheticOrganisation {
   private static final long DAY = 86_400L;
 
   private final long seed;
+  private final boolean discardWrites;
 
   public SyntheticOrganisation(long seed) {
+    this(seed, false);
+  }
+
+  /**
+   * With {@code discardWrites} the generator runs exactly as it would to load, derives the same
+   * identifiers and expectations from the same seed, and writes nothing. It exists so a benchmark
+   * can re-attach to a history that was already loaded and still know what the generator expected
+   * (the oracle, the expected matches and the counts to compare the stored history against).
+   */
+  public SyntheticOrganisation(long seed, boolean discardWrites) {
     this.seed = seed;
+    this.discardWrites = discardWrites;
   }
 
   public Loaded load(TenantFixture tenant, int tenantIndex, TenantScale scale, int sampleSize)
@@ -92,7 +104,7 @@ public final class SyntheticOrganisation {
         s.execute("set local session_replication_role = replica");
       }
       CopyManager copy = c.unwrap(PGConnection.class).getCopyAPI();
-      Sinks sink = new Sinks(copy, tenantId);
+      Sinks sink = new Sinks(copy, tenantId, discardWrites);
 
       List<UUID> assets = entities(sink, rnd, "ASSET", scale.assets(), counter);
       List<UUID> orgUnits = entities(sink, rnd, "ORGANISATIONAL_UNIT", scale.orgUnits(), counter);
@@ -653,7 +665,7 @@ public final class SyntheticOrganisation {
         s.execute("set session_replication_role = replica");
       }
       CopyManager copy = c.unwrap(PGConnection.class).getCopyAPI();
-      Sinks sink = new Sinks(copy, tenantId);
+      Sinks sink = new Sinks(copy, tenantId, discardWrites);
 
       List<UUID> assets = entities(sink, rnd, "ASSET", 300, counter);
       List<UUID> risks = entities(sink, rnd, "RISK", 300, counter);
@@ -1416,8 +1428,11 @@ public final class SyntheticOrganisation {
     final StringBuilder supersession = new StringBuilder();
     final StringBuilder conflict = new StringBuilder();
 
-    Sinks(CopyManager copy, UUID tenantId) {
+    final boolean discard;
+
+    Sinks(CopyManager copy, UUID tenantId, boolean discard) {
       this.copy = copy;
+      this.discard = discard;
       this.tenantId = tenantId;
       this.tenant = tenantId.toString();
     }
@@ -1430,6 +1445,10 @@ public final class SyntheticOrganisation {
 
     void flush(StringBuilder b, String target) throws Exception {
       if (b.length() == 0) {
+        return;
+      }
+      if (discard) {
+        b.setLength(0);
         return;
       }
       copy.copyIn(
