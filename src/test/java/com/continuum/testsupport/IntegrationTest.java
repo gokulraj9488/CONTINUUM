@@ -36,6 +36,9 @@ public abstract class IntegrationTest {
     r.add("continuum.database.worker.url", () -> url);
     r.add("continuum.database.worker.username", () -> "continuum_worker");
     r.add("continuum.database.worker.password", () -> TestDatabase.WORKER_PASSWORD);
+    r.add("continuum.database.payload.url", () -> url);
+    r.add("continuum.database.payload.username", () -> "continuum_payload");
+    r.add("continuum.database.payload.password", () -> TestDatabase.PAYLOAD_PASSWORD);
     r.add(
         "spring.main.allow-bean-definition-overriding",
         () -> "true"); // the test clock replaces the system clock

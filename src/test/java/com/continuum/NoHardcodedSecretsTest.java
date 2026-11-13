@@ -111,7 +111,8 @@ class NoHardcodedSecretsTest {
         .contains("__OWNER_PASSWORD__")
         .contains("__APP_PASSWORD__")
         .contains("__WORKER_PASSWORD__")
-        .contains("__PROVISIONER_PASSWORD__");
+        .contains("__PROVISIONER_PASSWORD__")
+        .contains("__PAYLOAD_PASSWORD__");
     assertThat(roles).doesNotContainPattern("PASSWORD '[^_][^']*'");
   }
 }

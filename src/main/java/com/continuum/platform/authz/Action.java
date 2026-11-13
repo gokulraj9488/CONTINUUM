@@ -34,7 +34,8 @@ public enum Action {
   REPLAY_RUN("replay.run"),
   WEBHOOK_MANAGE("webhook.manage"),
   WEBHOOK_DELIVER("webhook.deliver"),
-  POLICY_READ("platform.policy.read");
+  POLICY_READ("platform.policy.read"),
+  POLICY_ROLLOUT_AUDIT("platform.policy.rollout.audit");
 
   private final String code;
 

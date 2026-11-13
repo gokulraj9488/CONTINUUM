@@ -63,6 +63,8 @@ class ProductionAudienceJarIT {
             "--CONTINUUM_DB_APP_PASSWORD=" + TestDatabase.APP_PASSWORD,
             "--CONTINUUM_DB_WORKER_USER=continuum_worker",
             "--CONTINUUM_DB_WORKER_PASSWORD=" + TestDatabase.WORKER_PASSWORD,
+            "--CONTINUUM_DB_PAYLOAD_USER=continuum_payload",
+            "--CONTINUUM_DB_PAYLOAD_PASSWORD=" + TestDatabase.PAYLOAD_PASSWORD,
             "--CONTINUUM_OIDC_ISSUER_URI=" + issuer,
             "--continuum.secrets.refs.payload-default[0].version=1",
             "--continuum.secrets.refs.payload-default[0].value=" + payloadKey(),

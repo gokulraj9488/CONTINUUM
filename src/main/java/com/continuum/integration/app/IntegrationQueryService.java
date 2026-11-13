@@ -87,7 +87,7 @@ public class IntegrationQueryService {
   /** For callers already inside a tenant transaction. */
   public EventStatus statusInTransaction(UUID eventId) {
     RawRow raw =
-        repository.findRaw(eventId).orElseThrow(() -> new NotFoundException("Event not found"));
+        repository.findRawMeta(eventId).orElseThrow(() -> new NotFoundException("Event not found"));
     var history = repository.processingHistory(eventId);
     ProcessingRow latest = history.get(history.size() - 1);
     String[] outbox = repository.outboxState(eventId).orElse(null);

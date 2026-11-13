@@ -22,6 +22,10 @@ continuum:
       url: ${CONTINUUM_DB_URL:jdbc:postgresql://localhost:5432/continuum}
       username: continuum_worker
       password: ${CONTINUUM_DB_WORKER_PASSWORD}
+    payload:
+      url: ${CONTINUUM_DB_URL:jdbc:postgresql://localhost:5432/continuum}
+      username: continuum_payload
+      password: ${CONTINUUM_DB_PAYLOAD_PASSWORD}
   security:
     public-api-docs: true
 

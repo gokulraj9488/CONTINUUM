@@ -63,6 +63,9 @@ class ProductionJarIT {
             "--continuum.database.worker.url=" + url,
             "--continuum.database.worker.username=continuum_worker",
             "--continuum.database.worker.password=" + TestDatabase.WORKER_PASSWORD,
+            "--continuum.database.payload.url=" + url,
+            "--continuum.database.payload.username=continuum_payload",
+            "--continuum.database.payload.password=" + TestDatabase.PAYLOAD_PASSWORD,
             "--spring.security.oauth2.resourceserver.jwt.public-key-location=file:"
                 + pem.toAbsolutePath().toString().replace('\\', '/'),
             "--continuum.outbox.worker-enabled=true"));
@@ -160,6 +163,7 @@ class ProductionJarIT {
         .doesNotContain("Bearer ")
         .doesNotContain(TestDatabase.APP_PASSWORD)
         .doesNotContain(TestDatabase.OWNER_PASSWORD)
-        .doesNotContain(TestDatabase.WORKER_PASSWORD);
+        .doesNotContain(TestDatabase.WORKER_PASSWORD)
+        .doesNotContain(TestDatabase.PAYLOAD_PASSWORD);
   }
 }

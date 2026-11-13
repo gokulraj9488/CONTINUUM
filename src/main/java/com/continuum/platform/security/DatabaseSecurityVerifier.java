@@ -3,6 +3,7 @@ package com.continuum.platform.security;
 import com.continuum.platform.config.ContinuumProperties;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
@@ -20,7 +21,9 @@ import org.springframework.stereotype.Component;
  *   <li>every table carrying {@code tenant_id}, and the tenant registry, has row-level security
  *       enabled AND forced;
  *   <li>the role holds no UPDATE, DELETE or TRUNCATE privilege on any table in the application
- *       schemas (append-only enforcement). Erasure and outbox delivery go through other roles.
+ *       schemas (append-only enforcement). Erasure and outbox delivery go through other roles;
+ *   <li>the role cannot read raw event payloads (SEC-24, P3-AC-08): that privilege belongs to the
+ *       payload role alone, which is verified in turn to be unprivileged apart from reading them.
  * </ul>
  *
  * With {@code continuum.startup.verify-database-roles=true} (the default) a violation stops the
@@ -31,10 +34,15 @@ import org.springframework.stereotype.Component;
 public class DatabaseSecurityVerifier implements ApplicationRunner {
 
   private final JdbcClient jdbc;
+  private final JdbcClient payloadJdbc;
   private final boolean enforce;
 
-  public DatabaseSecurityVerifier(JdbcClient jdbc, ContinuumProperties properties) {
+  public DatabaseSecurityVerifier(
+      JdbcClient jdbc,
+      @Qualifier("payloadJdbcClient") JdbcClient payloadJdbc,
+      ContinuumProperties properties) {
     this.jdbc = jdbc;
+    this.payloadJdbc = payloadJdbc;
     this.enforce = properties.startup().verifyDatabaseRoles();
   }
 
@@ -59,7 +67,7 @@ public class DatabaseSecurityVerifier implements ApplicationRunner {
         jdbc.sql(
                 """
                 SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                 WHERE n.nspname IN ('platform', 'memory') AND c.relkind IN ('r', 'p')
+                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence') AND c.relkind IN ('r', 'p')
                    AND pg_get_userbyid(c.relowner) = current_user
                 """)
             .query(Long.class)
@@ -73,7 +81,7 @@ public class DatabaseSecurityVerifier implements ApplicationRunner {
                 """
                 SELECT n.nspname || '.' || c.relname
                   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                 WHERE n.nspname IN ('platform', 'memory') AND c.relkind IN ('r', 'p')
+                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence') AND c.relkind IN ('r', 'p')
                    AND (c.relname = 'tenant'
                         OR EXISTS (SELECT 1 FROM pg_attribute a
                                     WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
@@ -91,7 +99,7 @@ public class DatabaseSecurityVerifier implements ApplicationRunner {
                 """
                 SELECT n.nspname || '.' || c.relname
                   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                 WHERE n.nspname IN ('platform', 'memory') AND c.relkind IN ('r', 'p')
+                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence') AND c.relkind IN ('r', 'p')
                    AND (has_table_privilege(c.oid, 'UPDATE') OR has_table_privilege(c.oid, 'DELETE')
                         OR has_table_privilege(c.oid, 'TRUNCATE') OR has_any_column_privilege(c.oid, 'UPDATE'))
                  ORDER BY 1
@@ -100,6 +108,65 @@ public class DatabaseSecurityVerifier implements ApplicationRunner {
             .list();
     for (String table : mutable) {
       violations.add("application role can UPDATE, DELETE or TRUNCATE " + table);
+    }
+
+    Boolean readsPayloads =
+        jdbc.sql(
+                """
+                SELECT to_regclass('integration.raw_payload') IS NOT NULL
+                   AND (has_table_privilege(to_regclass('integration.raw_payload'), 'SELECT')
+                        OR has_any_column_privilege(to_regclass('integration.raw_payload'), 'SELECT'))
+                """)
+            .query(Boolean.class)
+            .single();
+    if (Boolean.TRUE.equals(readsPayloads)) {
+      violations.add("application role can read integration.raw_payload (raw payloads)");
+    }
+    violations.addAll(verifyPayloadRole());
+    return violations;
+  }
+
+  /**
+   * The payload connection's role may read encrypted payloads and do nothing else: not a superuser,
+   * no BYPASSRLS, no owned tables, SELECT on integration.raw_payload and no privilege of any kind
+   * on any other table of the application schemas.
+   */
+  private List<String> verifyPayloadRole() {
+    List<String> violations = new ArrayList<>();
+    var role =
+        payloadJdbc
+            .sql("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user")
+            .query(
+                (rs, i) -> new boolean[] {rs.getBoolean("rolsuper"), rs.getBoolean("rolbypassrls")})
+            .single();
+    if (role[0]) {
+      violations.add("payload database role is a superuser");
+    }
+    if (role[1]) {
+      violations.add("payload database role has BYPASSRLS");
+    }
+    List<String> extra =
+        payloadJdbc
+            .sql(
+                """
+                SELECT n.nspname || '.' || c.relname
+                  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence')
+                   AND c.relkind IN ('r', 'p')
+                   AND (pg_get_userbyid(c.relowner) = current_user
+                        OR (n.nspname || '.' || c.relname <> 'integration.raw_payload'
+                            AND (has_any_column_privilege(c.oid, 'SELECT') OR has_any_column_privilege(c.oid, 'INSERT')
+                                 OR has_any_column_privilege(c.oid, 'UPDATE') OR has_table_privilege(c.oid, 'DELETE')
+                                 OR has_table_privilege(c.oid, 'TRUNCATE')))
+                        OR (n.nspname || '.' || c.relname = 'integration.raw_payload'
+                            AND (has_any_column_privilege(c.oid, 'INSERT') OR has_any_column_privilege(c.oid, 'UPDATE')
+                                 OR has_table_privilege(c.oid, 'DELETE') OR has_table_privilege(c.oid, 'TRUNCATE'))))
+                 ORDER BY 1
+                """)
+            .query(String.class)
+            .list();
+    for (String table : extra) {
+      violations.add("payload role has more than read access to encrypted payloads: " + table);
     }
     return violations;
   }

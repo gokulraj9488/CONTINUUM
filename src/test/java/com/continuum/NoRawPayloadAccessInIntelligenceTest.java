@@ -22,6 +22,11 @@ class NoRawPayloadAccessInIntelligenceTest {
   private static final List<String> FORBIDDEN =
       List.of(
           "raw_event",
+          "raw_payload",
+          "RawPayloadStore",
+          "payloadDataSource",
+          "payloadJdbcClient",
+          "continuum_payload",
           "payload_ciphertext",
           "payload_nonce",
           "PayloadCipher",
@@ -42,6 +47,30 @@ class NoRawPayloadAccessInIntelligenceTest {
         String text = Files.readString(source, StandardCharsets.UTF_8);
         for (String word : FORBIDDEN) {
           assertThat(text).as(source + " must not contain '" + word + "'").doesNotContain(word);
+        }
+      }
+    }
+  }
+
+  @Test
+  void thePayloadConnectionIsNamedOnlyWhereItIsDefinedUsedAndVerified() throws IOException {
+    // The qualifiers of the payload pool may appear only in the configuration that defines it, the
+    // integration module that uses it and the startup verifier that checks its role.
+    Path root = Path.of("src", "main", "java", "com", "continuum");
+    List<String> allowed =
+        List.of(
+            "integration" + java.io.File.separator,
+            "platform" + java.io.File.separator + "config" + java.io.File.separator,
+            "platform" + java.io.File.separator + "security" + java.io.File.separator);
+    try (Stream<Path> files = Files.walk(root)) {
+      for (Path source : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+        String rel = root.relativize(source).toString();
+        if (allowed.stream().anyMatch(rel::startsWith)) {
+          continue;
+        }
+        String text = Files.readString(source, StandardCharsets.UTF_8);
+        for (String word : List.of("payloadDataSource", "payloadJdbcClient", "raw_payload")) {
+          assertThat(text).as(rel + " must not contain '" + word + "'").doesNotContain(word);
         }
       }
     }

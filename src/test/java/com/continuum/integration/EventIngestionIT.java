@@ -67,7 +67,7 @@ class EventIngestionIT extends IntegrationFlowTest {
     var row =
         superuser()
             .sql(
-                "select payload_ciphertext, payload_nonce, key_ref, key_version from integration.raw_event where event_id = :e")
+                "select payload_ciphertext, payload_nonce, key_ref, key_version from integration.raw_payload where event_id = :e")
             .param("e", eventId)
             .query(
                 (rs, i) ->

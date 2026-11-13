@@ -55,6 +55,9 @@ continuum:
       maximum-pool-size: 20
     worker:
       maximum-pool-size: 8
+    # Reads encrypted raw payloads only (integration module); small because it is used for normalisation and audited raw access.
+    payload:
+      maximum-pool-size: 6
   security:
     tenant-claim: tenant
     public-api-docs: false

@@ -110,6 +110,14 @@ class ConnectorIT extends IntegrationFlowTest {
     var cycle = connectors.pollNow(tenant.id(), "idp");
     assertThat(cycle.readbacks()).isEqualTo(1);
     assertThat(cycle.refreshed()).isEqualTo(1);
+    assertThat(
+            superuser()
+                .sql("select count(*) from memory.evidence where tenant_id = :t")
+                .param("t", tenant.id())
+                .query(Long.class)
+                .single())
+        .as("a read-back records an observed fact; it never creates an evidence artefact")
+        .isZero();
     drain();
     assertThat(latest(finding()).get("assessment").asString())
         .isEqualTo("CONDITION_NOT_CURRENTLY_OBSERVED");

@@ -14,12 +14,15 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * Two pools with two different database roles (SEC-10, ADR-012):
+ * Three pools with three different database roles (SEC-10, SEC-24, ADR-012):
  *
  * <ul>
  *   <li>the application pool connects as {@code continuum_app}: not the owner, not a superuser, no
  *       BYPASSRLS;
- *   <li>the worker pool connects as {@code continuum_worker} and can only claim outbox rows.
+ *   <li>the worker pool connects as {@code continuum_worker} and can only claim outbox rows;
+ *   <li>the payload pool connects as {@code continuum_payload} and can only read encrypted raw
+ *       payloads. The application role can insert a payload and cannot read one, so code running on
+ *       the application connection (rule evaluation included) is refused by the database.
  * </ul>
  *
  * Schema migrations run through Flyway with a third (owner) credential configured under {@code
@@ -38,6 +41,19 @@ public class DataSourceConfig {
   @Qualifier("workerDataSource")
   public DataSource workerDataSource(ContinuumProperties properties) {
     return pool("continuum-worker", properties.database().worker());
+  }
+
+  @Bean
+  @Qualifier("payloadDataSource")
+  public DataSource payloadDataSource(ContinuumProperties properties) {
+    return pool("continuum-payload", properties.database().payload());
+  }
+
+  @Bean
+  @Qualifier("payloadJdbcClient")
+  public JdbcClient payloadJdbcClient(
+      @Qualifier("payloadDataSource") DataSource payloadDataSource) {
+    return JdbcClient.create(payloadDataSource);
   }
 
   @Bean

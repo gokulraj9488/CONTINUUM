@@ -56,9 +56,11 @@ public class IntegrationRepository {
       UUID sourceId, Instant probedAt, String status, Instant lastSuccess, Integer lagSeconds) {}
 
   private final JdbcClient jdbc;
+  private final RawPayloadStore payloads;
 
-  public IntegrationRepository(JdbcClient jdbc) {
+  public IntegrationRepository(JdbcClient jdbc, RawPayloadStore payloads) {
     this.jdbc = jdbc;
+    this.payloads = payloads;
   }
 
   private static UUID tenant() {
@@ -200,36 +202,49 @@ public class IntegrationRepository {
       String correlationId,
       UUID actorId,
       UUID commandId) {
-    return jdbc.sql(
-                """
+    boolean inserted =
+        jdbc.sql(
+                    """
                 INSERT INTO integration.raw_event
                   (tenant_id, event_id, source_id, source_key, dedup_key, canonical_type, schema_version,
-                   occurred_at, received_at, envelope_hash, payload_ciphertext, payload_nonce, key_ref,
-                   key_version, ingress, correlation_id, actor_id, command_id)
+                   occurred_at, received_at, envelope_hash, ingress, correlation_id, actor_id, command_id)
                 VALUES (:tenant, :event, :source, :sourceKey, :dedup, :type, :schema, :occurred, :received,
-                        :hash, :cipher, :nonce, :keyRef, :keyVersion, :ingress, :corr, :actor, :cmd)
+                        :hash, :ingress, :corr, :actor, :cmd)
                 ON CONFLICT (tenant_id, source_id, dedup_key) DO NOTHING
                 """)
-            .param("tenant", tenant())
-            .param("event", eventId)
-            .param("source", sourceId)
-            .param("sourceKey", sourceKey)
-            .param("dedup", dedupKey)
-            .param("type", type)
-            .param("schema", schemaVersion)
-            .param("occurred", TimeSupport.toDb(occurredAt))
-            .param("received", TimeSupport.toDb(receivedAt))
-            .param("hash", envelopeHash)
-            .param("cipher", ciphertext)
-            .param("nonce", nonce)
-            .param("keyRef", keyRef)
-            .param("keyVersion", keyVersion)
-            .param("ingress", ingress)
-            .param("corr", correlationId)
-            .param("actor", actorId)
-            .param("cmd", commandId)
-            .update()
-        == 1;
+                .param("tenant", tenant())
+                .param("event", eventId)
+                .param("source", sourceId)
+                .param("sourceKey", sourceKey)
+                .param("dedup", dedupKey)
+                .param("type", type)
+                .param("schema", schemaVersion)
+                .param("occurred", TimeSupport.toDb(occurredAt))
+                .param("received", TimeSupport.toDb(receivedAt))
+                .param("hash", envelopeHash)
+                .param("ingress", ingress)
+                .param("corr", correlationId)
+                .param("actor", actorId)
+                .param("cmd", commandId)
+                .update()
+            == 1;
+    if (inserted) {
+      // The application role may add a payload in the same transaction; it cannot read one back.
+      jdbc.sql(
+              """
+              INSERT INTO integration.raw_payload
+                (tenant_id, event_id, payload_ciphertext, payload_nonce, key_ref, key_version)
+              VALUES (:tenant, :event, :cipher, :nonce, :keyRef, :keyVersion)
+              """)
+          .param("tenant", tenant())
+          .param("event", eventId)
+          .param("cipher", ciphertext)
+          .param("nonce", nonce)
+          .param("keyRef", keyRef)
+          .param("keyVersion", keyVersion)
+          .update();
+    }
+    return inserted;
   }
 
   public Optional<UUID[]> findEventByDedup(UUID sourceId, String dedupKey) {
@@ -252,11 +267,15 @@ public class IntegrationRepository {
         .single();
   }
 
-  public Optional<RawRow> findRaw(UUID eventId) {
+  /**
+   * The event's metadata, without its payload (the payload fields of the row are null and zero).
+   * Read on the application connection; use this wherever the payload is not needed.
+   */
+  public Optional<RawRow> findRawMeta(UUID eventId) {
     return jdbc.sql(
             """
             SELECT event_id, source_id, source_key, dedup_key, canonical_type, schema_version, occurred_at,
-                   received_at, envelope_hash, payload_ciphertext, payload_nonce, key_ref, key_version, ingress
+                   received_at, envelope_hash, ingress
               FROM integration.raw_event WHERE tenant_id = :tenant AND event_id = :e
             """)
         .param("tenant", tenant())
@@ -273,12 +292,46 @@ public class IntegrationRepository {
                     rs.getObject("occurred_at", java.time.OffsetDateTime.class).toInstant(),
                     rs.getObject("received_at", java.time.OffsetDateTime.class).toInstant(),
                     rs.getBytes("envelope_hash"),
-                    rs.getBytes("payload_ciphertext"),
-                    rs.getBytes("payload_nonce"),
-                    rs.getString("key_ref"),
-                    rs.getInt("key_version"),
+                    null,
+                    null,
+                    null,
+                    0,
                     rs.getString("ingress")))
         .optional();
+  }
+
+  /**
+   * The event with its sealed payload. The metadata is read on the application connection; the
+   * payload is read through {@link RawPayloadStore}, the only reader of {@code
+   * integration.raw_payload}.
+   */
+  public Optional<RawRow> findRaw(UUID eventId) {
+    Optional<RawRow> meta = findRawMeta(eventId);
+    if (meta.isEmpty()) {
+      return Optional.empty();
+    }
+    RawRow m = meta.get();
+    RawPayloadStore.Sealed sealed =
+        payloads
+            .find(eventId)
+            .orElseThrow(
+                () -> new IllegalStateException("Event " + eventId + " has no stored payload"));
+    return Optional.of(
+        new RawRow(
+            m.eventId(),
+            m.sourceId(),
+            m.sourceKey(),
+            m.dedupKey(),
+            m.canonicalType(),
+            m.schemaVersion(),
+            m.occurredAt(),
+            m.receivedAt(),
+            m.envelopeHash(),
+            sealed.ciphertext(),
+            sealed.nonce(),
+            sealed.keyRef(),
+            sealed.keyVersion(),
+            m.ingress()));
   }
 
   // ------------------------------------------------------------------ processing log

@@ -32,6 +32,7 @@ public final class TestDatabase {
   public static final String APP_PASSWORD = random();
   public static final String WORKER_PASSWORD = random();
   public static final String PROVISIONER_PASSWORD = random();
+  public static final String PAYLOAD_PASSWORD = random();
   private static final String SUPERUSER_PASSWORD = random();
 
   static {
@@ -52,7 +53,8 @@ public final class TestDatabase {
               .replace("__OWNER_PASSWORD__", OWNER_PASSWORD)
               .replace("__APP_PASSWORD__", APP_PASSWORD)
               .replace("__WORKER_PASSWORD__", WORKER_PASSWORD)
-              .replace("__PROVISIONER_PASSWORD__", PROVISIONER_PASSWORD);
+              .replace("__PROVISIONER_PASSWORD__", PROVISIONER_PASSWORD)
+              .replace("__PAYLOAD_PASSWORD__", PAYLOAD_PASSWORD);
       s.execute(sql);
     } catch (Exception e) {
       throw new IllegalStateException("Could not create database roles for tests", e);
@@ -97,6 +99,12 @@ public final class TestDatabase {
 
   public static Connection workerConnection() throws SQLException {
     return DriverManager.getConnection(POSTGRES.getJdbcUrl(), "continuum_worker", WORKER_PASSWORD);
+  }
+
+  /** The only role that can read raw payloads (V020). */
+  public static Connection payloadConnection() throws SQLException {
+    return DriverManager.getConnection(
+        POSTGRES.getJdbcUrl(), "continuum_payload", PAYLOAD_PASSWORD);
   }
 
   public static Connection provisionerConnection() throws SQLException {

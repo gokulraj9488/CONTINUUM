@@ -231,6 +231,35 @@ class ArchitectureTest {
           .because("only the integration module encrypts, decrypts or authenticates raw events");
 
   @ArchTest
+  static final ArchRule onlyTheRepositoryAndItsPayloadStoreTouchRawPayloads =
+      noClasses()
+          .that()
+          .doNotHaveFullyQualifiedName(
+              "com.continuum.integration.persistence.IntegrationRepository")
+          .and()
+          .doNotHaveFullyQualifiedName("com.continuum.integration.persistence.RawPayloadStore")
+          .and()
+          .doNotHaveFullyQualifiedName(
+              "com.continuum.integration.persistence.RawPayloadStore$Sealed")
+          .should()
+          .dependOnClassesThat()
+          .haveFullyQualifiedName("com.continuum.integration.persistence.RawPayloadStore")
+          .because(
+              "SEC-24: the payload connection (a database role that can read encrypted payloads) is"
+                  + " reachable through one class, used by one repository");
+
+  @ArchTest
+  static final ArchRule nothingOutsideIntegrationUsesThePayloadStoreOrItsPackage =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("com.continuum.integration..")
+          .should()
+          .dependOnClassesThat()
+          .haveFullyQualifiedName("com.continuum.integration.persistence.RawPayloadStore")
+          .because(
+              "rule evaluation and every other module have no path to raw payloads (P3-AC-08)");
+
+  @ArchTest
   static final ArchRule secretsComeOnlyFromTheSecretProvider =
       noClasses()
           .that()

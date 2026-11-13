@@ -20,7 +20,10 @@ public record ContinuumProperties(
     @Valid @NotNull Outbox outbox,
     @Valid @NotNull Startup startup) {
 
-  public record Database(@Valid @NotNull Connection app, @Valid @NotNull Connection worker) {}
+  public record Database(
+      @Valid @NotNull Connection app,
+      @Valid @NotNull Connection worker,
+      @Valid @NotNull Connection payload) {}
 
   public record Connection(
       @NotBlank String url,

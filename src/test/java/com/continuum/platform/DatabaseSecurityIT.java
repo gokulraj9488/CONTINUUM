@@ -29,7 +29,11 @@ class DatabaseSecurityIT extends IntegrationTest {
 
   private DatabaseSecurityVerifier verifierFor(String user, String password) {
     DataSource ds = new DriverManagerDataSource(TestDatabase.jdbcUrl(), user, password);
-    return new DatabaseSecurityVerifier(JdbcClient.create(ds), properties);
+    DataSource payload =
+        new DriverManagerDataSource(
+            TestDatabase.jdbcUrl(), "continuum_payload", TestDatabase.PAYLOAD_PASSWORD);
+    return new DatabaseSecurityVerifier(
+        JdbcClient.create(ds), JdbcClient.create(payload), properties);
   }
 
   @Test
@@ -89,6 +93,9 @@ class DatabaseSecurityIT extends IntegrationTest {
             "continuum.database.worker.url=" + url,
             "continuum.database.worker.username=continuum_worker",
             "continuum.database.worker.password=" + TestDatabase.WORKER_PASSWORD,
+            "continuum.database.payload.url=" + url,
+            "continuum.database.payload.username=continuum_payload",
+            "continuum.database.payload.password=" + TestDatabase.PAYLOAD_PASSWORD,
             "continuum.outbox.worker-enabled=false")
         .run()
         .close();

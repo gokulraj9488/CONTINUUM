@@ -25,7 +25,8 @@ class ContinuumPropertiesTest {
     return new ContinuumProperties(
         new ContinuumProperties.Database(
             conn("jdbc:postgresql://h/db", "app", "secret-pw", 10),
-            conn("jdbc:postgresql://h/db", "worker", "secret-pw2", 2)),
+            conn("jdbc:postgresql://h/db", "worker", "secret-pw2", 2),
+            conn("jdbc:postgresql://h/db", "payload", "secret-pw3", 2)),
         new ContinuumProperties.Security("tenant", false),
         new ContinuumProperties.Outbox(
             true, 100, Duration.ofSeconds(1), 5, Duration.ofMinutes(5), Duration.ofSeconds(2)),
@@ -42,14 +43,17 @@ class ContinuumPropertiesTest {
     var p =
         new ContinuumProperties(
             new ContinuumProperties.Database(
-                conn("jdbc:postgresql://h/db", "app", "", 10), conn("", "worker", "x", 2)),
+                conn("jdbc:postgresql://h/db", "app", "", 10),
+                conn("", "worker", "x", 2),
+                conn("jdbc:postgresql://h/db", "payload", "", 2)),
             valid().security(),
             valid().outbox(),
             valid().startup());
     assertThat(VALIDATOR.validate(p))
         .extracting(v -> v.getPropertyPath().toString())
         .anyMatch(path -> path.contains("app.password"))
-        .anyMatch(path -> path.contains("worker.url"));
+        .anyMatch(path -> path.contains("worker.url"))
+        .anyMatch(path -> path.contains("payload.password"));
   }
 
   @Test
