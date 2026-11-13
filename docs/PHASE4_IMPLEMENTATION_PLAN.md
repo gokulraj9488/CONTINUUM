@@ -1,0 +1,97 @@
+# CONTINUUM — Phase 4 Implementation Plan
+
+| Field | Value |
+|---|---|
+| Document | PHASE4_IMPLEMENTATION_PLAN.md |
+| Phase | 4: Persistent Investigation and Independent Verification |
+| Starting point | Tag `phase3-complete` (commit `bed2301`; source identical to the tested commit `352c54b`). Branch `phase4-investigations`, worktree `ContinuumP4` |
+| Authority | The existing approved specification only: [PHASE_ROADMAP.md](PHASE_ROADMAP.md) Phase 4, [DOMAIN_MODEL.md](DOMAIN_MODEL.md) sections 3.3, 6, 7 and 9, [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) FR-I-01 to FR-I-11 and signature criteria AC-04 to AC-12, [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) SEC-50 to SEC-54. Product-owner instruction of 2026-11-14: implement persistent investigations, ownership, action claims, approval controls, independent outcome verification, reopening and the deterministic demonstration; **no AI (Phase 5)**; no scope expansion; no architecture redesign |
+| Status | Plan. Implementation status is recorded in section 7 as work is done, with only executed results |
+
+## 1. Scope
+
+**In scope (the product owner's list):** investigations created from findings with owner, scope, hypothesis and timeline; remediation actions; claims; approvals with immutable decision packages; verification requirements, independence enforcement and results; closure outcomes including `risk_accepted` with expiry; reopening (by rule and by an authorised human); a point-in-time view; the investigation export; the deterministic end-to-end demonstration (the signature scenario AC-04 to AC-12 on the synthetic connectors).
+
+**Deliberately not in this implementation, and why (for the product owner to confirm or change):**
+
+| Item in the Phase 4 spec | Decision here |
+|---|---|
+| Minimal operator console (Next.js and TypeScript) and **P4-AC-09** (an analyst completes J2 to J4 in a moderated session) | Not in the product owner's list of 2026-11-14, so **not built and not claimed**. P4-AC-09 needs a console and a human participant (the same dependency that blocked P3-AC-09). The REST/OpenAPI contract is the console's contract and is complete without it. Raised as a decision in section 8 |
+| FR-I-12 AI drafting, FR-I-13 periodic re-verification, FR-I-14 templates, FR-I-15 PDF export | AI is Phase 5. Periodic re-verification, templates and PDF are "Should" requirements outside the list; the JSON export (FR-I-15, P4-AC-10) is in scope. Periodic re-verification is a thin extension of the reopen rule and is added only if time allows, labelled as such |
+| Real connectors, write-back | Out of scope (spec, D-5). Verification reads back from the synthetic connectors |
+
+## 2. Architecture (no redesign)
+
+A new module `investigation` beside `platform`, `memory`, `integration`, `intelligence`, with its own PostgreSQL schema and the same layering (`api`, `app`, `domain`, `persistence`). It follows the established patterns, nothing new:
+
+* **Commands** go through `CommandRunner`: one tenant transaction, one audit record per command (success, denied, rejected or failed), hash-chained. This is what makes domain invariant 6 (every transition audited with a human or named-process actor) true by construction.
+* **Authorisation** through `AuthorisationService` with new actions and template policy rules, rolled out to existing tenants by the audited `platform.roll_out_policy_template` (as in V011, V016, V021). Separation-of-duty rules SEC-50, 51 and 52 are enforced **in the service, in addition to the roles**, because they depend on who did what earlier.
+* **State is insert-only.** Investigation state, action state, claims, approvals, requirements, results and outcomes are insert-only tables (current state = latest row). Nothing is updated or deleted, so the history is the record, the closure history survives reopening, and a point-in-time query is "latest row with `recorded_at <= T`".
+* **Row-level security forced** on every table, `continuum_app` insert and select only, as in V014; `MigrationAndPrivilegeIT` and the startup verifier are extended, not relaxed.
+* **Time-based behaviour** (retry of an inconclusive verification, escalation, risk-acceptance expiry) uses delayed outbox events, the mechanism Phase 3 already uses for time conditions. No scheduler is added.
+* **Memory is not written by claims.** A claim is a row in `investigation.claim` with basis `asserted`; it creates no fact (domain invariant 2, FR-I-04). Only a connector read-back writes an `observed` fact, through the existing read-back path.
+* **The state machine is a pure domain class** (`InvestigationStateMachine`) with the guards of DOMAIN_MODEL 6.1 as code, unit-tested exhaustively; the database has CHECK constraints on the allowed state names as a second line.
+* **No AI code path exists** in the module (SEC-54): an ArchUnit rule forbids it from depending on anything AI-related (none exists yet) and the only actors that can transition state are human users and the named process `investigation_system`.
+
+## 3. Data model (migration V022, schema `investigation`)
+
+| Table | Purpose |
+|---|---|
+| `investigation` | Identity: id, title, priority, opened by and at |
+| `investigation_version` | Insert-only: owner, scope entity ids, hypothesis (changes are new versions) |
+| `investigation_finding` | Links findings to investigations; **a finding belongs to at most one investigation** (AC-11: raising it again returns the existing one, linked, no duplicate) |
+| `investigation_state` | Insert-only transitions: state, outcome kind (when closed), reason, actor, time |
+| `investigation_event` | The timeline (state change, comment, evidence added, assignment); mirrored by the audit record |
+| `action`, `action_state` | Remediation actions (assignee, acceptance criteria, due, impact class) and their states |
+| `claim` | Claimant, statement, evidence ids, time; basis `asserted` |
+| `approval_request`, `approval` | A request holds the decision package (evidence refs, summary, hash); a decision records the package hash the approver saw; the decision is refused if the package changed since it was shown |
+| `verification_requirement` | Predicate, method, independence rule, timing, retry policy, `required` |
+| `verification_result` | Attempt, method, source, actor or process, result, evidence snapshot, failure reason |
+| `outcome` | Kind, recorded by, summary, approval, expiry (risk acceptance), reference (duplicate or superseded) |
+| `notification` | Insert-only record of who was told what and when (P4-AC-04, P4-AC-05); also published as an outbox event |
+
+## 4. Roles and separation of duty
+
+Roles are the existing SECURITY_AND_TRUST 5.1 set: `analyst` (investigations, actions, outcomes except `risk_accepted`), `action_owner` (claim), `verifier` (attest), `approver`, `risk_acceptor`, `auditor_readonly` (read and export), `tenant_admin` (read only here). New authorisable actions are added to `Action`; the template rules are added in V022 and rolled out through the existing audited function.
+
+| Rule | Enforced |
+|---|---|
+| SEC-50 claimant cannot record the verification result | `VerificationService`: refuses and audits when the verifier is the claimant of the action |
+| SEC-51 requester cannot approve | `ApprovalService`: refuses and audits |
+| SEC-52 owner cannot record `risk_accepted` | `OutcomeService`: refuses and audits |
+| SEC-54 AI cannot transition | No AI actor exists; the module's authorisations are `HUMAN` actors or the named process `investigation_system`; policy tests |
+
+## 5. Verification and closure rules (DOMAIN_MODEL 6.1 and 7, as code)
+
+* `resolved_verified` is accepted only if every `required` requirement's latest result is `verified` **and** no action is open; otherwise the API refuses it (409) and an audit record `REJECTED` is written (P4-AC-02).
+* A `connector_readback` verification reads the account's state through the connector read-back capability. Result `verified` iff the predicate holds with freshness inside the window; `failed` if it does not (the action returns to `requested`, the assignee is notified, P4-AC-04); `inconclusive` if the source is down or degraded (retry per policy, then escalate, P4-AC-05).
+* Independence rule `source_not_claimant` (default) is checked on every result. A human `independent_attestation` is refused when a connector read-back is possible for the predicate unless an approver recorded an exception (the method-preference rule of 7).
+* `risk_accepted` needs an approval by a `risk_acceptor`, a justification and an expiry; expiry publishes a delayed event that reopens the investigation by the named process (P4-AC-06).
+* `Closed` to `Open`: by rule (failed re-verification, expired risk acceptance) or by an authorised human, with the prior closure kept in history (FR-I-10).
+
+## 6. Acceptance mapping (what proves each criterion)
+
+| Criterion | Proof (an executed test, recorded in section 7 when it passes) |
+|---|---|
+| P4-AC-01 AC-04 to AC-08 and AC-10 on synthetic connectors, no AI | `SignatureInvestigationE2EIT`: termination event, finding, investigation, action, claim (memory still shows enabled), failed verification, disabled, verified, closed; audit chain valid |
+| P4-AC-02 closure blocked without verification, rejection audited | `OutcomeClosureIT` |
+| P4-AC-03 claimant, requester, owner separation | `SeparationOfDutyIT` |
+| P4-AC-04 failed verification reopens the action and notifies within 1 minute | `VerificationIT` (notification time minus verification time) |
+| P4-AC-05 inconclusive retries then escalates | `VerificationRetryIT` |
+| P4-AC-06 risk acceptance expiry reopens | `RiskAcceptanceExpiryIT` (time-travel with the test clock) |
+| P4-AC-07 approval package immutable and equal to what was rendered | `ApprovalPackageIT` |
+| P4-AC-08 / AC-09 point-in-time | `InvestigationPointInTimeIT` |
+| P4-AC-10 export validates against a published schema and contains every evidence hash | `InvestigationExportIT` against `docs/api/investigation-export.schema.json` |
+| AC-11 no duplicate investigation | `InvestigationCreationIT` |
+| AC-12 auditor read-only, cross-tenant isolation | `InvestigationTenantIsolationIT`, `TenantIsolationApiIT` extended |
+| Existing guarantees | `mvn -B clean verify` stays green; ArchUnit rules extended; `OpenApiContractIT` matches `api/openapi.json` |
+| P4-AC-09 | **Not built** (section 1) |
+
+## 7. Implementation log (executed results only)
+
+Not started beyond this plan at the time of writing. Entries are added as each stage is committed and its tests have been run.
+
+## 8. Decisions for the product owner
+
+1. **Operator console and P4-AC-09.** Not in the list of 2026-11-14. Build a minimal console after the backend, or accept the REST contract as the Phase 4 surface and waive P4-AC-09 as with P3-AC-09? Default here: no console, P4-AC-09 not claimed.
+2. **Periodic re-verification (FR-I-13) and templates (FR-I-14), PDF export.** "Should" requirements outside the list. Default here: not built.
