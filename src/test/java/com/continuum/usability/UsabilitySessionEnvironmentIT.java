@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,6 +67,20 @@ class UsabilitySessionEnvironmentIT extends IntegrationFlowTest {
     drain();
     worker.start();
 
+    // The seeded people and their entity ids, so the post-session check can say whom a finding is
+    // about.
+    List<String> peopleLines = new ArrayList<>();
+    superuser()
+        .sql(
+            "select f.value #>> '{}' as name, f.subject_entity_id as id from memory.fact f"
+                + " join memory.entity e on e.tenant_id = f.tenant_id and e.id = f.subject_entity_id"
+                + " where f.tenant_id = :t and f.predicate = 'display_name' and e.entity_type = 'PERSON'"
+                + " order by 1")
+        .param("t", t.id())
+        .query((rs, i) -> "PERSON " + rs.getString("name") + " = " + rs.getObject("id", UUID.class))
+        .list()
+        .forEach(peopleLines::add);
+
     String token =
         TestTokens.longLived(t.issuer(), t.claim(), t.adminSubject(), Duration.ofHours(3));
     String base = "http://localhost:" + port;
@@ -86,6 +101,9 @@ class UsabilitySessionEnvironmentIT extends IntegrationFlowTest {
                 "",
                 "Seeded people (synthetic):",
                 String.join("\n", sample),
+                "",
+                "Entity ids (used by ops/usability/verify-session.ps1):",
+                String.join("\n", peopleLines),
                 "",
                 "Expected for the task in docs/PHASE3_USABILITY_SESSION.md section 4:",
                 " - a rule that reports a person whose employment has ended and who holds an enabled PRIVILEGED account;",

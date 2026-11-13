@@ -1,0 +1,76 @@
+# CONTINUUM — Phase 3 Decision Register
+
+| Field | Value |
+|---|---|
+| Document | PHASE3_DECISION_REGISTER.md |
+| Purpose | One place that shows, for every decision Phase 3 depends on: what the product owner has already approved, what is still open, the evidence, a recommendation, and the approval status |
+| Rule | **No approval is recorded here that the product owner has not given.** Every "recommended decision" is a recommendation. "Approval status" changes only when the product owner says so, and the source is then cited |
+| Sources | [MASTER_PRODUCT_SPEC.md](MASTER_PRODUCT_SPEC.md) (decision tables D-1 to D-7 and P3-1 to P3-9), [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md), [PHASE2_STAGE1_REVIEW.md](PHASE2_STAGE1_REVIEW.md) section 3 (D-7 matrix), [PHASE3_ACCEPTANCE_REPORT.md](PHASE3_ACCEPTANCE_REPORT.md) |
+
+## 1. Decisions the product owner has approved (no further action)
+
+| ID | Decision | Approved position | Evidence it was implemented |
+|---|---|---|---|
+| D-1 | Beachhead segment | Mid-sized regulated organisations | Specification |
+| D-2 | Language and runtime (ADR-010) | Java 21, Spring Boot, PostgreSQL, REST with OpenAPI, modular monolith, transactional outbox | The code base and `mvn -B clean verify` |
+| D-3 | Authorisation (ADR-011) | Policy as data behind a central Java boundary | Phase 2 and Phase 3 tests; policy rollout (P3-8) |
+| D-4 | GRC register | No replacement system of record | Scope |
+| D-5 | Write-back | Read-only integrations; no autonomous remediation | The connector contract has no write method (`ConnectorIT`) |
+| D-6 | Pilot UI | Minimal operator console in Phase 4 | Not built in Phase 3, by design |
+| P3-1 | ADR-009, the CloudEvents-compatible envelope | Approved | `EnvelopeParser`, `EventCatalog`, `EventIngestionIT`, [CONNECTOR_CONTRACT_V1.md](CONNECTOR_CONTRACT_V1.md) |
+| P3-2 | ADR-015, the declarative rule language | Approved | `RuleParser`, `RuleEvaluator`, five rules, [RULE_AUTHORING_GUIDE.md](RULE_AUTHORING_GUIDE.md) |
+| P3-3 | Connector authentication | OAuth2 client-credentials JWT with scopes for API ingestion; HMAC with replay protection for inbound webhooks | `EventIngestionIT`, `WebhookIngestionIT`; ADR-018 |
+| P3-4 | Raw payload encryption | AES-256-GCM, keys from a secret provider, rule evaluation never reads raw payloads | `PayloadCipherTest`, `EventIngestionIT`, **`RawPayloadIsolationIT` (database-level boundary since V020)**; ADR-017 |
+| P3-5 | Dry-run volume | P3-AC-04 means 90 days at 100,000 events a day (9,000,000 events for one tenant); never silently weakened | [PHASE3_TEST_REPORT.md](PHASE3_TEST_REPORT.md) section 6.11 |
+| P3-6 | Rule authoring usability | P3-AC-09 stays NOT VERIFIED until a real non-engineer completes it | [PHASE3_USABILITY_SESSION.md](PHASE3_USABILITY_SESSION.md) |
+| P3-7 | Outbound finding webhooks | HMAC signing, destination allowlists, SSRF protection, replay protection, retry, idempotency, audit | `WebhookDeliveryIT`; ADR-018 |
+| P3-8 | Platform | `fact.recorded` beside `fact.superseded`; an audited, versioned policy rollout for existing tenants | `PolicyRolloutIT`; see the open question on "audited" in section 2 |
+| P3-9 | NFR-06 | 100,000 events a day is an ingestion rate; the five-year history is a pilot-readiness item | Test report sections 6.9 to 6.10 |
+| ADR-017 | Raw payload encryption and the secret provider | Accepted (product-owner decision at Phase 3 authorisation) | As P3-4 |
+| ADR-018 | Connector authentication and outbound webhook security | Accepted (product-owner decision at Phase 3 authorisation) | As P3-3 and P3-7 |
+
+## 2. Decisions that are open
+
+| ID | Decision | Existing approved position | Remaining question | Evidence | Recommended decision | Approval status |
+|---|---|---|---|---|---|---|
+| **D-7** | Acceptance of the remaining ADRs as a set: 001 to 009, 012, 014 to 016 (ADR-010 excluded) | The Phase 2 directive approved the technology direction and specific revisions, which cover 001, 002, 003, 004, 005, 006, 011, 012, 014 and 016 **as implemented**. ADR-009 and ADR-015 were approved separately at Phase 3 authorisation. It did **not** approve D-7 as a set | Whether the product owner accepts the whole set, or names exceptions. ADR-007 and ADR-008 are still not implemented (Phase 5) | Per-ADR matrix in section 3 | Accept the set, with 002, 006 and 014 as the revised or clarified versions already implemented, and 007 and 008 accepted as direction only (implemented in Phase 5) | **OPEN. Not approved** |
+| ADR-019 | Findings, replay and the assessment vocabulary | Implemented in Phase 3 | Acceptance of the assessment vocabulary and the replay and dry-run semantics | `SignatureScenarioIT`, `ReplayIT`, `RuleEvaluatorTest`; P3-AC-01, 03, 05, 06 | Accept | **OPEN. Awaiting product-owner acceptance** |
+| CC-1 | Freeze connector contract v1 | Implemented and described in [CONNECTOR_CONTRACT_V1.md](CONNECTOR_CONTRACT_V1.md); read-only (D-5) | Whether v1 is frozen as written, in particular: HMAC acceptable in place of mutual TLS (SEC-23 allows either), closed envelope and payload schemas, and the permanent-failure treatment of entitlement revocation | `ConnectorIT`, `EventIngestionIT`, `WebhookIngestionIT`, `ConcurrentIngestionIT`, `OpenApiContractIT` | Freeze v1; record entitlement revocation and mutual TLS as known limits | **OPEN. Not frozen** |
+| SR-19 | Policy rollout "audited" (P3-8) | A rollout is recorded in an insert-only table (operator, reason, versions, time) and is readable by tenant administrators; it is **not** in the hash-chained audit log | Whether that table is "audited" enough for acceptance, or the rollout must also be an audit-chain record | `PolicyRolloutIT`; [PHASE3_SECURITY_REVIEW.md](PHASE3_SECURITY_REVIEW.md) section 6 | See section 4 | **OPEN** |
+| P3-ACC | Phase 3 acceptance | Roadmap exit gate: "all P3-AC pass; connector contract frozen at v1; approval" | Acceptance itself | [PHASE3_ACCEPTANCE_REPORT.md](PHASE3_ACCEPTANCE_REPORT.md) | **Not before P3-AC-04 and P3-AC-09 are closed** and CC-1 and D-7 are decided | **NOT ACCEPTED** |
+
+## 3. D-7 per-ADR matrix
+
+"As built" is what the implementation records say. "Approved" means approved by the product owner, with the source.
+
+| ADR | Decision | As built | Evidence | Recommended | Approved |
+|---|---|---|---|---|---|
+| 001 | Modular monolith, event-driven internals | Yes (`platform`, `memory`, `integration`, `intelligence`; ArchUnit rules) | `ArchitectureTest` | Accept | Direction approved by the Phase 2 directive (as implemented); D-7 set not approved |
+| 002 | Relational bitemporal fact store, revised to insert-only supersession | Yes | Phase 2 and 3 memory tests | Accept (revised) | Revision approved in Phase 2; D-7 set not approved |
+| 003 | No graph database | Yes (joins and bounded recursion). The 9M dry-run made hub reads expensive; the answer is an index and a predicate filter (V019), not a graph store | `PredicateReadEquivalenceIT` | Accept | As above |
+| 004 | No vector store | Not needed yet | | Accept | As above |
+| 005 | Transactional outbox | Yes; tenant-affine parallel worker added | `OutboxIT`, `OutboxParallelIT` | Accept | As above |
+| 006 | Hash-chained audit, external anchoring | Chain yes; **anchoring not implemented** (SEC-31) | `AuditIT` | Accept (clarified) | As above |
+| 007 | Model-provider abstraction | Not implemented (Phase 5) | | Accept as direction | **Not approved** |
+| 008 | No agent framework | Not implemented (Phase 5) | | Accept as direction | **Not approved** |
+| 009 | CloudEvents-compatible envelope | Yes | `EventIngestionIT` | Accept | **Approved** at Phase 3 authorisation (P3-1) |
+| 012 | Pooled tenancy with RLS | Yes; **a payload role was added** (V020) | `TenantIsolationIT`, `DatabaseSecurityIT`, `RawPayloadIsolationIT` | Accept | D-7 set not approved |
+| 014 | Claims are not observations | Yes; precedence per basis pair | Phase 2 tests | Accept (clarified) | D-7 set not approved |
+| 015 | Declarative rule language | Yes | `RuleParserTest`, `RuleEvaluatorTest` | Accept | **Approved** at Phase 3 authorisation (P3-2) |
+| 016 | REST with OpenAPI plus outbound webhooks | Yes | `OpenApiContractIT`, `WebhookDeliveryIT` | Accept | D-7 set not approved |
+
+## 4. Policy rollout: what is and is not audited (SR-19)
+
+A rollout (`platform.roll_out_policy_template`, run by the provisioning role) creates the next policy version and writes one insert-only row to
+`platform.policy_rollout` with the operator, the reason, the versions and the time; tenant administrators can read it, and the application role cannot write it.
+The audit hash chain does not contain it, because the chain is written by the application and the rollout runs as a database function by an operator.
+That is a real gap against the strict reading of P3-8 ("audited"). The smallest fix is to publish an outbox event from the rollout function and let a handler
+write the audit-chain record. It is **not implemented**; the product owner can accept the insert-only table as the audit for Phase 3 (a documented limit), or
+require the fix before acceptance. This register records it as open rather than deciding it.
+
+## 5. Items that are not decisions but gate acceptance
+
+| Item | Needs | Owner |
+|---|---|---|
+| P3-AC-09 | A real non-engineer to complete the session in [PHASE3_USABILITY_SESSION.md](PHASE3_USABILITY_SESSION.md) | Product owner (to find the participant) |
+| P3-AC-04 | The result of the 9,000,000-event run in the test report | Engineering (see the test report) |

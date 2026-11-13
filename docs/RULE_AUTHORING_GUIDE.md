@@ -135,7 +135,7 @@ example which controls protect an asset. Linked is not the same as caused: a fin
    example `conditions[1].entity: 'accountz' is not defined before it is used`. Fix it and try again. Each success adds a
    new version; earlier versions are never changed.
 3. **Test it without effect.** `POST /api/v1/intelligence/runs/dry-run` with `{"ruleKey": "R-CONTRACTOR-ACCESS",
-   "version": 1, "from": "<start>", "to": "<end>"}`. The report says how many times the rule was checked, how many
+   "version": 1, "from": "2026-01-01T00:00:00Z", "to": "2026-12-31T00:00:00Z"}` (dates are explained below). The report says how many times the rule was checked, how many
    findings it **would** have produced and examples. A dry-run creates nothing and changes nothing.
 4. **Switch it on.** `POST /api/v1/intelligence/rules/R-CONTRACTOR-ACCESS/versions/1/activation`. From that moment new
    facts are checked. Activating a newer version replaces the older one.
@@ -145,6 +145,25 @@ example which controls protect an asset. Linked is not the same as caused: a fin
 6. **Switch it off.** `POST /api/v1/intelligence/rules/R-CONTRACTOR-ACCESS/deactivation`. History is kept.
 
 To change a rule, create a new version, dry-run it, and activate it.
+
+### Writing dates and times
+
+Dates and times are written like `2026-03-01T00:00:00Z` (year, month, day, `T`, hour, minute, second, and `Z` for UTC). A dry-run needs a `from` and a
+`to` written that way. Choose a window that is wide enough to contain the events you care about (for example, the last two months); a window that
+misses them gives a report of zero.
+
+### Reading the dry-run report
+
+| Field in the report | What it tells you |
+|---|---|
+| `evaluations` | How many times the rule was checked over the window |
+| `outcomes` | How many of those checks `MATCH` (the rule applies), `NO_MATCH`, or were `INDETERMINATE` (something needed was not known) |
+| `wouldCreateFindings` | How many findings switching the rule on **would** have produced |
+| `alreadyHaveALiveFinding` | How many of those the system already reports (for example through another rule) |
+| `sample` | Examples: which person (`rootEntityId`) and how severe |
+| `unknownCounts` | What the system could not tell, for example that no asset is linked |
+| `truncated` | `true` means the window was too big to check completely; use a smaller one |
+| `liveFindingVersionsBefore` and `liveFindingVersionsAfter` | The same number: proof that the dry-run changed nothing |
 
 ## 7. Common problems
 
