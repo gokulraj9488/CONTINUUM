@@ -6,6 +6,8 @@ Continuous Change Intelligence** is implemented and every engineering criterion 
 [docs/PHASE3_IMPLEMENTATION.md](docs/PHASE3_IMPLEMENTATION.md) and its evidence in
 [docs/PHASE3_ACCEPTANCE_REPORT.md](docs/PHASE3_ACCEPTANCE_REPORT.md).
 
+**Phase 4: Persistent Investigation and Independent Verification** is implemented as a backend on the branch `phase4-investigations` (investigations, ownership, claims, approvals, independent verification, reopening; a deterministic end-to-end demonstration in [docs/demo/SIGNATURE_DEMONSTRATION.md](docs/demo/SIGNATURE_DEMONSTRATION.md); no AI). It is **not accepted**: the operator console and its usability criterion P4-AC-09 are not built ([docs/PHASE4_IMPLEMENTATION_PLAN.md](docs/PHASE4_IMPLEMENTATION_PLAN.md)).
+
 This is a synthetic-data foundation. No real HRIS, identity provider or customer system is integrated, and no
 customer validation has taken place.
 

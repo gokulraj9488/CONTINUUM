@@ -6,7 +6,7 @@
 | Phase | 4: Persistent Investigation and Independent Verification |
 | Starting point | Tag `phase3-complete` (commit `bed2301`; source identical to the tested commit `352c54b`). Branch `phase4-investigations`, worktree `ContinuumP4` |
 | Authority | The existing approved specification only: [PHASE_ROADMAP.md](PHASE_ROADMAP.md) Phase 4, [DOMAIN_MODEL.md](DOMAIN_MODEL.md) sections 3.3, 6, 7 and 9, [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) FR-I-01 to FR-I-11 and signature criteria AC-04 to AC-12, [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) SEC-50 to SEC-54. Product-owner instruction of 2026-11-14: implement persistent investigations, ownership, action claims, approval controls, independent outcome verification, reopening and the deterministic demonstration; **no AI (Phase 5)**; no scope expansion; no architecture redesign |
-| Status | Plan. Implementation status is recorded in section 7 as work is done, with only executed results |
+| Status | Backend implemented and verified (section 7). **Not accepted.** The console and P4-AC-09 are not built (section 1, decision 1 in section 8) |
 
 ## 1. Scope
 
@@ -90,7 +90,15 @@ Roles are the existing SECURITY_AND_TRUST 5.1 set: `analyst` (investigations, ac
 
 ## 7. Implementation log (executed results only)
 
-Not started beyond this plan at the time of writing. Entries are added as each stage is committed and its tests have been run.
+| Item | Result |
+|---|---|
+| Starting point | Tag `phase3-complete` (`bed2301`), source identical to the tested `352c54b`. Release verification on `main` before any Phase 4 work: `mvn -B clean verify` **BUILD SUCCESS**, 15 min 10 s, 178 unit and architecture + 248 integration = 426 tests, 0 failures, SpotBugs 0, Spotless clean |
+| Final build of the Phase 4 work | `mvn -B clean verify` on the committed branch (commit `1004c45`): **BUILD SUCCESS**, 10:24 min, finished 2026-11-14T03:07:40+05:30. **190 unit and architecture tests + 263 integration tests = 453 tests, 0 failures, 0 errors, 0 skipped.** SpotBugs: BugInstance size is 0. Spotless: 245 files clean. ArchUnit: 31 rules passing (24 before, 7 new). `OpenApiContractIT`: 63 of 63 operations covered (42 before, 21 new) |
+| New code | Migration V022 (schema `investigation`, 14 insert-only tables with forced RLS, new roles and 28 policy template rules); package `com.continuum.investigation` (domain, persistence, app, api); 21 REST operations; additive accessors `FindingQueryService.getWithinCommand`, `EvidenceService.getWithinCommand`, `ConnectorService.readBackWithinCommand` and `canReadBack`; `docs/api/investigation-export.schema.json`; `docs/demo/SIGNATURE_DEMONSTRATION.md` |
+| New tests | `InvestigationStateMachineTest` (5: every ordered pair of states, closure guards), `SignatureInvestigationE2EIT` (1: AC-04 to AC-12), `InvestigationControlsIT` (12: separation of duty, closure bypass, approval package, retry and escalation, risk-acceptance expiry, method preference and exception, reopening, ownership versioning), `InvestigationExportIT` (1), `DeterministicDemonstrationIT` (1), 7 ArchUnit rules; existing `OpenApiContractIT`, `TenantIsolationApiIT`, `MigrationAndPrivilegeIT` and `ProvisioningIT` extended, not relaxed |
+| Defects found by the tests while building | A role-to-actor-type matrix in `ActorAdminService` did not know the new roles; a claim or attestation could cite evidence that does not exist (found by the export; now refused when recorded); the demonstration transcript said an early closure was refused although the scenario had not tried one (the scenario now does, and the audit trail shows the `REJECTED` record) |
+| Additions to the specified state machine | One edge: AWAITING_ACTION to INVESTIGATING when the last open action is withdrawn (DOMAIN_MODEL 6.2 allows any action to be withdrawn; the diagram had no way back). Risk acceptance may be proposed from INVESTIGATING as well as AWAITING_ACTION |
+| Limits, stated | No operator console and no P4-AC-09 session (section 1). Verification timing is `immediate` only; the two-person independence rule and `periodic` re-verification are not available (refused with a clear code). Finding "rejected" status (DOMAIN_MODEL 6.3) is represented by the investigation outcome, not by a change to the finding, which stays immutable. Approvals are by role and by the separation-of-duty rules; scoped roles (organisational unit, impact class) are not implemented. Read-back is run inside the command transaction, which is acceptable for the synthetic connectors and would need to move out of the transaction for a slow real connector. The notification is a stored record plus the timeline; no outbound channel exists. One tenant and one machine; no load test of this module |
 
 ## 8. Decisions for the product owner
 

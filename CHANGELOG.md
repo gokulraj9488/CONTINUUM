@@ -4,6 +4,20 @@ All notable changes to CONTINUUM. Dates are in ISO format. This project has no r
 conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented product-owner waiver of P3-AC-09 (no independent usability session). Section versions below are **specification** versions; the build version in
 `pom.xml` (0.1.0-SNAPSHOT) is separate.
 
+## [0.5.0] - 2026-11-14 - Phase 4: Persistent Investigation and Independent Verification (backend implemented; not accepted)
+
+### Added
+- **Investigations** created from findings (a finding belongs to at most one), with owner, scope and hypothesis as insert-only versions, a timeline, point-in-time reads (`asOf`) and a JSON export validated by a published schema (`docs/api/investigation-export.schema.json`).
+- **Remediation actions and claims:** a claim is an assertion by its assignee and writes no fact to memory; high and critical impact actions need an approval whose decision package is hashed and cannot be edited.
+- **Independent verification:** connector read-back (recorded as an observed fact), human attestation with cited evidence, method preference with an approved exception, independence rules, retry and escalation of inconclusive results through delayed outbox events.
+- **Outcomes and reopening:** closure as resolved is impossible unless every required verification is verified; risk acceptance needs a separate approver, a justification and an expiry and reopens the investigation when it expires; authorised people can reopen, and the earlier closure stays in the history.
+- Separation of duty enforced in the services (SEC-50, 51, 52), new roles `action_owner`, `verifier`, `approver`, `risk_acceptor`, 28 policy template rules (existing tenants receive them through the audited policy rollout), migration V022, 21 REST operations (63 in all).
+- `docs/demo/SIGNATURE_DEMONSTRATION.md`: a deterministic transcript of the signature scenario, checked by a test that runs it twice in two tenants. **No AI** is involved.
+- 453 tests in the verified build (190 unit and architecture, 263 integration), 31 ArchUnit rules.
+
+### Known limitations
+Operator console and P4-AC-09 not built; verification timing is immediate only, the two-person rule and periodic re-verification are not available; scoped roles are not implemented; see [docs/PHASE4_IMPLEMENTATION_PLAN.md](docs/PHASE4_IMPLEMENTATION_PLAN.md) section 7.
+
 ## [0.4.0] - 2026-11-12 - Phase 3: Continuous Change Intelligence (accepted 2026-11-14 with a documented product-owner waiver of P3-AC-09)
 
 ### Added

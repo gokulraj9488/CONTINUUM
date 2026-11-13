@@ -124,6 +124,8 @@ gantt
 
 ## Phase 4 — Persistent Investigation and Independent Verification
 
+**Status (backend implemented, NOT accepted).** Phase 4 backend implemented on the branch `phase4-investigations` (starting point: tag `phase3-complete`): persistent investigations, ownership, claims, approvals, independent verification, reopening and the deterministic demonstration; 453 tests in the verified build (190 unit and architecture, 263 integration), SpotBugs 0, 31 ArchUnit rules. P4-AC-09 (operator console and its usability session) is not built; Phase 4 is not accepted. See [PHASE4_IMPLEMENTATION_PLAN.md](PHASE4_IMPLEMENTATION_PLAN.md) section 7 for the executed results and the limits. The criteria below are unchanged.
+
 **Objective.** Findings become investigations; action requests, completion claims, approvals, verification requirements and independent outcome verification work end to end under state-machine enforcement; a minimal operator console exists.
 
 **Scope.**
