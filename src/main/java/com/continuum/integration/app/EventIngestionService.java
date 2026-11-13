@@ -167,13 +167,16 @@ public class EventIngestionService {
           existing, true, repository.latestProcessing(existing).orElseThrow().status());
     }
     repository.insertProcessing(eventId, "RECEIVED", 0, null, null, null, now, scope.commandId());
+    // The correlation id the sender put in the envelope follows the event through the outbox, so a
+    // trace from the source system reaches the handlers; the request's own id is the fallback.
     outbox.publish(
-        ctx,
+        event.correlationId() != null ? event.correlationId() : ctx.correlationId(),
         "integration.event",
         eventId.toString(),
         "integration.event.received",
         partitionKey(event),
-        Map.of("eventId", eventId.toString()));
+        Map.of("eventId", eventId.toString()),
+        null);
     scope.detail("eventId", eventId);
     return new Receipt(eventId, false, "RECEIVED");
   }

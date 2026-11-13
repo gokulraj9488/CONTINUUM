@@ -24,7 +24,7 @@
 | P3-5 | Dry-run volume | P3-AC-04 means 90 days at 100,000 events a day (9,000,000 events for one tenant); never silently weakened | [PHASE3_TEST_REPORT.md](PHASE3_TEST_REPORT.md) section 6.11 |
 | P3-6 | Rule authoring usability | P3-AC-09 stays NOT VERIFIED until a real non-engineer completes it | [PHASE3_USABILITY_SESSION.md](PHASE3_USABILITY_SESSION.md) |
 | P3-7 | Outbound finding webhooks | HMAC signing, destination allowlists, SSRF protection, replay protection, retry, idempotency, audit | `WebhookDeliveryIT`; ADR-018 |
-| P3-8 | Platform | `fact.recorded` beside `fact.superseded`; an audited, versioned policy rollout for existing tenants | `PolicyRolloutIT`; see the open question on "audited" in section 2 |
+| P3-8 | Platform | `fact.recorded` beside `fact.superseded`; an audited, versioned policy rollout for existing tenants | `PolicyRolloutIT`, `PolicyRolloutAuditIT` (the rollout is in the hash-chained audit log since V021, section 4) |
 | P3-9 | NFR-06 | 100,000 events a day is an ingestion rate; the five-year history is a pilot-readiness item | Test report sections 6.9 to 6.10 |
 | ADR-017 | Raw payload encryption and the secret provider | Accepted (product-owner decision at Phase 3 authorisation) | As P3-4 |
 | ADR-018 | Connector authentication and outbound webhook security | Accepted (product-owner decision at Phase 3 authorisation) | As P3-3 and P3-7 |
@@ -36,7 +36,8 @@
 | **D-7** | Acceptance of the remaining ADRs as a set: 001 to 009, 012, 014 to 016 (ADR-010 excluded) | The Phase 2 directive approved the technology direction and specific revisions, which cover 001, 002, 003, 004, 005, 006, 011, 012, 014 and 016 **as implemented**. ADR-009 and ADR-015 were approved separately at Phase 3 authorisation. It did **not** approve D-7 as a set | Whether the product owner accepts the whole set, or names exceptions. ADR-007 and ADR-008 are still not implemented (Phase 5) | Per-ADR matrix in section 3 | Accept the set, with 002, 006 and 014 as the revised or clarified versions already implemented, and 007 and 008 accepted as direction only (implemented in Phase 5) | **OPEN. Not approved** |
 | ADR-019 | Findings, replay and the assessment vocabulary | Implemented in Phase 3 | Acceptance of the assessment vocabulary and the replay and dry-run semantics | `SignatureScenarioIT`, `ReplayIT`, `RuleEvaluatorTest`; P3-AC-01, 03, 05, 06 | Accept | **OPEN. Awaiting product-owner acceptance** |
 | CC-1 | Freeze connector contract v1 | Implemented and described in [CONNECTOR_CONTRACT_V1.md](CONNECTOR_CONTRACT_V1.md); read-only (D-5) | Whether v1 is frozen as written, in particular: HMAC acceptable in place of mutual TLS (SEC-23 allows either), closed envelope and payload schemas, and the permanent-failure treatment of entitlement revocation | `ConnectorIT`, `EventIngestionIT`, `WebhookIngestionIT`, `ConcurrentIngestionIT`, `OpenApiContractIT` | Freeze v1; record entitlement revocation and mutual TLS as known limits | **OPEN. Not frozen** |
-| SR-19 | Policy rollout "audited" (P3-8) | A rollout is recorded in an insert-only table (operator, reason, versions, time) and is readable by tenant administrators; it is **not** in the hash-chained audit log | Whether that table is "audited" enough for acceptance, or the rollout must also be an audit-chain record | `PolicyRolloutIT`; [PHASE3_SECURITY_REVIEW.md](PHASE3_SECURITY_REVIEW.md) section 6 | See section 4 | **OPEN** |
+| CC-2 | A causation identifier in the envelope | The envelope has `correlationid` but no causation attribute; ADR-009 lists none. Causation inside CONTINUUM is represented by links (event to facts, finding to trigger), and findings state linkage, not causation | Whether connectors should be able to say "this event was caused by event X" before the contract is frozen | [PHASE3_AUDIT_MATRIX.md](PHASE3_AUDIT_MATRIX.md) item 5b | Add an optional `causationid` attribute: additive, compatible with contract v1, stored in the sealed envelope and a queryable column. Or defer until a real connector needs it | **OPEN** |
+| SR-19 | Policy rollout "audited" (P3-8) | Was: recorded in an insert-only table, not in the hash chain | Closed in the completion pass (V021): the rollout is also a record in the hash-chained audit log by the system actor | `PolicyRolloutAuditIT`; [PHASE3_SECURITY_REVIEW.md](PHASE3_SECURITY_REVIEW.md) 7.2 | Accept as closed. Residual: the audit record is written when the worker handles the event | **CLOSED by engineering; product-owner acceptance of the closure pending** |
 | P3-ACC | Phase 3 acceptance | Roadmap exit gate: "all P3-AC pass; connector contract frozen at v1; approval" | Acceptance itself | [PHASE3_ACCEPTANCE_REPORT.md](PHASE3_ACCEPTANCE_REPORT.md) | **Not before P3-AC-04 and P3-AC-09 are closed** and CC-1 and D-7 are decided | **NOT ACCEPTED** |
 
 ## 3. D-7 per-ADR matrix
@@ -59,14 +60,12 @@
 | 015 | Declarative rule language | Yes | `RuleParserTest`, `RuleEvaluatorTest` | Accept | **Approved** at Phase 3 authorisation (P3-2) |
 | 016 | REST with OpenAPI plus outbound webhooks | Yes | `OpenApiContractIT`, `WebhookDeliveryIT` | Accept | D-7 set not approved |
 
-## 4. Policy rollout: what is and is not audited (SR-19)
+## 4. Policy rollout: what is audited (SR-19, closed)
 
-A rollout (`platform.roll_out_policy_template`, run by the provisioning role) creates the next policy version and writes one insert-only row to
-`platform.policy_rollout` with the operator, the reason, the versions and the time; tenant administrators can read it, and the application role cannot write it.
-The audit hash chain does not contain it, because the chain is written by the application and the rollout runs as a database function by an operator.
-That is a real gap against the strict reading of P3-8 ("audited"). The smallest fix is to publish an outbox event from the rollout function and let a handler
-write the audit-chain record. It is **not implemented**; the product owner can accept the insert-only table as the audit for Phase 3 (a documented limit), or
-require the fix before acceptance. This register records it as open rather than deciding it.
+A rollout (`platform.roll_out_policy_template`, run by the provisioning role) creates the next policy version, writes one insert-only row to `platform.policy_rollout`
+(operator, reason, versions, time) and, since migration V021, publishes an outbox event in the same transaction. `PolicyRolloutAuditHandler` writes that event to the
+hash-chained audit log as `platform.policy.rollout.record` by the tenant's system actor (rollout id, versions, rules added, operator, a hash of the reason). The residual is
+timing: the audit-chain record exists once the outbox worker has handled the event, and a dead-lettered event would leave it missing (visible in the dead-letter list).
 
 ## 5. Items that are not decisions but gate acceptance
 

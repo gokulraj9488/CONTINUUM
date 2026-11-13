@@ -378,6 +378,13 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 ---
 
+## Completion-pass implementation records (Phase 3)
+
+- **ADR-012 and ADR-017 (tenancy, raw payload protection).** A third database role, `continuum_payload`, was added (migration V020, `ops/db/00-roles.sql`). The ciphertext of a raw event is stored in `integration.raw_payload`: the application role can insert it and cannot read it; only the payload role can read it, one tenant at a time under row-level security. This makes P3-4's "rule evaluation never reads raw payloads" a database rule for code on the application connection. Limit: one JVM; the payload pool is reachable from `integration` code only by build-time rules, not at runtime. No change to the decision itself.
+- **ADR-011 (authorisation, audited rollout).** A policy rollout is now also recorded in the hash-chained audit log by the tenant's system actor (migration V021, `PolicyRolloutAuditHandler`).
+- **ADR-005 (outbox).** The worker processes a claimed batch with tenant affinity (`continuum.outbox.parallelism`); per-tenant order, idempotency and audit are unchanged.
+- **ADR-003 (no graph database).** The 9M dry-run showed that hub entities make an unfiltered incoming read expensive; the response was a predicate filter and an index (V019), not a graph store. ADR-003's revisit trigger (variable-depth traversal, or join-based neighbourhood queries exceeding NFR-08 at volume) was not shown to be met: the finding was an unselective read, and NFR-08 itself was not measured at 9M events.
+
 ## Decision summary
 
 | ADR | Topic | Status |

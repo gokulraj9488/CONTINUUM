@@ -1,0 +1,66 @@
+Statement profile and query plan, 1,000,000-event history, one tenant, 90 days; evaluation window = 3 days from day 80; 12 parallel slices; same machine, same seed, back to back
+## P3-AC-04 full-volume dry-run: 1000000 events over 90 days
+History loaded in 167.0 s: 82500 persons, 166275 entities, 1592285 facts (1.592 per event), 579550 supersessions, 52042 terminations; database size 1.06 GB
+Dry-run of R-ACCESS-001 version 2 over [2026-08-03T00:00:00Z, 2026-11-01T00:00:00Z): 360 slices of 6 h, 12 at a time
+Parallelism 12 over the first 3 days: 29527 evaluations in 59.9 s = 492.8 evaluations/s (2.03 ms each, wall)
+### Statement profile (pg_stat_statements, this comparison only), by total time
+  {calls=26148, rows=2240331, total_ms=128145, mean_ms=4.90, shared_blks_hit=16361077, shared_blks_read=2390605, q=SELECT f.fact_id, f.kind, f.subject_entity_id, f.subject_type, f.predicate, f.object_entity_id, f.object_type,
+f.value::text AS value_json,
+lower(f.valid_period) AS valid}
+  {calls=41268, rows=281821, total_ms=23356, mean_ms=0.57, shared_blks_hit=2029775, shared_blks_read=82390, q=SELECT f.fact_id, f.kind, f.subject_entity_id, f.subject_type, f.predicate, f.object_entity_id, f.object_type,
+f.value::text AS value_json,
+lower(f.valid_period) AS valid}
+  {calls=96943, rows=96943, total_ms=10314, mean_ms=0.11, shared_blks_hit=310811, shared_blks_read=76961, q=SELECT id, entity_type, created_at, created_by
+ FROM memory.entity
+ WHERE tenant_id = $1 AND id = $2}
+  {calls=1711, rows=1711, total_ms=1942, mean_ms=1.14, shared_blks_hit=38351, shared_blks_read=1306, q=INSERT INTO intelligence.evaluation
+ (tenant_id, evaluation_id, run_id, mode, rule_key, rule_version, root_entity_id, trigger_kind,
+ trigger_ref, valid_at, known_at, eval}
+  {calls=4812, rows=0, total_ms=524, mean_ms=0.11, shared_blks_hit=9660, shared_blks_read=0, q=SELECT h.status FROM integration.connector_health h
+ JOIN integration.source_system s ON s.tenant_id = h.tenant_id AND s.source_id = h.source_id
+ WHERE h.tenant_id = $1 A}
+  {calls=12, rows=30360, total_ms=484, mean_ms=40.31, shared_blks_hit=12101, shared_blks_read=18716, q=SELECT fact_id, subject_entity_id, object_entity_id, predicate, recorded_at
+ FROM memory.fact
+ WHERE tenant_id = $1 AND predicate IN ($2, $3, $4)
+ AND recorded_at >= $5 A}
+  {calls=1711, rows=0, total_ms=116, mean_ms=0.07, shared_blks_hit=3422, shared_blks_read=0, q=SELECT finding_id, finding_key, episode, predecessor_id, rule_key, finding_type, root_entity_id, created_at FROM intelligence.finding WHERE tenant_id = $1 AND finding_key}
+  {calls=14, rows=14, total_ms=19, mean_ms=1.38, shared_blks_hit=254, shared_blks_read=31, q=INSERT INTO platform.audit_record
+ (tenant_id, sequence, id, occurred_at, actor_id, actor_type, command_type, outcome,
+ correlation_id, details, hash_version, previous_ha}
+Largest asset fan-in (grants_access_to facts pointing at one asset): 951
+EXPLAIN (ANALYZE, BUFFERS) of the incoming point-in-time read on that asset:
+  Sort  (cost=2923.27..2923.43 rows=65 width=274) (actual rows=726 loops=1)
+    Sort Key: f.recorded_at, f.fact_id
+    Sort Method: quicksort  Memory: 195kB
+    Buffers: shared hit=4525 read=787
+    ->  Hash Join  (cost=4.68..2921.31 rows=65 width=274) (actual rows=726 loops=1)
+          Hash Cond: ((f.predicate = d.predicate) AND (f.subject_type = d.subject_type) AND (f.object_type_key = d.object_type_key))
+          Buffers: shared hit=4519 read=787
+          ->  Index Scan using fact_by_object on fact f  (cost=0.42..1809.37 rows=875 width=259) (actual rows=726 loops=1)
+                Index Cond: ((tenant_id = 'e4a89aa7-827d-4537-b42a-3a8a986712a2'::uuid) AND (object_entity_id = 'aef5bda5-85a5-8793-41fe-13d267fbc701'::uuid))
+                Filter: (valid_period @> '2026-10-25 05:30:00+05:30'::timestamp with time zone)
+                Rows Removed by Filter: 227
+                Buffers: shared hit=171 read=777
+          ->  Hash  (cost=2.82..2.82 rows=82 width=26) (actual rows=82 loops=1)
+                Buckets: 1024  Batches: 1  Memory Usage: 13kB
+                Buffers: shared hit=2
+                ->  Seq Scan on predicate_def d  (cost=0.00..2.82 rows=82 width=26) (actual rows=82 loops=1)
+                      Buffers: shared hit=2
+          SubPlan 1
+            ->  Aggregate  (cost=8.45..8.46 rows=1 width=8) (actual rows=1 loops=726)
+                  Buffers: shared hit=2168 read=10
+                  ->  Index Scan using supersession_by_superseded on fact_supersession s  (cost=0.42..8.45 rows=1 width=8) (actual rows=0 loops=726)
+                        Index Cond: ((tenant_id = f.tenant_id) AND (superseded_fact_id = f.fact_id))
+                        Filter: ((overlap @> '2026-10-25 05:30:00+05:30'::timestamp with time zone) AND (recorded_at <= '2026-10-25 05:30:00+05:30'::timestamp with time zone))
+                        Buffers: shared hit=2168 read=10
+          SubPlan 2
+            ->  Aggregate  (cost=8.45..8.46 rows=1 width=8) (actual rows=1 loops=726)
+                  Buffers: shared hit=2178
+                  ->  Index Scan using supersession_by_superseded on fact_supersession s_1  (cost=0.42..8.45 rows=1 width=8) (actual rows=0 loops=726)
+                        Index Cond: ((tenant_id = f.tenant_id) AND (superseded_fact_id = f.fact_id))
+                        Filter: ((overlap @> '2026-10-25 05:30:00+05:30'::timestamp with time zone) AND (recorded_at > '2026-10-25 05:30:00+05:30'::timestamp with time zone))
+                        Buffers: shared hit=2178
+  Planning:
+    Buffers: shared hit=493 read=22
+  Planning Time: 5.781 ms
+  Execution Time: 14.223 ms

@@ -133,5 +133,5 @@ The classes below are in the committed test suite and were part of the final `mv
 
 ## 10. What this contract does not cover
 
-Real connectors; the write-back path (decision D-5); mutual TLS for inbound webhooks (SR-15; SEC-23 permits HMAC); a shared rate limiter across instances (SR-21);
+Real connectors; a causation identifier (the envelope carries `correlationid` only; decision CC-2); the write-back path (decision D-5); mutual TLS for inbound webhooks (SR-15; SEC-23 permits HMAC); a shared rate limiter across instances (SR-21);
 a secrets-manager or KMS provider (SR-28); per-tenant payload keys and crypto-shredding (SR-16, SR-17). See [PHASE3_SECURITY_REVIEW.md](PHASE3_SECURITY_REVIEW.md) section 6.

@@ -75,7 +75,7 @@ APPLICABLE** (no code exists). Severity as in the Phase 2 review.
 
 ## 6. Closure sprint: disposition of the known limitations
 
-None of the following was changed by the closure sprint, and none is claimed to be solved. Each row states whether it blocks
+None of the following was changed by the closure sprint, and none is claimed to be solved. **Update: SR-23 and SR-19 were closed in the completion pass; see section 7, which classifies every limitation.** Each row states whether it blocks
 acceptance of Phase 3 on synthetic data and whether it blocks a pilot with real data.
 
 | Limitation (finding) | Severity | Operational or exploit impact | Blocks synthetic acceptance | Blocks pilot | Required remediation |
@@ -94,3 +94,63 @@ Changes in this sprint that affect the review:
 - **Parallel outbox worker.** Events of one tenant run one after another on one thread in claim order; different tenants run in parallel. The claim already allows at most one pending event per partition key in a batch, and tenants share no transaction. Verified by `OutboxParallelIT` (order and tenant context) and the post-run integrity checks in the benchmark (test report, section 6). This does **not** make the worker multi-instance safe: SR-27 stands for several application instances.
 - **Sliced dry-run.** A window too large for one transaction is cut into separate audited commands (SR-26). The bounded API is unchanged (100,000 triggers); the sliced method is a service method used by the benchmark and is not exposed as an endpoint. It writes only sandbox evaluations and run records, and the run result still refuses a run that changed a live finding. The benchmark checks that facts, derived conclusions, findings, finding versions and outbox rows are unchanged.
 - **Connection pools.** The application pool is 20 and the worker pool 8, with two idle connections kept; they are sized for the six parallel worker threads and the HTTP load, and are not a security change.
+
+## 7. Completion pass: classification, what was closed, and review of the security-relevant areas
+
+Each limitation is placed in exactly one category, and the reason is given. The categories are: **(1)** a Phase 3 acceptance blocker; **(2)** a security
+requirement that must be closed before Phase 3 acceptance; **(3)** a production or pilot-readiness blocker deferred to Post-build Milestone 1 (Pilot Readiness and
+Hardening). A limitation is in category 3 only when no Phase 3 acceptance criterion, accepted decision (P3-1 to P3-9) or security requirement that Phase 3 claims to
+meet depends on it, and when closing it needs something Phase 3 does not have (a KMS, a gateway, a second instance, real data). Where that is not true it is in category 2.
+
+| # | Limitation | Category | Status | Reason |
+|---|---|---|---|---|
+| SR-23 | Rule evaluation isolated from raw payloads by package boundary, not by the database | **2** | **CLOSED in the database** (V020), with a stated residual | P3-4 says "rule evaluation never reads raw payloads" and P3-AC-08 says payloads are inaccessible to evaluation code paths. A convention is not an access control |
+| SR-19 | Policy rollouts not in the hash-chained audit log | **2** | **CLOSED** (V021) | P3-8 says "an audited, versioned policy rollout". An insert-only table is a record, but it is outside the tamper-evident chain |
+| SR-20 | DNS rebinding between the destination check and the connection | 3 | OPEN, deployment prerequisite | The destination must already be on an operator-maintained allowlist (empty by default; plain-HTTP and loopback hosts are refused in production), so exploiting it needs an allowlisted host whose DNS the attacker controls. Closing it needs connection pinning or egress control (a proxy or network policy) that this deployment does not have. P3-7 and SEC-25 are met by the allowlist and the per-delivery resolution check, **but SSRF protection is not complete** and is not claimed to be |
+| SR-17 | Raw payloads sit outside Phase 2 erasure | 3 | OPEN | All Phase 3 data is synthetic; no Phase 3 criterion covers raw-payload erasure; P3-9 and SEC-72 make real-data erasure a pilot-readiness item. Closing it needs per-tenant or per-subject keys and a KMS |
+| SR-16 | One payload key reference for every tenant | 3 | OPEN | As SR-17: needs per-tenant keys from a KMS. Key versions and rotation are implemented and tested |
+| SR-28 | No real secrets manager or KMS | 3 | OPEN, deployment prerequisite | The `SecretProvider` interface, secret references, versions and rotation exist and are tested with a test double; the shipped provider reads configuration or the environment. A KMS-backed provider needs a real service. **Nothing here claims a KMS is integrated** |
+| SR-15 | No mutual TLS for inbound webhooks | 3 | OPEN, product-owner decision | SEC-23 requires signature verification **or** mTLS; HMAC with a timestamp window, replay bound and rate limit is implemented. mTLS is a gateway concern |
+| SR-21 | Webhook rate limiting is per instance | 3 | OPEN | One application instance; needs a shared limiter only with several |
+| SEC-31 | No external anchoring of the audit chain head | 3 | OPEN (Phase 2 accepted limit) | Needs customer-controlled storage |
+
+### 7.1 SR-23 closed: how, and what remains
+
+**Change (migration V020, `RawPayloadStore`, `DatabaseSecurityVerifier`).** The encrypted payload moved from `integration.raw_event` to `integration.raw_payload`.
+The application role (`continuum_app`), which every outbox handler and rule evaluation runs as, may INSERT a payload (ingestion, same transaction as the event) and has no
+SELECT privilege on it; PostgreSQL answers any read with `permission denied`. A new role, `continuum_payload`, can SELECT it one tenant at a time under the same tenant setting and
+row-level security, and has no other privilege on any table. It connects through its own pool, and `RawPayloadStore` is its only user, used by one repository. The payload
+columns no longer exist on the event table. Existing events were moved by the migration.
+
+**Proof (adversarial tests, raw SQL on real connections, `RawPayloadIsolationIT`).** The application role is refused SELECT, COUNT, UPDATE and DELETE on `raw_payload`; code running in an
+application transaction (the connection rule evaluation uses) is refused; the payload role sees only its tenant's rows, cannot read `memory.fact`, the outbox, the audit log, the
+event table or findings, and cannot write; the worker and provisioner roles are refused; the startup verifier refuses an application role that has been granted read access and a payload
+role that has gained any other privilege. Architecture rules and a source scan forbid any class outside `integration` from using `RawPayloadStore` or naming the payload pool.
+
+**Residual limitation, stated.** This is one JVM and one deployment. The database now refuses the application connection, but a hostile or careless change inside the
+`integration` module could still read payloads through the payload pool, and a change to the configuration could hand the payload credentials to other code. ArchUnit and the source
+scan catch the code case at build time; they are not a runtime control. A stronger separation (the payload reader as a separate process) is a Pilot Readiness decision.
+
+### 7.2 SR-19 closed: how, and what remains
+
+**Change (migration V021, `PolicyRolloutAuditHandler`).** `platform.roll_out_policy_template` now publishes `platform.policy.rolled_out` to the outbox in the same transaction as the new policy
+version; a handler records it as an audited command (`platform.policy.rollout.record`) by the tenant's system actor: rollout id, from and to versions, rules added, the operator and a hash of the
+reason (never the free text). A template rule gives the system actor the permission; a tenant created before it obtains it in the same new version the rollout creates.
+**Proof:** `PolicyRolloutAuditIT` (one record in the chain, by the system actor, the chain verifies, no duplicate on redelivery or on an idempotent repeat, and the pre-V021 tenant path).
+**Residual:** the audit record is written when the worker handles the event, not at the instant of the rollout (the insert-only table remains the immediate record), and a dead-lettered event would leave the
+chain without it; the dead-letter view shows it.
+
+### 7.3 Review of the security-relevant areas
+
+| Area | Finding | Evidence |
+|---|---|---|
+| Inbound webhook signature and replay | HMAC-SHA256 over `"<unix seconds>." + body`, constant-time comparison over every configured secret version, a 5-minute timestamp window that bounds replay, comparable work for unknown targets, every failure the same 401, rate limit 429. **No defect found** | `WebhookIngestionIT` (8) |
+| Tenant binding and authentication | The tenant comes from the token (API) or the registered route (webhook), never from the body; `tenantid` in the envelope is an assertion refused with `TENANT_MISMATCH` if different. **No defect found** | `EventIngestionIT`, `TenantIsolationApiIT` |
+| Connector scopes | Ingest scope **and** the source scope are both required; the token subject must be the registered actor of the source. **No defect found** | `EventIngestionIT` |
+| Destination allowlist and SSRF | Allowlist, HTTPS only, redirects not followed, loopback, private and link-local ranges refused at delivery by resolution. **Gap:** no connection pinning (SR-20) | `WebhookDeliveryIT` (8) |
+| Secret storage | No secret in source or in the database; references resolved by a `SecretProvider`; the production profile refuses start with insecure settings; the roles script uses placeholders. **Gap:** no KMS (SR-28) | `NoHardcodedSecretsTest`, `ProductionGuardsTest`, `ProductionJarIT` |
+| Encryption and key references | AES-256-GCM, a unique 96-bit nonce, additional data binds tenant, source and event, key reference and version stored. **Gap:** one key reference for all tenants (SR-16) | `PayloadCipherTest`, `EventIngestionIT` |
+| Audit integrity | Per-tenant hash chain, verifier detects edit, delete and reorder; now includes the policy rollout. **Gap:** no external anchor (SEC-31); truncation after the last record is not detectable and not claimed | `AuditIT` (18), `PolicyRolloutAuditIT` |
+| Policy versioning and rollout | Versioned, insert-only, never touches an earlier version, idempotent, one tenant at a time; **now audited in the chain** | `PolicyRolloutIT`, `PolicyRolloutAuditIT` |
+| Erasure boundaries | Fact content is tombstoned with structure retained and the erasure audited. **Gap:** raw payload ciphertext is outside erasure (SR-17) | `ErasureIT` |
+| Privilege model at startup | Application role: not superuser, no BYPASSRLS, owns nothing, RLS forced on every tenant table **including the integration and intelligence schemas (extended in this pass)**, no UPDATE, DELETE or TRUNCATE anywhere in those schemas, no read of payloads | `DatabaseSecurityIT`, `RawPayloadIsolationIT` |

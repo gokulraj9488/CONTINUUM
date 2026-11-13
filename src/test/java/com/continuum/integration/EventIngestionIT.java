@@ -85,6 +85,18 @@ class EventIngestionIT extends IntegrationFlowTest {
     var status = integration.status(admin, eventId);
     assertThat(status.status()).isEqualTo("NORMALISED");
     assertThat(status.factIds()).isNotEmpty();
+    assertThat(status.history().get(status.history().size() - 1).mappingVersion())
+        .as("the mapping version that produced the facts is recorded with the event")
+        .isNotBlank();
+    assertThat(
+            superuser()
+                .sql(
+                    "select count(*) from integration.event_fact_link where event_id = :e and mapping_version is not null")
+                .param("e", eventId)
+                .query(Long.class)
+                .single())
+        .as("every event-to-fact link records the mapping version")
+        .isEqualTo(status.factIds().size());
 
     UUID person = subjectOf(admin, status.factIds().get(0));
     var fact = queries.factDetail(admin, status.factIds().get(0)).fact();
@@ -94,6 +106,41 @@ class EventIngestionIT extends IntegrationFlowTest {
     assertThat(fact.actorId()).isEqualTo(hris.actor().actor().id());
     assertThat(entry(current(admin, person), "employment_status").effective().valueJson())
         .contains("ACTIVE");
+  }
+
+  @Test
+  void theEnvelopeCorrelationIdIsCarriedToTheStoredEventAndToTheOutbox() throws Exception {
+    TenantFixture t = newTenant();
+    Src hris = registerSource(t, "hris", "HRIS");
+    var body =
+        (tools.jackson.databind.node.ObjectNode)
+            JSON.readTree(
+                envelope(
+                    hris,
+                    "person.employment.started",
+                    "evt-corr",
+                    T,
+                    started("E-corr", "Corr Person", null)));
+    body.put("correlationid", "corr-test-123");
+    Response r = send(hris, body.toString());
+    assertThat(r.status()).isEqualTo(202);
+    UUID eventId = eventIdOf(r);
+    assertThat(
+            superuser()
+                .sql("select correlation_id from integration.raw_event where event_id = :e")
+                .param("e", eventId)
+                .query(String.class)
+                .single())
+        .isEqualTo("corr-test-123");
+    assertThat(
+            superuser()
+                .sql(
+                    "select count(*) from platform.outbox where tenant_id = :t and correlation_id = 'corr-test-123'")
+                .param("t", t.id())
+                .query(Long.class)
+                .single())
+        .as("the outbox rows of the accepted event carry the correlation id")
+        .isGreaterThan(0);
   }
 
   @Test
