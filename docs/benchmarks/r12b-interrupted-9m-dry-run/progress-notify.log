@@ -1,0 +1,6 @@
+2026-11-13 14:31:15 IST HOURLY phase=PREPARING (history REUSED, not loaded: re-deriving generator expectations and verifying the stored history) errors=0
+2026-11-13 14:32:19 IST EVENT: HISTORY LOAD FINISHED phase=DRY-RUN slices=0/360 errors=0
+2026-11-13 14:32:28 IST EVENT: DRY-RUN STARTED phase=DRY-RUN slices=0/360 errors=0
+2026-11-13 15:31:22 IST HOURLY phase=DRY-RUN slices=140/360 (38.9%) evals=1,511,743 eta~1 h 36 min errors=0
+2026-11-13 16:32:06 IST HOURLY phase=DRY-RUN slices=240/360 (66.7%) evals=2,980,883 eta~1 h 08 min errors=0
+2026-11-13 16:37:50 IST EVENT: BENCHMARK FAILED OR STOPPED (build not successful or process gone) phase=FINISHED (FAILURE) slices=240/360 (66.7%) evals=2,980,883 eta~1 h 08 min errors=89

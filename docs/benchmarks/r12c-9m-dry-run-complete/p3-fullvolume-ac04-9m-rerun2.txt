@@ -1,0 +1,15 @@
+## P3-AC-04 full-volume dry-run: 9000000 events over 90 days
+Date: 2026-11-13T11:15:11.212997800Z   JVM max heap: 1886 MB
+REUSING an already loaded history (BENCH_EXTERNAL_DB_URL): the generator re-derives its expectations from the seed and writes nothing
+Expectations re-derived in 37.8 s (no rows written)
+Stored history: 14073562 facts, 1326275 entities, 5273846 supersessions; generator expects 14073562, 1326275 and 5273846; database size 9.27 GB
+Dry-run of R-ACCESS-001 version 2 over [2026-08-03T00:00:00Z, 2026-11-01T00:00:00Z): 360 slices of 6 h, 24 at a time
+Dry-run finished in 8291.3 s (2.30 h): 5672620 trigger facts, 5448336 evaluations (657.1 per second, 1.52 ms each), outcomes {"INDETERMINATE":0,"MATCH":235309,"NO_MATCH":5213027}
+Would create 235306 findings; 0 already live; unknowns {"NO_ASSET_LINKED":64421,"NO_CONTROL_LINKED":64421,"NO_OBLIGATION_LINKED":64421,"NO_RISK_LINKED":64421}; truncated=false
+JVM heap in use at the end: 367 MB of 1886 MB
+Live state before -> after: facts 14073562 -> 14073562, derived conclusions 0 -> 0, findings 0 -> 0, finding versions 0 -> 0, outbox rows 0 -> 0; audit records 357 -> 719 (362 dry-run commands expected)
+Independent oracle (generator's own knowledge of 400 terminations): 400 agree, 0 disagree []
+Generator expectation (terminations recorded inside the window whose account was still enabled when the termination was recorded): 235304; terminations the generator placed BEFORE the window start (not inputs to this dry-run): 780; the dry-run would create 235306 findings
+Discrepancies: expected but not matched = 0, matched but not expected = 2; explained by a flip within seconds of the termination or of the window start (ordering decided by random recording lag) = 2; UNEXPLAINED = 0
+Determinism over the first day (35466 evaluations): 6 h slices x24 == 4 h slices x3: true; == single-transaction dry-run: true
+Resource note: database size after the run 9.50 GB

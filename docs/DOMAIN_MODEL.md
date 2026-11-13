@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | DOMAIN_MODEL.md |
-| Status | Specification v0.4.0: Phase 3 implemented; acceptance criteria P3-AC-04 PARTIAL and P3-AC-09 NOT VERIFIED; Phase 2 conditionally accepted; D-7 open |
+| Status | Specification v0.4.0: Phase 3 implemented; P3-AC-04 COMPLETE (9M dry-run, run R12-C); P3-AC-09 NOT VERIFIED; not accepted; Phase 2 conditionally accepted; D-7 open |
 | Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) |

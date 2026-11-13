@@ -1,0 +1,6 @@
+samples 247, 16:44:42 to 19:13:04; benchmark JVM pid 16156
+Docker VM (PostgreSQL) CPU, percent of one core (12 logical CPUs): mean 895, p95 1015, max 1064 percent
+Docker VM memory used: mean 492, p95 578, max 606 MB of 3411
+Docker VM load average (1 min): mean 21, p95 26, max 36 
+Benchmark JVM CPU, percent of one core: mean 126, p95 247, max 267 percent
+Benchmark JVM working set: mean 298, p95 416, max 445 MB

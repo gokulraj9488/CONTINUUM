@@ -1,0 +1,7 @@
+2026-11-13 16:46:11 IST HOURLY phase=PREPARING (history REUSED, not loaded: re-deriving generator expectations and verifying the stored history) errors=0
+2026-11-13 16:46:52 IST EVENT: HISTORY LOAD FINISHED phase=PREPARING (history REUSED, not loaded: re-deriving generator expectations and verifying the stored history) errors=0
+2026-11-13 16:48:01 IST EVENT: DRY-RUN STARTED phase=DRY-RUN slices=0/360 errors=0
+2026-11-13 17:46:29 IST HOURLY phase=DRY-RUN slices=200/360 (55.6%) evals=2,440,032 eta~0 h 41 min errors=0
+2026-11-13 18:47:03 IST HOURLY phase=DRY-RUN slices=320/360 (88.9%) evals=4,666,457 eta~0 h 19 min errors=0
+2026-11-13 19:06:06 IST EVENT: DRY-RUN FINISHED (assertions still running) phase=FINISHED (see log) slices=360/360 (100.0%) evals=5,448,336 eta~0 h 00 min errors=0
+2026-11-13 19:13:45 IST EVENT: BENCHMARK COMPLETE (build SUCCESS; verify every assertion) phase=FINISHED (SUCCESS) slices=6/360 (1.7%) evals=35,466 eta~unknown errors=0

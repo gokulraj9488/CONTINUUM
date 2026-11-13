@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document | PHASE3_FUTURE_PERFORMANCE_TASK.md |
-| Status | **Not started. Scoped only.** Nothing in this task was implemented in the Phase 3 closure, and the evaluation read path is unchanged |
-| Blocks | P3-AC-04 (the full 9,000,000-event dry-run). Does not block P3-AC-02, which is about ingestion and live evaluation |
+| Status | **Partly implemented in the completion pass (candidates A and D); candidates B, C and E not implemented.** The original text below is retained as written when the task was scoped; section 5 records what was done and measured |
+| Blocks | Formerly P3-AC-04. After the completion pass it no longer blocks; see section 5 and the test report section 6.12. Does not block P3-AC-02, which is about ingestion and live evaluation |
 | Evidence | [benchmarks/r8-fullvolume-9m-stopped.txt](benchmarks/r8-fullvolume-9m-stopped.txt), [benchmarks/r8-fullvolume-9m-progress.txt](benchmarks/r8-fullvolume-9m-progress.txt), [benchmarks/r8-fullvolume-9m-resources.txt](benchmarks/r8-fullvolume-9m-resources.txt) |
 
 ## 1. Problem, as measured
@@ -56,3 +56,18 @@ Reload of the 9M history takes about 1.9 hours (6,893 s) and is part of the cost
 ## 4. Out of scope for this task
 
 The ingestion path (P3-AC-02), connectors, the rule language, the finding model and any Phase 4 work.
+
+## 5. Status after the completion pass
+
+| Candidate | Status |
+|---|---|
+| A. predicate filter on the point-in-time read | **Implemented** (`Snapshot.entries(entity, incoming, predicate)`, `FactRepository.pointInTime(..., predicate)`; `PredicateReadEquivalenceIT` proves it identical to the unrestricted read). On 1M events the fact reads returned 95.6 percent fewer rows and used 63 percent less database time |
+| D. index on `(tenant_id, object_entity_id, predicate)` | **Implemented** (migration V019, replacing `fact_by_object`) |
+| B. supersession visibility without per-row sub-selects | Not implemented. The sub-selects now run on a handful of rows. Remains available if a larger hub shows them again |
+| C. shared hub reads between evaluations | Not implemented |
+| E. smaller granularity or a larger machine | Not used |
+| Refinement found while measuring | Restrict only *incoming* reads (the unbounded ones) and skip the per-read entity-existence check: the predicate-specific reads added 22 percent more round trips at 1M, and 1M runs are bound by round trips to the database container. Not implemented; recorded here |
+
+Result at 9,000,000 events: see test report section 6.12. A defect was also found and fixed on the way (an incoming read of a many-valued relationship collapsed different subjects into one entry).
+
+Durable checkpointing of a long dry-run is a separate follow-up task: [PHASE3_FUTURE_DRYRUN_CHECKPOINTING_TASK.md](PHASE3_FUTURE_DRYRUN_CHECKPOINTING_TASK.md).

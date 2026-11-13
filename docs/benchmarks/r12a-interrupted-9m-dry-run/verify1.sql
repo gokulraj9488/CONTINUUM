@@ -1,0 +1,14 @@
+select 'database_size_gb', round(pg_database_size('continuum')/1e9,2);
+select 'tenants_with_facts', count(distinct tenant_id) from memory.fact;
+select 'facts', count(*) from memory.fact;
+select 'derived_facts', count(*) from memory.fact where basis='DERIVED';
+select 'entities', count(*) from memory.entity;
+select 'persons', count(*) from memory.entity where entity_type='PERSON';
+select 'supersessions', count(*) from memory.fact_supersession;
+select 'live_findings', count(*) from intelligence.finding;
+select 'finding_versions', count(*) from intelligence.finding_version;
+select 'outbox_rows', count(*) from platform.outbox;
+select 'audit_records', count(*) from platform.audit_record;
+select 'runs', count(*) from intelligence.run;
+select 'evaluations_total', count(*) from intelligence.evaluation;
+select 'rule_versions', rule_key||' v'||version from intelligence.rule_version order by 1;

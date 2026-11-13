@@ -1,10 +1,10 @@
 # Changelog
 
 All notable changes to CONTINUUM. Dates are in ISO format. This project has no released version yet; Phase 2 is
-conditionally accepted and Phase 3 is implemented with two criteria not closed. Section versions below are **specification** versions; the build version in
+conditionally accepted and Phase 3 is implemented with one criterion (P3-AC-09) not verified and approvals outstanding. Section versions below are **specification** versions; the build version in
 `pom.xml` (0.1.0-SNAPSHOT) is separate.
 
-## [0.4.0] - 2026-11-12 - Phase 3: Continuous Change Intelligence (implemented; P3-AC-04 partial, P3-AC-09 not verified)
+## [0.4.0] - 2026-11-12 - Phase 3: Continuous Change Intelligence (implemented; P3-AC-09 not verified; not accepted)
 
 ### Added
 - **Event ingestion:** CloudEvents-compatible canonical envelope with strict validation and compatibility rules; source
@@ -27,13 +27,14 @@ conditionally accepted and Phase 3 is implemented with two criteria not closed. 
 - **Outbound finding webhooks:** HMAC signing, destination allowlist, SSRF protection, retry with backoff, idempotent delivery.
 - **Platform:** `memory.fact.recorded` events; `integration_admin`; 42 new policy template rules; audited policy rollout for
   existing tenants; outbox worker drains a backlog; handlers can act as the system actor.
-- **Migrations V011 to V018.** 24 new API operations (42 total); the 13 Phase 2 paths and schemas are unchanged.
-- **Tests and tooling:** ArchUnit rules for the new modules (22 in all), a raw-payload source scan, contract tests for all
+- **Migrations V011 to V021.** V019 replaces `fact_by_object` with `(tenant_id, object_entity_id, predicate)`; V020 moves the encrypted raw payload to `integration.raw_payload`, readable only by a new database role `continuum_payload` (**re-run `ops/db/00-roles.sql` with the new `__PAYLOAD_PASSWORD__` placeholder on an existing database before upgrading**; new settings `continuum.database.payload.*`); V021 publishes `platform.policy.rolled_out` so a policy rollout is a record in the hash-chained audit log. 24 new API operations (42 total); the 13 Phase 2 paths and schemas are unchanged.
+- **Tests and tooling:** ArchUnit rules for the new modules (24 in all; 426 tests in the final build), a raw-payload source scan, contract tests for all
   42 operations, cross-tenant cases for every new endpoint, an ingestion benchmark harness.
 - **Documents:** Phase 3 plan, implementation, database design, security review, test report, acceptance report, rule
   authoring guide, usability session procedure; ADR-017, ADR-018, ADR-019.
 
 ### Changed
+- **Completion pass:** evaluation reads ask for one predicate (`Snapshot.entries(entity, incoming, predicate)`, `MemoryQueryService.queryWithinCommand`, `FactRepository.pointInTime`), proven identical to the unrestricted read (`PredicateReadEquivalenceIT`); the full 9,000,000-event dry-run completes (run R12-C, 360 slices, every assertion). **Fixed:** an incoming read of a many-valued relationship collapsed different subjects into one entry; the envelope's `correlationid` did not reach the outbox rows. Raw payloads can no longer be read by the application database role. The benchmark harness can attach to an already loaded history (`BENCH_EXTERNAL_DB_URL`).
 - The outbox worker keeps claiming batches while a full batch is returned (it previously did one batch per interval).
 - Acceptance closure: the outbox worker processes a claimed batch with tenant affinity (`continuum.outbox.parallelism`, default 6 in `application.yml`); pools are 20 (application) and 8 (worker), with two idle connections; `ReplayService.dryRunSliced` (audited start, per-slice and finish commands; the API dry-run is unchanged); a bulk change-history loader and a full-volume benchmark (tagged, outside the normal build); a hosted P3-AC-09 session environment (`usability` profile). Tests: 406 (175 unit, 231 integration).
 - `ContinuumAuthentication` carries token scopes; `EntityService`, `FactCommandService` and `MemoryQueryService` gained
@@ -41,8 +42,7 @@ conditionally accepted and Phase 3 is implemented with two criteria not closed. 
 
 ### Known limitations
 See [docs/PHASE3_SECURITY_REVIEW.md](docs/PHASE3_SECURITY_REVIEW.md) and [docs/PHASE3_ACCEPTANCE_REPORT.md](docs/PHASE3_ACCEPTANCE_REPORT.md):
-raw payloads are outside erasure; no secrets manager; entitlement revocation unsupported; the 90-day, 9-million-event
-dry-run was started and stopped at 180 of 360 slices (P3-AC-04 PARTIAL; see docs/PHASE3_FUTURE_PERFORMANCE_TASK.md); the rule-authoring usability session has not been held (P3-AC-09 NOT VERIFIED); no real connectors.
+raw payloads are outside erasure and share one key reference; no secrets manager or KMS; the payload and application pools share one JVM; entitlement revocation unsupported; the rule-authoring usability session has not been held (P3-AC-09 NOT VERIFIED); a dry-run does not checkpoint (an interruption restarts it; follow-up task recorded); the connector contract v1 is proposed for freeze and not frozen; no real connectors.
 
 ## [0.3.0] - 2026-11-12 - Phase 2: Persistent Memory Core and Platform (implemented, awaiting acceptance)
 

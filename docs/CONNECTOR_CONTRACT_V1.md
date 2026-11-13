@@ -119,7 +119,7 @@ attempts becomes a **dead letter**. The status endpoint reports `RECEIVED`, `NOR
 
 ## 9. Contract test evidence
 
-The classes below are in the committed test suite and were part of the final `mvn -B clean verify` recorded in [PHASE3_TEST_REPORT.md](PHASE3_TEST_REPORT.md). Their assertions are what this document states.
+The classes below are in the committed test suite and were part of the final `mvn -B clean verify` recorded in [PHASE3_TEST_REPORT.md](PHASE3_TEST_REPORT.md) (426 tests, 2026-11-13 19:29). Their assertions are what this document states.
 
 | Class | What it establishes |
 |---|---|

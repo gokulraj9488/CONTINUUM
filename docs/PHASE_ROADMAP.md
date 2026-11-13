@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | PHASE_ROADMAP.md |
-| Status | Specification v0.4.0: Phase 3 implemented; P3-AC-04 PARTIAL, P3-AC-09 NOT VERIFIED (P3-AC-02 COMPLETE with stated limits); Phase 2 conditionally accepted; D-7 open |
+| Status | Specification v0.4.0: Phase 3 implemented; P3-AC-04 COMPLETE (9M dry-run, run R12-C), P3-AC-08 database-enforced, P3-AC-09 NOT VERIFIED (P3-AC-02 COMPLETE with stated limits); Phase 2 conditionally accepted; D-7 open |
 | Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md), [MASTER_PRODUCT_SPEC.md](MASTER_PRODUCT_SPEC.md) |
@@ -89,7 +89,7 @@ gantt
 
 ## Phase 3 — Continuous Change Intelligence
 
-**Status (Phase 3 built, NOT ready for acceptance).** Implemented and verified (406 tests passing, SpotBugs 0); see [PHASE3_ACCEPTANCE_REPORT.md](PHASE3_ACCEPTANCE_REPORT.md). The criteria below are unchanged. Evidence status: P3-AC-01, 03, 05, 06, 07, 08 COMPLETE; **P3-AC-02 COMPLETE with stated limits** (one hour, 10 tenants at the NFR-06 rate, p95 event-to-finding 0.47 s with the tenant-affine parallel worker; one machine, no 24-hour soak); **P3-AC-04 PARTIAL** (mechanism proven; the 9,000,000-event history was loaded and the dry-run was stopped at 180 of 360 slices because the evaluation read path degrades with hub fan-in; scoped in PHASE3_FUTURE_PERFORMANCE_TASK.md); **P3-AC-09 NOT VERIFIED** (no usability session held). Exit gate and D-7 remain with the product owner. Phase 4 has not been started.
+**Status (Phase 3 built, NOT ready for acceptance).** Implemented and verified (426 tests passing in the final build, SpotBugs 0, 24 ArchUnit rules); see [PHASE3_ACCEPTANCE_REPORT.md](PHASE3_ACCEPTANCE_REPORT.md). The criteria below are unchanged. Evidence status: P3-AC-01, 03, 05, 06, 07 COMPLETE; **P3-AC-02 COMPLETE with stated limits** (one hour, 10 tenants at the NFR-06 rate, p95 event-to-finding 0.47 s; one machine, no 24-hour soak); **P3-AC-04 COMPLETE** (the full 9,000,000-event, 360-slice dry-run passed every assertion in run R12-C: oracle 400 of 400, zero unexplained discrepancies, deterministic, zero live mutation; two earlier 9M dry-runs were interrupted by an infrastructure failure and are preserved as such); **P3-AC-08 COMPLETE, enforced by the database** (migration V020; residual: one JVM); **P3-AC-09 NOT VERIFIED** (no usability session held; none simulated). The exit gate is not met: P3-AC-09, the connector contract freeze (proposed in CONNECTOR_CONTRACT_V1.md, not frozen) and approval. D-7, ADR-019, CC-1 and CC-2 remain with the product owner. Phase 4 has not been started.
 
 **Objective.** Events flow from synthetic connectors through normalisation into memory; deterministic rules produce findings with evidence and freshness policies, with replay and dry-run; detection is entirely AI-independent; no investigations yet.
 

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | PHASE3_TEST_REPORT.md |
-| Status | Records commands that were executed and their actual results |
+| Status | Records commands that were executed and their actual results. Updated in the completion pass (sections 2 to 4, 6.12, 7 to 9); section 6.11 is retained as the historical record |
 | Related | [PHASE3_ACCEPTANCE_REPORT.md](PHASE3_ACCEPTANCE_REPORT.md), [PHASE3_SECURITY_REVIEW.md](PHASE3_SECURITY_REVIEW.md), [PHASE2_TEST_REPORT.md](PHASE2_TEST_REPORT.md) |
 
 Every number here was produced by a command run on the machine described below and copied from its output. Nothing is
@@ -27,7 +27,8 @@ estimated unless it is labelled **ARITHMETIC, NOT MEASURED**. Where something wa
 
 | # | Command | Result |
 |---|---|---|
-| 1 | `mvn -B clean verify` (JDK 21, Docker running; full build: compile, unit tests, Spotless check, SpotBugs, packaging, integration tests). **Run once, at the end of the acceptance closure, on the committed code with no source change since the parallel worker and sliced dry-run commits** | **BUILD SUCCESS**, 8 min 56 s, finished 2026-11-13 08:39 (+05:30). Unit and architecture tests: **175 run, 0 failures, 0 errors, 0 skipped**. Integration tests: **231 run, 0 failures, 0 errors, 0 skipped**. **Total 406 tests.** ArchUnit: 22 rules passing. SpotBugs: **BugInstance size is 0**. Spotless check passed |
+| 1 | `mvn -B clean verify` (JDK 21, Docker running; full build: compile, unit tests, Spotless check, SpotBugs, packaging, integration tests). **Run once, on the committed code of the completion branch (`phase3-completion`, after the benchmark runs, on an idle machine), with no source change after it; only documentation changed afterwards** | **BUILD SUCCESS**, 11 min 41 s, finished 2026-11-13 19:29 (+05:30). Unit and architecture tests: **178 run, 0 failures, 0 errors, 0 skipped**. Integration tests: **248 run, 0 failures, 0 errors, 0 skipped**. **Total 426 tests** (406 at the start of the completion pass, 20 added). ArchUnit: **24 rules passing**. SpotBugs: **BugInstance size is 0**. Spotless check passed (225 files clean) |
+| 1a | `FullVolumeDryRunIT` at 200,000, 1,000,000 and 9,000,000 events on the optimised code (`-Pbenchmark`, frozen copy of the working tree, one at a time) | 200,000: PASS; 1,000,000 (corrected oracle): PASS; **9,000,000: run R12-A interrupted (infrastructure), run R12-B interrupted (infrastructure), run R12-C PASS, 360 of 360 slices, every assertion**. Section 6.12 and `docs/benchmarks/r12*` |
 | 2 | `mvn -B -o -q spotless:apply` (before the build) | Applied; no remaining formatting differences |
 | 3 | `mvn -B verify -Pbenchmark -Dbench.phases=... -Dbench.tenants=... -Dbench.worker=drain` (four runs plus the round-trip probe, from a frozen copy of the project, one at a time) | Outputs in section 6 and under `docs/benchmarks/`; the benchmark is tagged and excluded from the normal build |
 | 4 | `python tools/test_summary.py` (earlier build); the final tables in sections 3 and 4 were produced from the per-class lines of `scan-output/verify-final.log` | Totals above |
@@ -43,70 +44,74 @@ stands). SpotBugs runs on main code only.
 
 | Class | Tests | Failures | Errors | Skipped | Time (s) |
 |---|---:|---:|---:|---:|---:|
-| ArchitectureTest | 22 | 0 | 0 | 0 | 3.3 |
-| NoHardcodedSecretsTest | 5 | 0 | 0 | 0 | 0.1 |
-| NoMutationSqlTest | 2 | 0 | 0 | 0 | 0.1 |
-| NoRawPayloadAccessInIntelligenceTest | 2 | 0 | 0 | 0 | 0.0 |
-| integration.PayloadCipherTest | 6 | 0 | 0 | 0 | 0.3 |
-| intelligence.RuleEvaluatorTest | 14 | 0 | 0 | 0 | 0.6 |
+| ArchitectureTest | 24 | 0 | 0 | 0 | 5.0 |
+| NoHardcodedSecretsTest | 5 | 0 | 0 | 0 | 0.4 |
+| NoMutationSqlTest | 2 | 0 | 0 | 0 | 0.2 |
+| NoRawPayloadAccessInIntelligenceTest | 3 | 0 | 0 | 0 | 0.2 |
+| integration.PayloadCipherTest | 6 | 0 | 0 | 0 | 0.4 |
+| intelligence.RuleEvaluatorTest | 14 | 0 | 0 | 0 | 1.0 |
 | intelligence.RuleParserTest | 14 | 0 | 0 | 0 | 0.1 |
 | memory.MatchClassifierTest | 7 | 0 | 0 | 0 | 0.0 |
 | memory.app.ValueCodecTest | 3 | 0 | 0 | 0 | 0.0 |
 | memory.domain.FactContentHashTest | 3 | 0 | 0 | 0 | 0.0 |
-| memory.domain.FactResolverTest | 11 | 0 | 0 | 0 | 0.0 |
+| memory.domain.FactResolverTest | 11 | 0 | 0 | 0 | 0.1 |
 | memory.domain.PrecedenceRuleTest | 37 | 0 | 0 | 0 | 0.1 |
 | memory.domain.ValidPeriodTest | 6 | 0 | 0 | 0 | 0.0 |
-| platform.ProductionGuardsTest | 6 | 0 | 0 | 0 | 0.7 |
+| platform.ProductionGuardsTest | 6 | 0 | 0 | 0 | 1.0 |
 | platform.audit.internal.AuditHasherTest | 5 | 0 | 0 | 0 | 0.0 |
-| platform.audit.internal.CanonicalJsonTest | 7 | 0 | 0 | 0 | 0.1 |
-| platform.authz.internal.PolicyEvaluatorTest | 11 | 0 | 0 | 0 | 0.1 |
+| platform.audit.internal.CanonicalJsonTest | 7 | 0 | 0 | 0 | 0.0 |
+| platform.authz.internal.PolicyEvaluatorTest | 11 | 0 | 0 | 0 | 0.0 |
 | platform.config.ContinuumPropertiesTest | 5 | 0 | 0 | 0 | 0.7 |
 | platform.security.LogSanitiserTest | 3 | 0 | 0 | 0 | 0.0 |
-| platform.security.ProductionJwtDecoderTest | 6 | 0 | 0 | 0 | 3.4 |
-| **Total** | **175** | **0** | **0** | **0** | **9.9** |
+| platform.security.ProductionJwtDecoderTest | 6 | 0 | 0 | 0 | 3.6 |
+| **Total** | **178** | **0** | **0** | **0** | **12.9** |
 
 ## 4. Integration tests on real PostgreSQL
 
 | Class | Tests | Failures | Errors | Skipped | Time (s) |
 |---|---:|---:|---:|---:|---:|
-| integration.ConcurrentIngestionIT | 2 | 0 | 0 | 0 | 48.2 |
-| integration.ConnectorIT | 6 | 0 | 0 | 0 | 15.1 |
-| integration.EventIngestionIT | 17 | 0 | 0 | 0 | 8.8 |
-| integration.PipelineSecurityIT | 3 | 0 | 0 | 0 | 2.0 |
-| integration.WebhookIngestionIT | 8 | 0 | 0 | 0 | 8.3 |
-| intelligence.BuiltInRulesIT | 5 | 0 | 0 | 0 | 4.7 |
-| intelligence.ReplayIT | 5 | 0 | 0 | 0 | 5.8 |
+| integration.ConcurrentIngestionIT | 2 | 0 | 0 | 0 | 51.9 |
+| integration.ConnectorIT | 6 | 0 | 0 | 0 | 10.6 |
+| integration.EventIngestionIT | 18 | 0 | 0 | 0 | 8.5 |
+| integration.PipelineSecurityIT | 3 | 0 | 0 | 0 | 2.7 |
+| integration.RawPayloadIsolationIT | 8 | 0 | 0 | 0 | 1.5 |
+| integration.WebhookIngestionIT | 8 | 0 | 0 | 0 | 10.8 |
+| intelligence.BuiltInRulesIT | 5 | 0 | 0 | 0 | 6.4 |
+| intelligence.PredicateReadEquivalenceIT | 4 | 0 | 0 | 0 | 73.7 |
+| intelligence.ReplayIT | 5 | 0 | 0 | 0 | 26.1 |
 | intelligence.SignatureScenarioIT | 6 | 0 | 0 | 0 | 9.4 |
-| intelligence.WebhookDeliveryIT | 8 | 0 | 0 | 0 | 10.3 |
-| memory.BitemporalQueryIT | 12 | 0 | 0 | 0 | 2.2 |
-| memory.BitemporalReferenceModelIT | 2 | 0 | 0 | 0 | 225.5 |
-| memory.ErasureIT | 13 | 0 | 0 | 0 | 5.9 |
-| memory.FactWriteIT | 29 | 0 | 0 | 0 | 7.9 |
-| memory.ImmutabilityIT | 9 | 0 | 0 | 0 | 2.6 |
-| memory.StalenessIT | 7 | 0 | 0 | 0 | 34.6 |
-| platform.ApiIT | 15 | 0 | 0 | 0 | 2.6 |
-| platform.AuditIT | 18 | 0 | 0 | 0 | 15.6 |
-| platform.DatabaseSecurityIT | 6 | 0 | 0 | 0 | 3.0 |
+| intelligence.WebhookDeliveryIT | 8 | 0 | 0 | 0 | 13.1 |
+| memory.BitemporalQueryIT | 12 | 0 | 0 | 0 | 2.6 |
+| memory.BitemporalReferenceModelIT | 2 | 0 | 0 | 0 | 251.2 |
+| memory.ErasureIT | 13 | 0 | 0 | 0 | 8.0 |
+| memory.FactEventsOutboxIT | 2 | 0 | 0 | 0 | 0.4 |
+| memory.FactWriteIT | 29 | 0 | 0 | 0 | 9.4 |
+| memory.ImmutabilityIT | 9 | 0 | 0 | 0 | 3.0 |
+| memory.StalenessIT | 7 | 0 | 0 | 0 | 40.6 |
+| platform.ApiIT | 15 | 0 | 0 | 0 | 4.0 |
+| platform.AuditIT | 18 | 0 | 0 | 0 | 19.2 |
+| platform.DatabaseSecurityIT | 6 | 0 | 0 | 0 | 4.0 |
 | platform.MigrationAndPrivilegeIT | 3 | 0 | 0 | 0 | 0.1 |
-| platform.OpenApiContractIT | 4 | 0 | 0 | 0 | 9.1 |
-| platform.OutboxDrainIT | 1 | 0 | 0 | 0 | 2.7 |
-| platform.OutboxIT | 16 | 0 | 0 | 0 | 3.0 |
-| platform.OutboxParallelIT | 1 | 0 | 0 | 0 | 2.8 |
-| platform.PolicyRolloutIT | 6 | 0 | 0 | 0 | 1.0 |
-| platform.ProductionAudienceJarIT | 3 | 0 | 0 | 0 | 23.3 |
-| platform.ProductionJarIT | 1 | 0 | 0 | 0 | 8.7 |
-| platform.ProvisioningIT | 7 | 0 | 0 | 0 | 0.6 |
-| platform.TenantIsolationApiIT | 2 | 0 | 0 | 0 | 7.8 |
+| platform.OpenApiContractIT | 4 | 0 | 0 | 0 | 11.3 |
+| platform.OutboxDrainIT | 1 | 0 | 0 | 0 | 3.7 |
+| platform.OutboxIT | 16 | 0 | 0 | 0 | 3.5 |
+| platform.OutboxParallelIT | 1 | 0 | 0 | 0 | 4.1 |
+| platform.PolicyRolloutAuditIT | 2 | 0 | 0 | 0 | 0.6 |
+| platform.PolicyRolloutIT | 6 | 0 | 0 | 0 | 1.7 |
+| platform.ProductionAudienceJarIT | 3 | 0 | 0 | 0 | 25.3 |
+| platform.ProductionJarIT | 1 | 0 | 0 | 0 | 8.8 |
+| platform.ProvisioningIT | 7 | 0 | 0 | 0 | 0.7 |
+| platform.TenantIsolationApiIT | 2 | 0 | 0 | 0 | 8.0 |
 | platform.TenantIsolationIT | 16 | 0 | 0 | 0 | 3.9 |
-| **Total** | **231** | **0** | **0** | **0** | **475.4** |
+| **Total** | **248** | **0** | **0** | **0** | **628.9** |
 
-All reports: **406 tests (175 unit and architecture, 231 integration), 0 failed or errored.**
+All reports: **426 tests (178 unit and architecture, 248 integration), 0 failed or errored.**
 
 ### 4.1 What the new test classes prove
 
 | Class (tests) | Proves |
 |---|---|
-| `EventIngestionIT` (17) | Encrypted at rest with a 96-bit nonce and key reference; provenance (source, actor, record reference); duplicates and conflicting keys; tenant taken from the token only; connector scopes and the registered-actor rule; forged, expired and missing tokens stored nothing; suspended sources; ten refusal codes recorded without payload; exact, strong and ambiguous identity matches; late events; entitlement revocation as a permanent failure; transient failure, retry, recovery and dead letters; raw payload access by role with every attempt audited; concurrent identical delivery yields one event |
+| `EventIngestionIT` (18) | Encrypted at rest with a 96-bit nonce and key reference; provenance (source, actor, record reference); duplicates and conflicting keys; tenant taken from the token only; connector scopes and the registered-actor rule; forged, expired and missing tokens stored nothing; suspended sources; ten refusal codes recorded without payload; exact, strong and ambiguous identity matches; late events; entitlement revocation as a permanent failure; transient failure, retry, recovery and dead letters; raw payload access by role with every attempt audited; concurrent identical delivery yields one event |
 | `WebhookIngestionIT` (8) | HMAC acceptance; bad signature, tampered body, stale and future timestamps, unknown tenant and source, and suspended source are indistinguishable 401s with nothing stored; a bearer token is no substitute; another tenant's secret fails; in-window replay is a duplicate and out-of-window is refused; rotation without downtime; no sending for another source; rate limiting |
 | `SignatureScenarioIT` (6) | The signature scenario end to end through HTTP and the outbox: finding with event, facts, paths, rule version, unknowns and freshness; duplicate and repeated terminations create one finding; stale observation adds a freshness statement; clearing is never "resolved"; recurrence is a new linked episode; missing governance links become explicit unknowns |
 | `BuiltInRulesIT` (5) | The other four rules; delayed time-based evaluation without any event; rule versioning and activation |
@@ -118,11 +123,15 @@ All reports: **406 tests (175 unit and architecture, 231 integration), 0 failed 
 | `PipelineSecurityIT` (3) | Audit chain valid across the pipeline; no personal content in audit or logs; no key, secret, token or payload in the logs; no readable name in the outbox, audit, processing log or rejections |
 | `PolicyRolloutIT` (6) | Versioned, idempotent, recorded rollout; earlier versions untouched; other tenants unaffected; the application role cannot run it; a rolled-out permission takes effect on the next request |
 | `OutboxDrainIT` (1) | A backlog is cleared without waiting a poll interval per batch |
-| `TenantIsolationApiIT`, `OpenApiContractIT`, `MigrationAndPrivilegeIT`, `ProvisioningIT` | Extended, not relaxed (section 8) |
+| `RawPayloadIsolationIT` (8) | **P3-AC-08, at the database.** With raw SQL on real connections: the application role is refused SELECT, COUNT, UPDATE and DELETE on `integration.raw_payload`; the payload role reads only its tenant's rows and has no other privilege; the worker and provisioner roles are refused; rule versions, evaluations and findings cannot be changed by the application role; the startup verifier refuses a drifted privilege model |
+| `PredicateReadEquivalenceIT` (4) | The predicate read returns exactly what the unrestricted read returns, for every entity, direction, valid time, known time and predicate (more than 1,000 comparisons) on a hub of 41 and 401 grants, with supersessions, an ended and a late control, and a second tenant; the stored rule gives identical outcome, hash, cited facts and trace; the restricted read uses the new index and examines 3 index entries |
+| `PolicyRolloutAuditIT` (2) | A rollout is a record in the hash-chained audit log (operator, versions, rules added, SHA-256 of the reason) and the chain verifies |
+| `FactEventsOutboxIT` (2) | `fact.recorded` and `fact.superseded` are in the outbox keyed by the fact; a failed write leaves neither the fact nor an event |
+| `TenantIsolationApiIT`, `OpenApiContractIT`, `MigrationAndPrivilegeIT` (now 001 to 021), `ProvisioningIT` (81 template rules) | Extended, not relaxed (section 8) |
 
 New unit tests: `EnvelopeParser` and `PayloadCipherTest` (6), `MatchClassifierTest` (7), `RuleParserTest` (14, including that every
 complete rule in the authoring guide parses), `RuleEvaluatorTest` (14), `ProductionGuardsTest` (6),
-`NoRawPayloadAccessInIntelligenceTest` (2), and ten new `ArchitectureTest` rules.
+`NoRawPayloadAccessInIntelligenceTest` (3), twelve new `ArchitectureTest` rules (24 in all).
 
 ## 5. Evidence printed by the tests
 
@@ -309,7 +318,7 @@ tenant context under parallelism are also asserted by `OutboxParallelIT` (4 tena
 
 ### 6.11 Dry-run at volume (P3-AC-04): what ran, what passed, and what was stopped
 
-This section supersedes 6.6, which predates the bulk loader and the sliced dry-run. **P3-AC-04 is PARTIAL.**
+This section supersedes 6.6, which predates the bulk loader and the sliced dry-run. **Its P3-AC-04 conclusion (PARTIAL) is superseded by section 6.12**, which measures the optimised read path and completes the 9,000,000-event run; this section is retained unchanged as the historical record of the unoptimised attempt, the 180-of-360 stop and the failed 1M oracle.
 
 **Tooling (commit `e70ebc7` and later).** `ReplayService.dryRunSliced` runs a dry-run as one audited start command, one audited command per six-hour slice on a thread pool,
 and one audited finish command; the bounded API dry-run (100,000 triggers, one transaction) is unchanged. The bulk loader
@@ -373,14 +382,121 @@ the load-only tuning followed. The 9,000,000-event load then took 1.9 hours, not
 **Scoped follow-up, not started:** [PHASE3_FUTURE_PERFORMANCE_TASK.md](PHASE3_FUTURE_PERFORMANCE_TASK.md). The evaluation read path was not modified in this closure.
 
 
+### 6.12 Completion pass: the evaluation read path, the corrected 1M run, and the 9M run (P3-AC-04)
+
+**What section 6.11 found.** At 9,000,000 events the dry-run slowed from 322 to 44 evaluations a second because each rule step read every fact about an entity and
+filtered afterwards, and a shared asset has about 12,500 incoming grants. This pass validated that diagnosis against the real SQL and plans, changed the read path, proved the
+change equivalent, and reran the benchmarks.
+
+**Validation of the diagnosis (statement profile, `pg_stat_statements`, 1,000,000-event history, window = 3 days from day 80, 12 threads, same data and seed).**
+The two statements that read facts took 77 percent of database time. The largest asset in that history has 951 incoming grants; reading it incoming at one point in time visited 726
+rows with two supersession probes each (1,452 probes, 14.2 ms, 4,525 buffer hits and 787 reads for one entity). Rows returned per evaluation were about 85, of which the rule needed a handful. The hub cost
+scales with history (about 13 times larger at 9M).
+
+**Change (commit `3fc540d`).**
+
+1. The read takes an optional predicate (`FactRepository.pointInTime`, `MemoryQueryService.queryWithinCommand`, `Snapshot.entries(entity, incoming, predicate)`), used by `RuleEvaluator` and
+   `EvaluationService.roots`. Resolution groups facts by predicate, so the entries of that predicate are exactly those the unrestricted read gives after filtering.
+2. Migration V019: an index on `(tenant_id, object_entity_id, predicate)` replaces `fact_by_object`, so an incoming read by predicate visits only the matching entries.
+3. **Defect found while building the equivalence test, fixed:** an incoming read of a many-valued relationship keyed every fact by (predicate, object), and the object is the same for all of them, so
+   different subjects collapsed into one entry and a rule step following incoming links saw only the last-recorded subject (an asset protected by two controls reported one control). Incoming reads are now keyed by subject.
+   The synthetic benchmark never exercises this (it has no controls), so none of the earlier benchmark results is affected; the stored-rule result hashes are unchanged (below).
+4. Not changed: the entity-existence check per read, the per-row supersession sub-selects (they now run on a handful of rows), the bounded API dry-run, and outgoing reads.
+
+**Equivalence (`PredicateReadEquivalenceIT`, real PostgreSQL).** Against the unrestricted read as the independent reference: a hub of 41 and then 401 incoming grants; supersessions; a control that ended; a control recorded late;
+every combination of 8 entities, both directions, 4 valid times, 4 known times and every predicate present (more than 1,000 comparisons, entries, superseded and learned-later lists identical); a second tenant with the same shape that
+does not leak into the first; the stored rule `R-ACCESS-001` evaluated through the optimised snapshot and through the reference at two times (a MATCH and a NO_MATCH) with identical outcome, result hash, cited facts and trace; and the plan: the
+restricted read of a 400-grant hub uses `fact_by_object_predicate` and examines 3 index entries, none of the 400 grants. At the benchmark level the outcome counts before and after are identical (200,000 events: 120,893 evaluations and 5,354
+matches; 1,000,000 events: 604,484 evaluations and 26,175 matches).
+
+**Before and after on the same data, back to back (1,000,000 events, 3 days from day 80, 12 threads, 29,527 evaluations).**
+
+| Measure | Before (`b604c37`) | After (`3fc540d`) |
+|---|---:|---:|
+| Fact-read statements: calls | 67,416 | 82,561 |
+| Rows returned | 2,522,152 | **112,181 (-95.6 percent)** |
+| Database time | 151.5 s | **56.4 s (-63 percent)** |
+| Shared buffer hits and reads | 18.4 M and 2.47 M | **1.12 M and 0.08 M** |
+| Entity-existence look-ups: calls, database time | 96,943, 10.3 s | 112,088, 15.1 s |
+| Wall throughput | 492.8 evaluations a second | 519.4 evaluations a second |
+
+The wall-clock gain at this size is small (+5 percent) and I am not claiming more: at 1M the run is bound by round trips to the database container (about 6.6 fact and entity statements an evaluation, each paying the measured 1.28 ms median round trip of a `select 1` through the Docker port mapping, section 6.3), not by hub reads,
+and the predicate-specific reads add calls (+22 percent) because one cached read of an entity no longer serves two predicates. The saving is in the work per call, which is what grows with history. A refinement is recorded in the future task (restrict only incoming reads, which are the unbounded ones).
+Files: `docs/benchmarks/r9-profile-before-optimisation.txt`, `r9-profile-after-optimisation.txt`.
+
+**Benchmark progression on the optimised code (all three through `FullVolumeDryRunIT`, one tenant, 90 days, 360 six-hour slices, the independent oracle, the set-based discrepancy classification, determinism, zero live mutation).**
+
+| | 200,000 events | 1,000,000 events (**corrected**) | 9,000,000 events |
+|---|---:|---:|---:|
+| Result | **PASS** (every assertion) | **PASS** (every assertion) | **PASS** (every assertion; run R12-C) |
+| Facts loaded (per event) | 323,074 (1.615) | 1,592,285 (1.592) | 14,073,562 (1.564), loaded by run R12-A and reused (below) |
+| Load time | 27.7 s | 418.1 s (the machine was also busy) | 9,491.3 s (2 h 38 min), in R12-A |
+| Threads | 8 | 8 | 24 (pool 28) |
+| Slices | 360 of 360 | 360 of 360 | **360 of 360** |
+| Evaluations | 120,893 | 604,484 | 5,448,336 (5,672,620 trigger facts) |
+| Dry-run time and rate | 195.2 s, 619.2 a second | 1,390.8 s, 434.6 a second | 8,291.3 s (2.30 h), 657.1 a second (1.52 ms each, wall) |
+| Matches = would-create findings | 5,354 | 26,175 | 235,306 would-create findings (235,309 MATCH outcomes) |
+| Generator expectation | 5,354 | 26,175 | 235,304 |
+| Expected but unmatched / matched but unexpected / unexplained | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 2 / **0** (both of the 2 are flips within seconds of the window edge, explained) |
+| Independent oracle (400 terminations) | 400 of 400 | **400 of 400** (the earlier 399 of 400 was the harness defect, corrected) | **400 of 400** |
+| Determinism: 6-hour slices, 4-hour slices and the single transaction | equal | equal | equal (checked over the first day, 35,466 evaluations) |
+| Live facts, derived conclusions, findings, finding versions, outbox | unchanged | unchanged | unchanged (facts 14,073,562 to 14,073,562; derived conclusions 0 to 0; findings 0 to 0; finding versions 0 to 0; outbox 0 to 0) |
+| Audit records added | 362 | 362 | 362 (357 to 719; start, 360 slices, finish) |
+
+The 1M run supersedes the failed one in section 6.11, which is retained. **Throughput across the three rows and against section 6.11 is not comparable**: the 1M run and its 418-second load overlapped with other work on the machine, and
+the earlier 1M run (535.4 a second) was on an idle machine; the back-to-back table above is the fair before and after.
+
+**How the 9M result was obtained (read this before relying on it).** The result is from the third attempt at the dry-run. Each attempt is a separate, preserved run:
+
+| Run | What it was | Classification | Evidence |
+|---|---|---|---|
+| **R12-A** | History load (2 h 38 min, valid) and the first dry-run, 80 of 360 slices | **INTERRUPTED, infrastructure failure** (no product conclusion) | [r12a-interrupted-9m-dry-run.md](benchmarks/r12a-interrupted-9m-dry-run.md) |
+| **R12-B** | Dry-run only, on the R12-A history, 240 of 360 slices | **INTERRUPTED, infrastructure failure** (same failure at 16:36:49) | [r12b-interrupted-9m-dry-run/](benchmarks/r12b-interrupted-9m-dry-run/) |
+| **R12-C** | Dry-run only, on the R12-A history, **all 360 slices and every assertion** | **PASS** | [r12c-9m-dry-run-complete/](benchmarks/r12c-9m-dry-run-complete/) |
+
+*The infrastructure failure, stated.* Twice (13:40:55 in R12-A and 16:36:49 in R12-B) every connection from the benchmark to PostgreSQL broke at the same instant and the Docker Desktop engine API stopped answering, while PostgreSQL itself kept running (R12-A: the container's log
+shows an idle server and the container ended only when I restarted WSL; R12-B: the server had run uninterrupted since 14:23 and all 14,073,562 facts were intact when queried afterwards). The failing component is the Windows-side localhost port forwarding of Docker Desktop, under about 2 to 3 hours of
+sustained load from 24 threads. The cause of that failure is **not established**. For R12-C the benchmark connected to the same container by the Docker VM's own address (`172.27.179.159:50908`, no port forwarding on the path) and no Docker command was run during the run (the sampler read the VM through `wsl`); it ran 2 h 28 min without a connection error. Neither failure is a CONTINUUM defect, and neither run says anything about P3-AC-04.
+
+*Reuse of the loaded history.* The 9M history took 2 h 38 min to load and was **not** loaded again. The original database survived on its Docker volume. Before it was started it was copied (read-only mount) to a backup volume; PostgreSQL then completed crash recovery in under a second, an `amcheck` structural check of all 92 B-tree indexes reported nothing, and the benchmark
+(`FullVolumeDryRunIT`, commit `47055c5`, test-support change only, every assertion unchanged) re-ran the generator from the same seed **with its writes discarded** and asserted, before evaluating anything, that the stored facts, entities and supersessions equal what the generator produces:
+14,073,562 facts, 1,326,275 entities and 5,273,846 supersessions, all equal. Its oracle, expected matches and counts are therefore the generator's own. The product code under test is unchanged from `3fc540d`.
+
+*What the database held besides the history.* It also held the partial dry-run records of R12-A and R12-B (one run row, 17,346 evaluation rows and 99 audit records when it was recovered, plus R12-B's), each under its own run id. The assertions compare "before" and "after" figures taken at the start of R12-C (357 audit records before, 719 after) and every evaluation query filters on the run id, so they do not affect the result.
+
+**Dry-run progress in R12-C** (20 slices at a time): 5.0, 3.4, 3.9, 4.7, 5.2, 2.1, 5.6, 6.5, 7.3, 8.0, 9.2, 5.8, 9.2, 11.6, 10.9, 13.0, 16.0 and 10.0 minutes. The time per slice grows with the history behind the window, as the hub fan-in grows, but at a rate that the run absorbs:
+the earlier unoptimised run fell from 322 to 44 evaluations a second and was projected at more than 20 hours for the second half; this run held a mean of 657 and finished in 2.30 hours.
+
+**Resources in R12-C** (sampled every 30 s, 247 samples, `r12c-9m-dry-run-complete/resources-summary.txt`; the database server and the benchmark JVM are separate processes):
+
+| | Mean | p95 | Max |
+|---|---:|---:|---:|
+| Docker VM, essentially PostgreSQL, percent of one core (12 logical CPUs) | 895 | 1,015 | 1,064 |
+| Docker VM memory used (of 3,411 MB) | 492 MB | 578 MB | 606 MB |
+| Benchmark JVM, percent of one core | 126 | 247 | 267 |
+| Benchmark JVM working set | 298 MB | 416 MB | 445 MB |
+
+The JVM heap in use at the end was 367 MB of 1,886 MB. The database was 9.27 GB before the run and 9.50 GB after (stored dry-run evaluations; no live table changed). Unknowns reported by the dry-run: 64,421 each of no asset, no control, no obligation and no risk linked (the rule reports a missing link as an unknown, not as a finding); `truncated` false.
+
+**Checked against the completion conditions.** All 360 slices ran and every one of the 362 audited commands (start, 360 slices, finish) is accounted for (audit records 357 to 719); `truncated` is false; no slice failed or was retried (0 errors in the run log); the oracle agrees on all 400 terminations; the expectation matches the dry-run (235,304 expected,
+235,306 would-create, the 2 extra explained and none unexplained); the report is identical across 6-hour, 4-hour and single-transaction runs over the first day; and facts, derived conclusions, findings, finding versions and the outbox are exactly as before.
+
+**What this does not show, and caveats.**
+* The harness has no assertion that the 360 slice windows are contiguous and non-overlapping at 9M; that is shown by the sliced-equals-single-pass tests (`ReplayIT`) and by the 360 audited commands covering a window the service divides by construction. The run report (with its hash) is stored in the database's `intelligence.run_result`, which is preserved on the Docker volume; the benchmark output does not print the hash.
+* Wall throughput across the four 9M-class runs is not comparable (different cache state, other containers on the machine, different network path); the 657 a second is the figure of this run on this machine.
+* One tenant, one machine, one application instance; synthetic data; a 3.4 GiB database VM with the defaults of the test image (`fsync` off).
+* The statement that the history is "the" 9M history rests on the equality assertions above, not on having watched it load twice.
+
+**Conclusion for P3-AC-04.** The criterion as decided (a dry-run of a new rule version against 90 days at 100,000 events a day for one tenant, 9,000,000 events, producing a report and zero live findings) is met by R12-C with every assertion passing. The earlier PARTIAL status was a performance limit of the read path (section 6.11), fixed in the completion pass, plus the harness defect in the 1M oracle, corrected. The interruptions are infrastructure and are recorded as such.
+
 ## 7. Static analysis
 
 | Check | Result |
 |---|---|
 | SpotBugs (main code), effort and threshold as in Phase 2, no suppressions added | **0 bug instances** |
 | Spotless (formatting check inside `verify`) | Passed |
-| ArchUnit | **22 rules, all passing** (12 from Phase 2, 10 new: no cycles; `intelligence` may use only the provenance service of `integration`; pure domain packages; payload crypto private to `integration`; secret implementations not used directly; outbound HTTP confined to one class) |
-| Source scan `NoRawPayloadAccessInIntelligenceTest` | 2 tests passing: no raw-store, cipher or integration-SQL mention in intelligence sources |
+| ArchUnit | **24 rules, all passing** (12 from Phase 2, 12 new, two of them added in the completion pass: only the integration repository and its payload store touch raw payloads, and nothing outside `integration` uses the payload store or its package; the earlier ten: no cycles; `intelligence` may use only the provenance service of `integration`; pure domain packages; payload crypto private to `integration`; secret implementations not used directly; outbound HTTP confined to one class) |
+| Source scan `NoRawPayloadAccessInIntelligenceTest` | 3 tests passing: no raw-store, cipher or integration-SQL mention in intelligence sources |
 | Hardcoded-secret scan, mutation-SQL scan (Phase 2) | Passing |
 
 Three SpotBugs findings raised during development (a constructor that can throw, an unsynchronised field, a caught `NullPointerException`) were fixed in code, not suppressed.
@@ -401,9 +517,14 @@ Three SpotBugs findings raised during development (a constructor that can throw,
 | 10 | Benchmark process | Two benchmark sequences ran at the same time after an incomplete stop, invalidating both | All runs discarded; one sequence at a time, from a frozen copy; processes checked before each start |
 | 11 | Benchmark harness | Some figures included the priming batch | Measured window; the affected lines are noted in section 6 |
 | 12 | Measurement | Throughput is bound by per-event cost (about 21 outbox rows a second), not by the poll interval | Drain loop kept; memo, rule cache and early exit added; the remaining limit is reported, not hidden |
+| 13 | Benchmark harness, 1M run (completion pass 1) | The oracle sample included a termination the generator had placed before the window start, which a dry-run over the window never sees (399 of 400) | Oracle limited to in-window terminations; 1M rerun passed (400 of 400) |
+| 14 | `PredicateReadEquivalenceIT` (built for the optimisation) | An incoming read of a many-valued relationship keyed every fact by (predicate, object), the same for all, so different subjects collapsed into one entry (an asset protected by two controls reported one) | `FactResolver.resolve(facts, knownAt, incoming)` keys incoming reads by subject |
+| 15 | `FactEventsOutboxIT`, `EventIngestionIT` (audit gap) | The envelope's `correlationid` was stored with the event but the outbox rows carried only the HTTP request's id, so a trace from the source stopped at ingestion | `EventIngestionService` carries it into the outbox; `theEnvelopeCorrelationIdIsCarriedToTheStoredEventAndToTheOutbox` |
+| 16 | `RawPayloadIsolationIT` (audit of P3-AC-08) | Raw payloads were readable by the application role (a package convention only) | Migration V020, the payload role and pool, the startup verifier |
+| 17 | Infrastructure, 9M benchmark | Two 9M dry-runs were interrupted by Docker Desktop's localhost port forwarding failing under sustained load (all connections broken at one instant; the database kept running) | **Not a product defect.** Preserved as INTERRUPTED — INFRASTRUCTURE FAILURE; the third run reached the database by the Docker VM's address and passed. A durable-checkpoint task is recorded for the product limit that an interrupted dry-run restarts |
 
-**Phase 2 tests changed, and why.** `MigrationAndPrivilegeIT` lists the migrations (now 001 to 018) and `ProvisioningIT` counts the template
-rules (now 80); both enumerate what exists and were updated for the added migrations and rules. `ProductionAudienceJarIT` now supplies the
+**Phase 2 tests changed, and why.** `MigrationAndPrivilegeIT` lists the migrations (now 001 to 021) and `ProvisioningIT` counts the template
+rules (now 81); both enumerate what exists and were updated for the added migrations and rules. `ProductionAudienceJarIT` now supplies the
 payload key that the production profile requires. `TenantIsolationApiIT` and `OpenApiContractIT` gained cases and exercises for every new
 endpoint; no assertion was removed or weakened.
 
@@ -413,6 +534,7 @@ endpoint; no assertion was removed or weakened.
 - **No independent penetration test and no fuzzing** of the envelope or rule parsers.
 - **No five-year history benchmark.** That remains a pilot-readiness item and is not satisfied by anything here.
 - **No 24-hour soak, no multi-instance worker test, no failover or backup test.**
-- **The 90-day, 9-million-event dry-run was not completed** (section 6.11): 180 of 360 slices, stopped by decision; P3-AC-04 is PARTIAL.
+- **The 9-million-event dry-run completed once (run R12-C, section 6.12)**, on one tenant, one machine and one instance; it did not checkpoint, and the harness does not assert contiguity of the 360 slice windows at that volume.
+- **The payload database role and the application role share one JVM** (P3-AC-08 residual).
 - **No usability session for P3-AC-09.**
 - Concurrency testing is targeted: 80 events on 8 threads, 8 identical deliveries, 24 people with shuffled events, and the benchmark's 8 client threads.

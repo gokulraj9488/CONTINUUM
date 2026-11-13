@@ -1,0 +1,5 @@
+2026-11-13 12:36:53 IST HOURLY phase=LOADING HISTORY load=80% facts~11,503,796 eta_load~0 h 30 min errors=0
+2026-11-13 13:10:53 IST EVENT: HISTORY LOAD FINISHED phase=LOADING HISTORY load=98% facts~14,074,426 eta_load~0 h 03 min errors=0
+2026-11-13 13:11:31 IST EVENT: DRY-RUN STARTED phase=DRY-RUN slices=0/360 errors=0
+2026-11-13 13:37:29 IST HOURLY phase=DRY-RUN slices=80/360 (22.2%) evals=896,739 eta~1 h 23 min errors=0
+2026-11-13 14:19:32 IST EVENT: BENCHMARK FAILED OR STOPPED (build not successful or process gone) phase=FINISHED (FAILURE) slices=80/360 (22.2%) evals=896,739 eta~1 h 23 min errors=204

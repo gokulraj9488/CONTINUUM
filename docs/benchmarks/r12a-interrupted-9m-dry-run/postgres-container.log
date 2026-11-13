@@ -1,0 +1,135 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+fixing permissions on existing directory /var/lib/postgresql/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+sh: locale: not found
+2026-11-13 05:01:37.079 UTC [35] WARNING:  no usable system locales were found
+performing post-bootstrap initialization ... ok
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/data -l logfile start
+
+waiting for server to start....2026-11-13 05:01:45.866 UTC [41] LOG:  starting PostgreSQL 16.4 on x86_64-pc-linux-musl, compiled by gcc (Alpine 13.2.1_git20240309) 13.2.1 20240309, 64-bit
+2026-11-13 05:01:45.868 UTC [41] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-13 05:01:45.880 UTC [44] LOG:  database system was shut down at 2026-11-13 05:01:39 UTC
+2026-11-13 05:01:45.908 UTC [41] LOG:  database system is ready to accept connections
+ done
+server started
+CREATE DATABASE
+
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+2026-11-13 05:01:46.230 UTC [41] LOG:  received fast shutdown request
+2026-11-13 05:01:46.230 UTC [41] LOG:  aborting any active transactions
+waiting for server to shut down....2026-11-13 05:01:46.234 UTC [41] LOG:  background worker "logical replication launcher" (PID 47) exited with exit code 1
+2026-11-13 05:01:46.238 UTC [42] LOG:  shutting down
+2026-11-13 05:01:46.238 UTC [42] LOG:  checkpoint starting: shutdown immediate
+2026-11-13 05:01:46.331 UTC [42] LOG:  checkpoint complete: wrote 924 buffers (5.6%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.092 s, sync=0.001 s, total=0.094 s; sync files=0, longest=0.000 s, average=0.000 s; distance=4267 kB, estimate=4267 kB; lsn=0/191AB68, redo lsn=0/191AB68
+2026-11-13 05:01:46.348 UTC [41] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+2026-11-13 05:01:46.463 UTC [1] LOG:  starting PostgreSQL 16.4 on x86_64-pc-linux-musl, compiled by gcc (Alpine 13.2.1_git20240309) 13.2.1 20240309, 64-bit
+2026-11-13 05:01:46.465 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-13 05:01:46.465 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-13 05:01:46.466 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-13 05:01:46.472 UTC [57] LOG:  database system was shut down at 2026-11-13 05:01:46 UTC
+2026-11-13 05:01:46.480 UTC [1] LOG:  database system is ready to accept connections
+2026-11-13 05:02:00.747 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-11-13 05:02:00.753 UTC [1] LOG:  parameter "max_wal_size" changed to "16GB"
+2026-11-13 05:02:00.753 UTC [1] LOG:  parameter "checkpoint_timeout" changed to "30min"
+2026-11-13 05:02:00.753 UTC [1] LOG:  parameter "synchronous_commit" changed to "off"
+2026-11-13 05:02:00.753 UTC [1] LOG:  parameter "full_page_writes" changed to "off"
+2026-11-13 05:02:00.753 UTC [1] LOG:  parameter "wal_compression" changed to "on"
+2026-11-13 05:31:46.588 UTC [55] LOG:  checkpoint starting: time
+2026-11-13 05:51:41.438 UTC [266] ERROR:  relation "integration.event" does not exist at character 22
+2026-11-13 05:51:41.438 UTC [266] STATEMENT:  select count(*) from integration.event
+2026-11-13 05:58:46.169 UTC [55] LOG:  checkpoint complete: wrote 11 buffers (0.1%); 0 WAL file(s) added, 0 removed, 157 recycled; write=1619.344 s, sync=0.001 s, total=1619.581 s; sync files=0, longest=0.000 s, average=0.000 s; distance=2567096 kB, estimate=2567096 kB; lsn=1/3D00AB90, redo lsn=0/9E408E60
+2026-11-13 06:01:46.184 UTC [55] LOG:  checkpoint starting: time
+2026-11-13 06:28:04.372 UTC [55] LOG:  checkpoint complete: wrote 1 buffers (0.0%); 0 WAL file(s) added, 0 removed, 184 recycled; write=1578.066 s, sync=0.006 s, total=1578.188 s; sync files=0, longest=0.000 s, average=0.000 s; distance=3012922 kB, estimate=3012922 kB; lsn=1/FFA49670, redo lsn=1/56257878
+2026-11-13 06:31:46.209 UTC [55] LOG:  checkpoint starting: time
+2026-11-13 06:56:44.919 UTC [55] LOG:  checkpoint complete: wrote 22 buffers (0.1%); 0 WAL file(s) added, 0 removed, 184 recycled; write=1498.401 s, sync=0.010 s, total=1498.660 s; sync files=0, longest=0.000 s, average=0.000 s; distance=3019975 kB, estimate=3019975 kB; lsn=2/6FE6F020, redo lsn=2/E7896C0
+2026-11-13 07:01:46.793 UTC [55] LOG:  checkpoint starting: time
+2026-11-13 07:25:13.656 UTC [55] LOG:  checkpoint complete: wrote 85 buffers (0.5%); 0 WAL file(s) added, 0 removed, 115 recycled; write=1406.685 s, sync=0.002 s, total=1406.873 s; sync files=0, longest=0.000 s, average=0.000 s; distance=1878157 kB, estimate=2905793 kB; lsn=2/D02A6750, redo lsn=2/811ACD90
+2026-11-13 07:31:46.668 UTC [55] LOG:  checkpoint starting: time
+2026-11-13 07:40:13.461 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-11-13 07:40:13.465 UTC [1] LOG:  parameter "wal_compression" removed from configuration file, reset to default
+2026-11-13 07:40:13.465 UTC [1] LOG:  parameter "checkpoint_timeout" removed from configuration file, reset to default
+2026-11-13 07:40:13.465 UTC [1] LOG:  parameter "full_page_writes" removed from configuration file, reset to default
+2026-11-13 07:40:13.465 UTC [1] LOG:  parameter "synchronous_commit" removed from configuration file, reset to default
+2026-11-13 07:40:13.468 UTC [1] LOG:  parameter "max_wal_size" changed to "1GB"
+2026-11-13 07:40:13.658 UTC [55] LOG:  checkpoint complete: wrote 21 buffers (0.1%); 0 WAL file(s) added, 101 removed, 0 recycled; write=506.849 s, sync=0.001 s, total=507.034 s; sync files=0, longest=0.000 s, average=0.000 s; distance=1666487 kB, estimate=2781863 kB; lsn=3/39EAA0, redo lsn=2/E6D1AB40
+2026-11-13 07:40:13.659 UTC [55] LOG:  checkpoint starting: immediate force wait time
+2026-11-13 07:40:14.261 UTC [55] LOG:  checkpoint complete: wrote 14945 buffers (91.2%); 0 WAL file(s) added, 26 removed, 0 recycled; write=0.552 s, sync=0.001 s, total=0.603 s; sync files=0, longest=0.000 s, average=0.000 s; distance=416271 kB, estimate=2545304 kB; lsn=3/39EB50, redo lsn=3/39EB18
+2026-11-13 07:45:13.922 UTC [55] LOG:  checkpoint starting: time
+2026-11-13 07:45:22.977 UTC [55] LOG:  checkpoint complete: wrote 66 buffers (0.4%); 0 WAL file(s) added, 0 removed, 0 recycled; write=8.888 s, sync=0.001 s, total=9.078 s; sync files=0, longest=0.000 s, average=0.000 s; distance=2022 kB, estimate=2290975 kB; lsn=3/5E00A0, redo lsn=3/5983F8
+2026-11-13 07:50:13.687 UTC [55] LOG:  checkpoint starting: time
+2026-11-13 07:50:24.581 UTC [55] LOG:  checkpoint complete: wrote 68 buffers (0.4%); 0 WAL file(s) added, 0 removed, 0 recycled; write=10.799 s, sync=0.001 s, total=10.918 s; sync files=0, longest=0.000 s, average=0.000 s; distance=3063 kB, estimate=2062184 kB; lsn=3/92C1C0, redo lsn=3/896110
+2026-11-13 07:55:13.271 UTC [55] LOG:  checkpoint starting: time
+2026-11-13 07:55:26.336 UTC [55] LOG:  checkpoint complete: wrote 50 buffers (0.3%); 0 WAL file(s) added, 0 removed, 0 recycled; write=12.813 s, sync=0.001 s, total=13.131 s; sync files=0, longest=0.000 s, average=0.000 s; distance=3584 kB, estimate=1856324 kB; lsn=3/CF9C30, redo lsn=3/C161A0
+2026-11-13 08:00:13.326 UTC [55] LOG:  checkpoint starting: time
+2026-11-13 08:00:21.795 UTC [55] LOG:  checkpoint complete: wrote 41 buffers (0.3%); 0 WAL file(s) added, 1 removed, 0 recycled; write=8.341 s, sync=0.001 s, total=8.489 s; sync files=0, longest=0.000 s, average=0.000 s; distance=5753 kB, estimate=1671267 kB; lsn=3/1303F68, redo lsn=3/11B4810
+2026-11-13 08:05:13.510 UTC [55] LOG:  checkpoint starting: time
+2026-11-13 08:05:25.725 UTC [55] LOG:  checkpoint complete: wrote 47 buffers (0.3%); 0 WAL file(s) added, 0 removed, 0 recycled; write=12.088 s, sync=0.007 s, total=12.219 s; sync files=0, longest=0.000 s, average=0.000 s; distance=7195 kB, estimate=1504860 kB; lsn=3/1A069F8, redo lsn=3/18BB598
+2026-11-13 08:10:13.357 UTC [55] LOG:  checkpoint starting: time
+2026-11-13 08:10:24.723 UTC [55] LOG:  checkpoint complete: wrote 54 buffers (0.3%); 0 WAL file(s) added, 0 removed, 0 recycled; write=11.300 s, sync=0.001 s, total=11.376 s; sync files=0, longest=0.000 s, average=0.000 s; distance=6316 kB, estimate=1355005 kB; lsn=3/20BAD90, redo lsn=3/1EE6990
+2026-11-13 08:10:55.498 UTC [707] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.694 UTC [799] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.694 UTC [779] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.695 UTC [697] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.695 UTC [688] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.695 UTC [691] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.695 UTC [805] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.695 UTC [706] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.696 UTC [758] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.696 UTC [718] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.697 UTC [701] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.697 UTC [801] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.697 UTC [692] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.698 UTC [702] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.698 UTC [693] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.699 UTC [794] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.699 UTC [699] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.700 UTC [705] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.700 UTC [696] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.700 UTC [698] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.702 UTC [709] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.704 UTC [695] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.704 UTC [689] LOG:  unexpected EOF on client connection with an open transaction
+2026-11-13 08:10:56.714 UTC [804] LOG:  unexpected EOF on client connection with an open transaction
+
+PostgreSQL Database directory appears to contain a database; Skipping initialization
+
+2026-11-13 08:53:27.095 UTC [1] LOG:  starting PostgreSQL 16.4 on x86_64-pc-linux-musl, compiled by gcc (Alpine 13.2.1_git20240309) 13.2.1 20240309, 64-bit
+2026-11-13 08:53:27.096 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-13 08:53:27.096 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-13 08:53:27.098 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-13 08:53:27.102 UTC [30] LOG:  database system was interrupted; last known up at 2026-11-13 08:10:24 UTC
+2026-11-13 08:53:27.103 UTC [30] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-11-13 08:53:27.107 UTC [30] LOG:  redo starts at 3/1EE6990
+2026-11-13 08:53:27.122 UTC [30] LOG:  invalid record length at 3/21C3B28: expected at least 24, got 0
+2026-11-13 08:53:27.122 UTC [30] LOG:  redo done at 3/21C3AF0 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.01 s
+2026-11-13 08:53:27.125 UTC [28] LOG:  checkpoint starting: end-of-recovery immediate wait
+2026-11-13 08:53:27.134 UTC [28] LOG:  checkpoint complete: wrote 446 buffers (2.7%); 0 WAL file(s) added, 1 removed, 0 recycled; write=0.008 s, sync=0.001 s, total=0.010 s; sync files=0, longest=0.000 s, average=0.000 s; distance=2932 kB, estimate=2932 kB; lsn=3/21C3B28, redo lsn=3/21C3B28
+2026-11-13 08:53:27.138 UTC [1] LOG:  database system is ready to accept connections

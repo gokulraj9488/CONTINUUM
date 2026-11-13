@@ -1,0 +1,77 @@
+monitor started 2026-11-13 12:36:53 IST (pid 4584); watching java pid 22580; report every 60 min
+CONTINUUM - 9M DRY-RUN PROGRESS  [HOURLY]
+Timestamp: 2026-11-13 12:36:53 IST
+Phase: LOADING HISTORY; benchmark JVM pid 22580 alive; elapsed since start 2 h 04 min
+Load: about 11,503,796 of about 14,328,000 facts (80.3 percent). Facts is a planner estimate (the load commits in large COPY chunks) and the expected total is 1.592 per event measured at 1M, not exact
+Load rate: 92,110 facts/min since start
+Estimated remaining load: 0 h 30 min (linear; indexes grow, so it may be slower). Dry-run duration unknown until it starts
+Slices: 0 of 360 (0.0 percent); evaluations: 0. The dry-run has not started
+PostgreSQL container peaceful_grothendieck: 83.89% 1.988GiB / 3.508GiB
+Application JVM: working set 148 MB; CPU baseline set; total CPU 341.5 s
+Database: size 7.80 GB; sessions 6 (2 active)
+Errors in run.log: 0
+Failed slices and retries: none logged (a failed slice would fail the run)
+Live mutation: asserted by the run at the end (facts, derived conclusions, findings, finding versions and outbox unchanged); not verifiable earlier. The dry-run writes nothing live by design
+------------------------------------------------------------------------------
+CONTINUUM - 9M DRY-RUN PROGRESS  [EVENT: HISTORY LOAD FINISHED]
+Timestamp: 2026-11-13 13:10:53 IST
+Phase: LOADING HISTORY; benchmark JVM pid 22580 alive; elapsed since start 2 h 38 min
+Load: about 14,074,426 of about 14,328,000 facts (98.2 percent). Facts is a planner estimate (the load commits in large COPY chunks) and the expected total is 1.592 per event measured at 1M, not exact
+Load rate: 75,614 facts/min since last report; 88,580 facts/min since start
+Estimated remaining load: 0 h 03 min (linear; indexes grow, so it may be slower). Dry-run duration unknown until it starts
+Slices: 0 of 360 (0.0 percent); evaluations: 0. The dry-run has not started
+PostgreSQL container peaceful_grothendieck: 264.77% 1.7GiB / 3.508GiB
+Application JVM: working set 40 MB; CPU 1 percent of one core since last report; total CPU 370.2 s
+Database: size 9.16 GB; sessions 8 (4 active)
+Errors in run.log: 0
+Failed slices and retries: none logged (a failed slice would fail the run)
+Live mutation: asserted by the run at the end (facts, derived conclusions, findings, finding versions and outbox unchanged); not verifiable earlier. The dry-run writes nothing live by design
+------------------------------------------------------------------------------
+CONTINUUM - 9M DRY-RUN PROGRESS  [EVENT: DRY-RUN STARTED]
+Timestamp: 2026-11-13 13:11:31 IST
+Phase: DRY-RUN; benchmark JVM pid 22580 alive; elapsed since start 2 h 39 min
+Dry-run: Dry-run of R-ACCESS-001 version 2 over [2026-08-03T00:00:00Z, 2026-11-01T00:00:00Z): 360 slices of 6 h, 24 at a time
+History: History loaded in 9491.3 s: 662500 persons, 1326275 entities, 14073562 facts (1.564 per event), 5273846 supersessions, 468365 terminations; database size 9.16 GB
+Slices completed: 0 of 360 so far (no progress line yet; one is logged every 20 slices)
+PostgreSQL container peaceful_grothendieck: 471.60% 1.932GiB / 3.508GiB
+Application JVM: working set 94 MB; CPU baseline set; total CPU 374.7 s
+Database: size 9.16 GB; sessions 29 (14 active)
+Errors in run.log: 0
+Failed slices and retries: none logged (a failed slice would fail the run)
+Live mutation: asserted by the run at the end (facts, derived conclusions, findings, finding versions and outbox unchanged); not verifiable earlier. The dry-run writes nothing live by design
+------------------------------------------------------------------------------
+CONTINUUM - 9M DRY-RUN PROGRESS  [HOURLY]
+Timestamp: 2026-11-13 13:37:29 IST
+Phase: DRY-RUN; benchmark JVM pid 22580 alive; elapsed since start 3 h 05 min
+Dry-run: Dry-run of R-ACCESS-001 version 2 over [2026-08-03T00:00:00Z, 2026-11-01T00:00:00Z): 360 slices of 6 h, 24 at a time
+History: History loaded in 9491.3 s: 662500 persons, 1326275 entities, 14073562 facts (1.564 per event), 5273846 supersessions, 468365 terminations; database size 9.16 GB
+Slices completed: 80 of 360 (22.2 percent); remaining 280
+Evaluations so far: 896,739 (total expected for 9M is NOT established, so no evaluation percentage)
+Throughput: current (last two log points) 708.3 evals/s; latest hour window 635.1 evals/s
+Estimated remaining: 1 h 23 min by slice rate over the window (later slices cover more history and may be slower; evaluation total unknown)
+Last progress log line: 2026-11-13 13:35:29 IST
+PostgreSQL container peaceful_grothendieck: 666.18% 2.049GiB / 3.508GiB
+Application JVM: working set 248 MB; CPU 75 percent of one core since last report; total CPU 1550.4 s
+Database: size 9.17 GB; sessions 29 (1 active)
+Errors in run.log: 0
+Failed slices and retries: none logged (a failed slice would fail the run)
+Live mutation: asserted by the run at the end (facts, derived conclusions, findings, finding versions and outbox unchanged); not verifiable earlier. The dry-run writes nothing live by design
+------------------------------------------------------------------------------
+CONTINUUM - 9M DRY-RUN PROGRESS  [EVENT: BENCHMARK FAILED OR STOPPED (build not successful or process gone)]
+Timestamp: 2026-11-13 14:19:32 IST
+Phase: FINISHED (FAILURE); benchmark JVM pid 22580 NOT RUNNING; elapsed since start 3 h 47 min
+Dry-run: Dry-run of R-ACCESS-001 version 2 over [2026-08-03T00:00:00Z, 2026-11-01T00:00:00Z): 360 slices of 6 h, 24 at a time
+History: History loaded in 9491.3 s: 662500 persons, 1326275 entities, 14073562 facts (1.564 per event), 5273846 supersessions, 468365 terminations; database size 9.16 GB
+Slices completed: 80 of 360 (22.2 percent); remaining 280
+Evaluations so far: 896,739 (total expected for 9M is NOT established, so no evaluation percentage)
+Throughput: current (last two log points) 708.3 evals/s; latest hour window 635.1 evals/s
+Estimated remaining: 1 h 23 min by slice rate over the window (later slices cover more history and may be slower; evaluation total unknown)
+Last progress log line: 2026-11-13 13:35:29 IST
+PostgreSQL container : container missing
+Application JVM: working set None MB; CPU baseline set; total CPU None s
+Database: stats unavailable
+Errors in run.log: 204; last: [ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+Failed slices and retries: see errors above
+Live mutation: asserted by the run at the end (facts, derived conclusions, findings, finding versions and outbox unchanged); not verifiable earlier. The dry-run writes nothing live by design
+------------------------------------------------------------------------------
+monitor exiting after terminal event
