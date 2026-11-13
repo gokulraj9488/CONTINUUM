@@ -1,5 +1,7 @@
 # P3-AC-09: one-page session run sheet
 
+> **Status 2026-11-14: the criterion was waived by the product owner and no session is scheduled.** Kept for a future session. Before using it, read the known defect in [../PHASE3_P3_AC_09_DISPOSITION.md](../PHASE3_P3_AC_09_DISPOSITION.md) section 3: with the environment as built, step 4 cannot be completed.
+
 Everything needed already exists. This page is the shortest path through it. It adds no new procedure and weakens no criterion (the criterion stays "a non-engineer, from the guide alone, in under one hour"; the session cannot be shorter than the task allows). Full procedure: [../PHASE3_USABILITY_SESSION.md](../PHASE3_USABILITY_SESSION.md).
 
 ## What you need to arrange (the only thing that cannot be prepared)

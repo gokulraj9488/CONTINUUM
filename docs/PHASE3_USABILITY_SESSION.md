@@ -4,7 +4,7 @@
 |---|---|
 | Document | PHASE3_USABILITY_SESSION.md |
 | Criterion | P3-AC-09: a rule-author persona creates and activates a simple rule from documentation alone in under one hour |
-| Status | **NOT RUN. P3-AC-09 is NOT VERIFIED.** This file is the procedure and an empty results sheet. No participant has taken part and no result is claimed |
+| Status | **NOT RUN. The criterion was WAIVED by the product owner on 2026-11-14** ([PHASE3_P3_AC_09_DISPOSITION.md](PHASE3_P3_AC_09_DISPOSITION.md)). This file is the procedure and an empty results sheet, kept unchanged as history. No participant has taken part and no result is claimed. **Known defect for any future session:** step 4 of the task cannot be completed as the environment is built (disposition record, section 3) |
 | Material under test | [RULE_AUTHORING_GUIDE.md](RULE_AUTHORING_GUIDE.md), and nothing else |
 
 ## 1. Why an engineer cannot run this on their own behalf

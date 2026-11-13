@@ -536,5 +536,5 @@ endpoint; no assertion was removed or weakened.
 - **No 24-hour soak, no multi-instance worker test, no failover or backup test.**
 - **The 9-million-event dry-run completed once (run R12-C, section 6.12)**, on one tenant, one machine and one instance; it did not checkpoint, and the harness does not assert contiguity of the 360 slice windows at that volume.
 - **The payload database role and the application role share one JVM** (P3-AC-08 residual).
-- **No usability session for P3-AC-09.**
+- **No usability session for P3-AC-09** (waived by the product owner, 2026-11-14; see PHASE3_P3_AC_09_DISPOSITION.md).
 - Concurrency testing is targeted: 80 events on 8 threads, 8 identical deliveries, 24 people with shuffled events, and the benchmark's 8 client threads.

@@ -1,10 +1,10 @@
 # Changelog
 
 All notable changes to CONTINUUM. Dates are in ISO format. This project has no released version yet; Phase 2 is
-conditionally accepted and Phase 3 is implemented with one criterion (P3-AC-09) not verified and approvals outstanding. Section versions below are **specification** versions; the build version in
+conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented product-owner waiver of P3-AC-09 (no independent usability session). Section versions below are **specification** versions; the build version in
 `pom.xml` (0.1.0-SNAPSHOT) is separate.
 
-## [0.4.0] - 2026-11-12 - Phase 3: Continuous Change Intelligence (implemented; P3-AC-09 not verified; not accepted)
+## [0.4.0] - 2026-11-12 - Phase 3: Continuous Change Intelligence (accepted 2026-11-14 with a documented product-owner waiver of P3-AC-09)
 
 ### Added
 - **Event ingestion:** CloudEvents-compatible canonical envelope with strict validation and compatibility rules; source
@@ -34,6 +34,7 @@ conditionally accepted and Phase 3 is implemented with one criterion (P3-AC-09) 
   authoring guide, usability session procedure; ADR-017, ADR-018, ADR-019.
 
 ### Changed
+- **Release (2026-11-14):** Phase 3 closed by the product owner with a documented waiver of P3-AC-09; connector contract v1 frozen (2026-11-13); release tag `phase3-complete` (and `connector-contract-v1`). See docs/PHASE3_P3_AC_09_DISPOSITION.md and docs/PHASE3_ACCEPTANCE_RECORD.md.
 - **Completion pass:** evaluation reads ask for one predicate (`Snapshot.entries(entity, incoming, predicate)`, `MemoryQueryService.queryWithinCommand`, `FactRepository.pointInTime`), proven identical to the unrestricted read (`PredicateReadEquivalenceIT`); the full 9,000,000-event dry-run completes (run R12-C, 360 slices, every assertion). **Fixed:** an incoming read of a many-valued relationship collapsed different subjects into one entry; the envelope's `correlationid` did not reach the outbox rows. Raw payloads can no longer be read by the application database role. The benchmark harness can attach to an already loaded history (`BENCH_EXTERNAL_DB_URL`).
 - The outbox worker keeps claiming batches while a full batch is returned (it previously did one batch per interval).
 - Acceptance closure: the outbox worker processes a claimed batch with tenant affinity (`continuum.outbox.parallelism`, default 6 in `application.yml`); pools are 20 (application) and 8 (worker), with two idle connections; `ReplayService.dryRunSliced` (audited start, per-slice and finish commands; the API dry-run is unchanged); a bulk change-history loader and a full-volume benchmark (tagged, outside the normal build); a hosted P3-AC-09 session environment (`usability` profile). Tests: 406 (175 unit, 231 integration).
@@ -42,7 +43,7 @@ conditionally accepted and Phase 3 is implemented with one criterion (P3-AC-09) 
 
 ### Known limitations
 See [docs/PHASE3_SECURITY_REVIEW.md](docs/PHASE3_SECURITY_REVIEW.md) and [docs/PHASE3_ACCEPTANCE_REPORT.md](docs/PHASE3_ACCEPTANCE_REPORT.md):
-raw payloads are outside erasure and share one key reference; no secrets manager or KMS; the payload and application pools share one JVM; entitlement revocation unsupported; the rule-authoring usability session has not been held (P3-AC-09 NOT VERIFIED); a dry-run does not checkpoint (an interruption restarts it; follow-up task recorded); the connector contract v1 was frozen by product-owner decision on 2026-11-13 (tag pending the merge) and D-7 and ADR-019 were accepted, with the causation identifier (CC-2) deferred; no real connectors.
+raw payloads are outside erasure and share one key reference; no secrets manager or KMS; the payload and application pools share one JVM; entitlement revocation unsupported; the independent rule-authoring usability session was not held (P3-AC-09 WAIVED by the product owner; no independent usability success is claimed; a self-run rehearsal found that the session task's last step cannot be completed as the environment is built); a dry-run does not checkpoint (an interruption restarts it; follow-up task recorded); the connector contract v1 was frozen by product-owner decision on 2026-11-13 (tag pending the merge) and D-7 and ADR-019 were accepted, with the causation identifier (CC-2) deferred; no real connectors.
 
 ## [0.3.0] - 2026-11-12 - Phase 2: Persistent Memory Core and Platform (implemented, awaiting acceptance)
 

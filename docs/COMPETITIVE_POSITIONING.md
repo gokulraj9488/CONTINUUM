@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | COMPETITIVE_POSITIONING.md |
-| Status | Specification v0.4.0: Phase 3 implemented; P3-AC-04 COMPLETE (9M dry-run, run R12-C); P3-AC-09 NOT VERIFIED; not accepted; Phase 2 conditionally accepted; D-7 and ADR-019 accepted and connector contract v1 frozen by product-owner decision (2026-11-13), tag pending the merge; P3-AC-09 and final approval outstanding |
+| Status | Specification v0.4.0: Phase 3 implemented; P3-AC-04 COMPLETE (9M dry-run, run R12-C); P3-AC-09 WAIVED (product-owner decision); Phase 3 ACCEPTED WITH DOCUMENTED PRODUCT-OWNER WAIVER OF P3-AC-09 (2026-11-14); Phase 2 conditionally accepted; D-7 and ADR-019 accepted and connector contract v1 frozen by product-owner decision (2026-11-13), tagged at the release |
 | Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [PRODUCT_VISION.md](PRODUCT_VISION.md), [MASTER_PRODUCT_SPEC.md](MASTER_PRODUCT_SPEC.md) |

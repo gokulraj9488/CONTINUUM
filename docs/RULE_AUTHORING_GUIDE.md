@@ -5,7 +5,7 @@
 | Document | RULE_AUTHORING_GUIDE.md |
 | Audience | A compliance, risk or operations specialist who is **not** an engineer, with a signed-in API client (for example Postman or a command line) and a token that allows `rule.author` and `rule.activate` |
 | Purpose | Create, test and switch on a simple rule using this document alone |
-| Status | Written for acceptance criterion P3-AC-09. **No usability session has been run yet.** See [PHASE3_USABILITY_SESSION.md](PHASE3_USABILITY_SESSION.md) |
+| Status | Written for acceptance criterion P3-AC-09. **No usability session has been run; the criterion was waived by the product owner on 2026-11-14, so non-engineer usability is unverified.** See [PHASE3_USABILITY_SESSION.md](PHASE3_USABILITY_SESSION.md) |
 
 A **rule** tells CONTINUUM what to watch for. When something changes in your organisation's memory (for example, a
 person's employment status), CONTINUUM checks your rules. If a rule's conditions are met, CONTINUUM records a **finding**:

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | The four open decisions on one page, each with the exact question, a recommendation, the consequence and whether it blocks the connector-contract freeze. Detail and evidence stay in [PHASE3_DECISION_REGISTER.md](PHASE3_DECISION_REGISTER.md) |
-| Status | **DECIDED 2026-11-13** (section "Outcome" below). The table is the original proposal and is kept unchanged |
+| Status | **DECIDED 2026-11-13** (P3-AC-09 was later waived by the product owner on 2026-11-14, see [PHASE3_P3_AC_09_DISPOSITION.md](PHASE3_P3_AC_09_DISPOSITION.md)) (section "Outcome" below). The table is the original proposal and is kept unchanged |
 | Rule | The columns are recommendations; the outcome is what the product owner said. A decision is recorded only when the product owner states it, with its source |
 | How to answer | One line per decision, for example: "D-7 accept; ADR-019 accept; CC-1 freeze; CC-2 defer". Anything else (an exception, "no", a change) is recorded as said |
 
@@ -27,7 +27,7 @@
 
 Recorded in [PHASE3_DECISION_REGISTER.md](PHASE3_DECISION_REGISTER.md), [CONNECTOR_CONTRACT_V1.md](CONNECTOR_CONTRACT_V1.md) section 11, [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) and [PHASE3_ACCEPTANCE_RECORD.md](PHASE3_ACCEPTANCE_RECORD.md) section 4.
 
-## What the freeze consisted of (done; tag pending the merge)
+## What the freeze consisted of (done; tagged at the release)
 
 [CONNECTOR_CONTRACT_V1.md](CONNECTOR_CONTRACT_V1.md) section 11 now holds the decisions, the recorded limitations and the frozen source files. The merge commit is tagged `connector-contract-v1` at the merge (not yet done).
 
