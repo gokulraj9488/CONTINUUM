@@ -42,7 +42,7 @@ conditionally accepted and Phase 3 is implemented with one criterion (P3-AC-09) 
 
 ### Known limitations
 See [docs/PHASE3_SECURITY_REVIEW.md](docs/PHASE3_SECURITY_REVIEW.md) and [docs/PHASE3_ACCEPTANCE_REPORT.md](docs/PHASE3_ACCEPTANCE_REPORT.md):
-raw payloads are outside erasure and share one key reference; no secrets manager or KMS; the payload and application pools share one JVM; entitlement revocation unsupported; the rule-authoring usability session has not been held (P3-AC-09 NOT VERIFIED); a dry-run does not checkpoint (an interruption restarts it; follow-up task recorded); the connector contract v1 is proposed for freeze and not frozen; no real connectors.
+raw payloads are outside erasure and share one key reference; no secrets manager or KMS; the payload and application pools share one JVM; entitlement revocation unsupported; the rule-authoring usability session has not been held (P3-AC-09 NOT VERIFIED); a dry-run does not checkpoint (an interruption restarts it; follow-up task recorded); the connector contract v1 was frozen by product-owner decision on 2026-11-13 (tag pending the merge) and D-7 and ADR-019 were accepted, with the causation identifier (CC-2) deferred; no real connectors.
 
 ## [0.3.0] - 2026-11-12 - Phase 2: Persistent Memory Core and Platform (implemented, awaiting acceptance)
 

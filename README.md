@@ -2,7 +2,7 @@
 
 Persistent GRC intelligence layer. **Phase 2: Persistent Memory Core and Platform** is conditionally accepted. **Phase 3:
 Continuous Change Intelligence** is implemented and every engineering criterion is closed (P3-AC-04, the 9,000,000-event dry-run, passed in run R12-C; P3-AC-08 is enforced by the database), but it is **not accepted**:
-P3-AC-09 (a real non-engineer authoring a rule) is not verified, the connector contract v1 is proposed for freeze and not frozen, and product-owner decisions (D-7, ADR-019, CC-1, CC-2) are open. The product definition lives in
+P3-AC-09 (a real non-engineer authoring a rule) is not verified, the connector contract v1 is frozen by product-owner decision (CC-1; the git tag follows the merge), D-7 and ADR-019 are accepted and CC-2 (a causation identifier) is deferred (all 2026-11-13), and the final approval has not been given. The product definition lives in
 [docs/MASTER_PRODUCT_SPEC.md](docs/MASTER_PRODUCT_SPEC.md); Phase 3 is described in
 [docs/PHASE3_IMPLEMENTATION.md](docs/PHASE3_IMPLEMENTATION.md) and its evidence in
 [docs/PHASE3_ACCEPTANCE_REPORT.md](docs/PHASE3_ACCEPTANCE_REPORT.md).

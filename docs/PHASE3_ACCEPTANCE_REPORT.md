@@ -4,7 +4,7 @@
 |---|---|
 | Document | PHASE3_ACCEPTANCE_REPORT.md |
 | Phase | 3: Continuous Change Intelligence |
-| Status | **Submitted for review. Phase 3 is NOT declared accepted.** Technically: P3-AC-01 to 08 are COMPLETE (P3-AC-02 with stated limits; **P3-AC-04 is now COMPLETE**: the full 9,000,000-event, 360-slice dry-run passed every assertion in run R12-C after two runs were interrupted by an infrastructure failure; **P3-AC-08 is now enforced by the database**). **P3-AC-09 is NOT VERIFIED** (it needs a real non-engineer; none was simulated). Not closed by engineering: P3-AC-09, the connector contract freeze (proposed, not frozen), and D-7 / ADR-019 / CC-1 / CC-2 (product-owner decisions, none recorded on anyone's behalf) |
+| Status | **Submitted for review. Phase 3 is NOT declared accepted.** Technically: P3-AC-01 to 08 are COMPLETE (P3-AC-02 with stated limits; **P3-AC-04 is now COMPLETE**: the full 9,000,000-event, 360-slice dry-run passed every assertion in run R12-C after two runs were interrupted by an infrastructure failure; **P3-AC-08 is now enforced by the database**). **P3-AC-09 is NOT VERIFIED** (it needs a real non-engineer; none was simulated). Decided by the product owner on 2026-11-13 and recorded: D-7 accepted, ADR-019 accepted, CC-1 freeze connector contract v1, CC-2 defer causationid. Still outstanding: P3-AC-09 (a real participant) and the product owner's final approval |
 | Specification baseline | Started from v0.3.0; Phase 3 delivers v0.4.0 (see [MASTER_PRODUCT_SPEC.md](MASTER_PRODUCT_SPEC.md) section 15) |
 | Evidence | [PHASE3_TEST_REPORT.md](PHASE3_TEST_REPORT.md), [PHASE3_SECURITY_REVIEW.md](PHASE3_SECURITY_REVIEW.md), [PHASE3_DATABASE_DESIGN.md](PHASE3_DATABASE_DESIGN.md) |
 | Reproduce | `mvn -B clean verify` (Docker required). Benchmarks: see the test report, section 6 |
@@ -28,7 +28,7 @@ evidence. The official criteria in [PHASE_ROADMAP.md](PHASE_ROADMAP.md) were not
 | **P3-AC-08** Raw payloads are inaccessible to rule evaluation code paths (SEC-24) | **COMPLETE** (database-enforced, with a stated residual) | **Database boundary (migration V020):** the encrypted payload is in `integration.raw_payload`; the application role (`continuum_app`, which rule evaluation runs as) can insert and **cannot read** it, the worker and provisioner roles cannot read it, and only a separate role `continuum_payload`, on its own connection pool, can read it, one tenant at a time under row-level security (`RawPayloadIsolationIT`: the application role is refused `select`, `update` and `delete` by PostgreSQL and a payload read by the payload role is refused for another tenant; the startup verifier (`DatabaseSecurityVerifier`) refuses to start if either role's privileges drift). **Static and runtime:** an ArchUnit rule allows `intelligence` to depend on exactly one integration service (event identity and type, no payload); `NoRawPayloadAccessInIntelligenceTest` forbids the raw store, cipher and integration SQL in intelligence sources; `Snapshot` exposes no payload method; raw reads need `integration_admin` or `auditor_readonly` and are audited including denials. **Residual limit (stated, category 3, a pilot item):** the payload pool and the application pool live in the same JVM, so code with a reference to the payload pool could still read; only package rules and review keep `intelligence` away from it. A separate process or service for the payload reader would close it and is not built. Not claimed: a KMS, per-tenant keys, mutual TLS (security review section 7) |
 | **P3-AC-09** Rule authoring by a non-engineer in under one hour from documentation alone | **NOT VERIFIED** | No session has been held. The guide ([RULE_AUTHORING_GUIDE.md](RULE_AUTHORING_GUIDE.md), whose complete example rule is parsed by a test) and the session procedure with an empty results sheet ([PHASE3_USABILITY_SESSION.md](PHASE3_USABILITY_SESSION.md)) are ready. A person who did not build the system must run it. Prepared for it: a one-command session environment, a task script, a participant task card, a facilitator checklist and an evidence template (`ops/usability/`, [PHASE3_USABILITY_SESSION.md](PHASE3_USABILITY_SESSION.md) section 9); the environment is smoke-tested (`UsabilitySessionEnvironmentIT`), **no participant was simulated, no engineer or Claude acted as a participant, and no result was recorded**. **Smallest remaining work:** one session with a real non-engineer, which only a person can provide |
 
-**Exit gate (PHASE_ROADMAP): "all P3-AC pass; connector contract frozen at v1; approval."** Not met, and not for engineering reasons: **P3-AC-09 is NOT VERIFIED** (a real participant is required), the connector contract (v1, read-only; [CONNECTOR_CONTRACT_V1.md](CONNECTOR_CONTRACT_V1.md)) is **proposed for freeze, not frozen** (freezing is the product owner's), and approval has not been given. Open product-owner decisions are listed in [PHASE3_DECISION_REGISTER.md](PHASE3_DECISION_REGISTER.md) (D-7, ADR-019, CC-1, CC-2).
+**Exit gate (PHASE_ROADMAP): "all P3-AC pass; connector contract frozen at v1; approval."** Not met, and not for engineering reasons: **P3-AC-09 is NOT VERIFIED** (a real participant is required), and approval has not been given. The connector contract (v1, read-only; [CONNECTOR_CONTRACT_V1.md](CONNECTOR_CONTRACT_V1.md)) was **frozen by the product owner on 2026-11-13** (CC-1; the tag `connector-contract-v1` goes on the merge commit), and D-7, ADR-019 and CC-2 were decided the same day ([PHASE3_DECISION_REGISTER.md](PHASE3_DECISION_REGISTER.md)).
 
 ## 2. The directive's fifteen proposed outcomes
 
@@ -78,7 +78,7 @@ evidence. The official criteria in [PHASE_ROADMAP.md](PHASE_ROADMAP.md) were not
 - *(Closed in the completion pass)* Policy rollouts are recorded in the hash-chained audit log as well as the insert-only table (SR-19; V021).
 - Read-back records an observed fact but no evidence artefact. Connector cursors are in memory.
 - The outbox worker is a single application instance (tenant-affine parallel threads inside it); per-partition ordering depends on it (SR-27).
-- A dry-run does not checkpoint: an interruption restarts it from slice 1 ([PHASE3_FUTURE_DRYRUN_CHECKPOINTING_TASK.md](PHASE3_FUTURE_DRYRUN_CHECKPOINTING_TASK.md)). The envelope has no causation identifier (CC-2). The raw-payload roles script (`ops/db/00-roles.sql`) must be re-run on an existing database before upgrading to V020.
+- A dry-run does not checkpoint: an interruption restarts it from slice 1 ([PHASE3_FUTURE_DRYRUN_CHECKPOINTING_TASK.md](PHASE3_FUTURE_DRYRUN_CHECKPOINTING_TASK.md)). The envelope has no causation identifier (CC-2: deferred by the product owner, 2026-11-13). The raw-payload roles script (`ops/db/00-roles.sql`) must be re-run on an existing database before upgrading to V020.
 - Confidence is a documented heuristic, not a calibrated probability.
 
 **Requirements not met**
@@ -86,7 +86,7 @@ evidence. The official criteria in [PHASE_ROADMAP.md](PHASE_ROADMAP.md) were not
 - The five-year history benchmark (pilot readiness), concurrent read load during ingestion, a 24-hour soak, multi-instance operation, real connectors.
 
 **Decision status**
-- ADR-009 and ADR-015 were approved by the product owner and implemented. ADR-017 and ADR-018 record decisions the product owner approved. ADR-019 is awaiting acceptance. **D-7 remains open** for ADRs 001 to 008, 012 and 014 to 016 as a set.
+- ADR-009 and ADR-015 were approved by the product owner and implemented. ADR-017 and ADR-018 record decisions the product owner approved. ADR-019 was accepted by the product owner on 2026-11-13. **D-7 was accepted on 2026-11-13** for ADRs 001 to 008, 012 and 014 to 016 as a set (ADR-007 and ADR-008 as direction only, implementation in Phase 5).
 
 ## 5. Documents delivered or updated
 
@@ -100,7 +100,7 @@ Updated: [PHASE3_STAGE1_PLAN.md](PHASE3_STAGE1_PLAN.md), [ARCHITECTURE_DECISIONS
 
 ## 6. Recommendation
 
-**NOT READY FOR PHASE 3 ACCEPTANCE: specific blockers remain, none of them engineering work that can be done without a person.** Phase 3 must not be declared complete while an official criterion is unverified or approvals are outstanding.
+**NOT READY FOR PHASE 3 ACCEPTANCE: specific blockers remain (P3-AC-09 and the final approval), none of them engineering work that can be done without a person.** Phase 3 must not be declared complete while an official criterion is unverified or approvals are outstanding.
 
 What is solid and now closed: the deterministic pipeline works end to end and is reproducible; every event is stored encrypted, processed exactly once and traceable to the finding it produced; replay and dry-run change nothing live; **the full 9,000,000-event dry-run completed with every assertion passing (P3-AC-04)**;
 **raw payloads are unreadable by the application role at the database (P3-AC-08)**; policy rollouts are in the tamper-evident audit chain; tenant isolation, authentication, replay protection, SSRF protection and log hygiene are tested; Phase 2 guarantees are unchanged.
@@ -108,12 +108,11 @@ What is solid and now closed: the deterministic pipeline works end to end and is
 What stops acceptance, each with the single next action:
 
 1. **P3-AC-09 NOT VERIFIED.** Next action (human): find one real non-engineer and run one session with `ops/usability/` and [PHASE3_USABILITY_SESSION.md](PHASE3_USABILITY_SESSION.md) section 9; record the result honestly, pass or fail. Nothing was simulated.
-2. **Connector contract v1 not frozen.** Next action (product owner): decide CC-2 (an optional `causationid`; additive) and then record the freeze in [PHASE3_DECISION_REGISTER.md](PHASE3_DECISION_REGISTER.md).
-3. **Decisions outstanding.** D-7 (ADRs 001 to 008, 012, 014 to 016 as a set), ADR-019 and CC-1 are open and none was recorded on the product owner's behalf.
-4. **Approval** of the phase, after the above.
+2. **Decisions: none outstanding.** D-7, ADR-019, CC-1 (freeze v1) and CC-2 (deferred) were decided on 2026-11-13 and recorded; the freeze tag is placed on the merge commit at the merge.
+3. **Approval** of the phase by the product owner, after P3-AC-09 passes.
 
 P3-AC-02 is COMPLETE with stated limits (one hour at 10 tenants, one machine, no 24-hour soak). Security limitations that remain open, with severity and category (1 acceptance blocker, 2 must close before acceptance, 3 deferred pilot blocker), are in [PHASE3_SECURITY_REVIEW.md](PHASE3_SECURITY_REVIEW.md) sections 6 and 7: none is category 1 or 2.
 
-**Closing the remaining items is prepared:** the decisions on one page ([PHASE3_DECISIONS_FOR_APPROVAL.md](PHASE3_DECISIONS_FOR_APPROVAL.md)), a one-page session run sheet ([usability/P3_AC_09_RUNSHEET.md](usability/P3_AC_09_RUNSHEET.md)), a blank contract freeze record ([CONNECTOR_CONTRACT_V1.md](CONNECTOR_CONTRACT_V1.md) section 11) and the acceptance record with every engineering fact filled in and the human items marked OUTSTANDING ([PHASE3_ACCEPTANCE_RECORD.md](PHASE3_ACCEPTANCE_RECORD.md)). It is still NOT READY until those are filled by a real participant and the product owner.
+**Closing the remaining items is prepared:** the decisions on one page ([PHASE3_DECISIONS_FOR_APPROVAL.md](PHASE3_DECISIONS_FOR_APPROVAL.md)), a one-page session run sheet ([usability/P3_AC_09_RUNSHEET.md](usability/P3_AC_09_RUNSHEET.md)), a blank contract freeze record ([CONNECTOR_CONTRACT_V1.md](CONNECTOR_CONTRACT_V1.md) section 11) and the acceptance record with every engineering fact filled in and the human items marked OUTSTANDING ([PHASE3_ACCEPTANCE_RECORD.md](PHASE3_ACCEPTANCE_RECORD.md)). The product owner's decisions are now recorded (2026-11-13). It is still NOT READY until a real participant passes P3-AC-09 and the product owner gives the final approval.
 
-Phase 4 has not been started. D-7 remains open.
+Phase 4 has not been started.

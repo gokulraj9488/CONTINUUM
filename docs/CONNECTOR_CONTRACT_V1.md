@@ -1,10 +1,10 @@
-# CONTINUUM — Connector Contract v1 (freeze candidate)
+# CONTINUUM — Connector Contract v1 (frozen, by product-owner decision)
 
 | Field | Value |
 |---|---|
 | Document | CONNECTOR_CONTRACT_V1.md |
 | Contract version | `1` (`Connector.CONTRACT_VERSION`) |
-| Freeze status | **PROPOSED FOR FREEZE. Not frozen.** Freezing is a product-owner decision; nothing in this document is approved until the product owner records it in [PHASE3_DECISION_REGISTER.md](PHASE3_DECISION_REGISTER.md) |
+| Freeze status | **FROZEN at v1 by product-owner decision (CC-1, 2026-11-13), as written, with the limitations in section 11 recorded.** Recorded in [PHASE3_DECISION_REGISTER.md](PHASE3_DECISION_REGISTER.md). The git tag `connector-contract-v1` is placed on the merge commit when Phase 3 is merged (not yet) |
 | Specification | ADR-009 (CloudEvents-compatible envelope, approved), ADR-018 (connector and webhook authentication, accepted), SYSTEM_ARCHITECTURE section 6 |
 | Source of truth | `integration/connector/Connector.java`, `integration/domain/EnvelopeParser.java`, `integration/domain/EventCatalog.java`, `integration/security/WebhookAuthenticator.java`, `integration/api/EventIngestController.java`. Every statement below was read from those files |
 
@@ -136,16 +136,17 @@ The classes below are in the committed test suite and were part of the final `mv
 Real connectors; a causation identifier (the envelope carries `correlationid` only; decision CC-2, recommended to defer, and addable later without a new version); the write-back path (decision D-5); mutual TLS for inbound webhooks (SR-15; SEC-23 permits HMAC); a shared rate limiter across instances (SR-21);
 a secrets-manager or KMS provider (SR-28); per-tenant payload keys and crypto-shredding (SR-16, SR-17). See [PHASE3_SECURITY_REVIEW.md](PHASE3_SECURITY_REVIEW.md) section 6.
 
-## 11. Freeze record (BLANK: completed only when the product owner records CC-1 and CC-2)
+## 11. Freeze record
 
-Until every line below is filled, this contract is **PROPOSED FOR FREEZE. Not frozen.** Options and recommendations: [PHASE3_DECISIONS_FOR_APPROVAL.md](PHASE3_DECISIONS_FOR_APPROVAL.md).
+The product owner decided on 2026-11-13 (CC-1): "Freeze v1 as written, with the stated limitations recorded." and (CC-2): "Defer causationid." This document was not changed to make the decision true: sections 1 to 10 are what was proposed, read from the source files.
 
 | Item | Entry |
 |---|---|
 | Contract version frozen | `1` (`Connector.CONTRACT_VERSION`; envelope attributes section 2, event types and closed schemas section 3, authentication section 4, idempotency section 5, retry semantics section 6) |
-| CC-1 decision (product owner's words, date, source) | OUTSTANDING |
-| CC-2 decision (product owner's words, date, source) | OUTSTANDING |
-| Known limits accepted with the freeze | Entitlement revocation is a permanent mapping failure; mutual TLS for inbound webhooks not implemented (HMAC accepted, SEC-23); rate limit per instance (SR-21); no secrets manager (SR-28); no causation identifier unless CC-2 says otherwise |
-| Source files frozen against | `integration/connector/Connector.java`, `integration/domain/EnvelopeParser.java`, `integration/domain/EventCatalog.java`, `integration/security/WebhookAuthenticator.java`, `integration/api/EventIngestController.java`, at the merge commit |
-| Frozen at commit | OUTSTANDING (the merge commit; tag `connector-contract-v1`) |
+| CC-1 decision | **Freeze v1 as written, with the stated limitations recorded.** Product owner, 2026-11-13, message in the Phase 3 closure conversation (quoted in [PHASE3_ACCEPTANCE_RECORD.md](PHASE3_ACCEPTANCE_RECORD.md) section 4) |
+| CC-2 decision | **Defer `causationid`.** Product owner, 2026-11-13. Not in v1. It may be added later as an optional attribute without changing the version (see the compatibility rule below); until then an envelope carrying it is refused as `UNKNOWN_ATTRIBUTE` |
+| Limitations recorded with the freeze | (1) Entitlement revocation (`granted = false`) is recorded as a permanent mapping failure, not applied (section 3). (2) Mutual TLS for inbound webhooks is not implemented; HMAC with replay protection is accepted in its place (SEC-23, SR-15). (3) Closed envelope and payload schemas: an unknown attribute or field is refused. (4) No causation identifier (CC-2 deferred). (5) Webhook rate limit is per application instance (SR-21). (6) No secrets-manager or KMS provider (SR-28); no per-tenant payload keys or crypto-shredding (SR-16, SR-17). (7) No real connectors (the two synthetic ones are reference implementations). (8) Read-only: no write-back (D-5) |
+| Source files frozen against | `integration/connector/Connector.java`, `integration/domain/EnvelopeParser.java`, `integration/domain/EventCatalog.java`, `integration/security/WebhookAuthenticator.java`, `integration/api/EventIngestController.java`. Unchanged since the tested commit `352c54b` (`git diff 352c54b <head> -- src` is empty) |
+| Frozen at commit | The merge commit of `phase3-completion` into `main` (**pending: Phase 3 is not merged**). Tag `connector-contract-v1` is placed there. Between the decision and the tag, no change to the five files or to sections 2 to 6 of this document is made |
 | Compatibility rule from the freeze | Section "What frozen would mean" at the top of this document: additive changes keep version 1; removal, rename, re-meaning, a new required field, a new major schema version or a new authentication rule is version 2 |
+| Not decided here | Phase 3 acceptance itself (needs P3-AC-09 and the product owner's final approval) |

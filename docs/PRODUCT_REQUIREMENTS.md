@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | PRODUCT_REQUIREMENTS.md |
-| Status | Specification v0.4.0: Phase 3 implemented; P3-AC-04 COMPLETE (9M dry-run, run R12-C); P3-AC-09 NOT VERIFIED; not accepted; Phase 2 conditionally accepted; D-7 open |
+| Status | Specification v0.4.0: Phase 3 implemented; P3-AC-04 COMPLETE (9M dry-run, run R12-C); P3-AC-09 NOT VERIFIED; not accepted; Phase 2 conditionally accepted; D-7 and ADR-019 accepted and connector contract v1 frozen by product-owner decision (2026-11-13), tag pending the merge; P3-AC-09 and final approval outstanding |
 | Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [PRODUCT_VISION.md](PRODUCT_VISION.md), [DOMAIN_MODEL.md](DOMAIN_MODEL.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md), [PHASE_ROADMAP.md](PHASE_ROADMAP.md) |

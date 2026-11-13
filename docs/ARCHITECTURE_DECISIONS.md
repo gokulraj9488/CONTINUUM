@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | Document | ARCHITECTURE_DECISIONS.md |
-| Status | Specification v0.4.0: Phase 3 implemented; P3-AC-04 COMPLETE (9M dry-run, run R12-C); P3-AC-09 NOT VERIFIED; not accepted; Phase 2 conditionally accepted; D-7 open |
+| Status | Specification v0.4.0: Phase 3 implemented; P3-AC-04 COMPLETE (9M dry-run, run R12-C); P3-AC-09 NOT VERIFIED; not accepted; Phase 2 conditionally accepted; D-7 and ADR-019 accepted and connector contract v1 frozen by product-owner decision (2026-11-13), tag pending the merge; P3-AC-09 and final approval outstanding |
 | Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [DOMAIN_MODEL.md](DOMAIN_MODEL.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) |
 
 Status values: **Accepted** (recommended and considered settled for Phases 2–5 unless the user objects), **Proposed** (requires explicit approval before Phase 2), **Deferred** (deliberately not decided; trigger conditions stated). Each ADR records context, decision, alternatives, consequences, and the condition under which it should be revisited.
 
-**Phase 3 note on D-7.** At the Phase 3 execution authorisation the product owner formally **approved ADR-009 (CloudEvents-compatible envelope) and ADR-015 (declarative rule language)**, and approved the decisions recorded as ADR-017 and ADR-018 below. D-7, the acceptance of the remaining ADRs (001 to 008, 012 and 014 to 016) as a set, **remains open**; this note does not approve it.
+**Phase 3 note on D-7.** At the Phase 3 execution authorisation the product owner formally **approved ADR-009 (CloudEvents-compatible envelope) and ADR-015 (declarative rule language)**, and approved the decisions recorded as ADR-017 and ADR-018 below. D-7, the acceptance of the remaining ADRs (001 to 008, 012 and 014 to 016) as a set, was **accepted by the product owner on 2026-11-13**, after this note was first written (ADR-007 and ADR-008 as direction only, implementation deferred to Phase 5).
 
 **Phase 2 note on D-7.** The product owner approved, in the Phase 2 execution directive, the decisions recorded as revisions below (fact immutability and supersession, precedence, personal-data erasure, authorisation, audit integrity, observed-fact authorship, and the approved defaults). The formal acceptance of ADRs 001 to 009, 012 and 014 to 016 as a set (decision D-7) was **not** given and remains open. Phase 2 implemented only decisions inside the approved technology direction or explicitly approved; it implemented nothing from ADR-007, ADR-008, ADR-009 or ADR-015. Where an ADR below carries an "Implementation record", that record states what Phase 2 actually built, with evidence in [PHASE2_ACCEPTANCE_REPORT.md](PHASE2_ACCEPTANCE_REPORT.md).
 
@@ -138,7 +138,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 ## ADR-007 — Model-provider abstraction with ≥2 providers and a deterministic stub
 
-**Status:** Accepted
+**Status:** Accepted as direction only (D-7, product owner, 2026-11-13); implementation deferred to Phase 5
 
 **Context.** Vendor neutrality, provider risk (TR-10), per-tenant AI policy and residency (SEC-16, SEC-41).
 
@@ -154,7 +154,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 ## ADR-008 — No general agent framework; fixed, auditable enrichment pipeline
 
-**Status:** Accepted
+**Status:** Accepted as direction only (D-7, product owner, 2026-11-13); implementation deferred to Phase 5
 
 **Context.** Vision forbids a generic agent platform; AI must be explainable and side-effect free; agent frameworks encourage open-ended tool loops that are hard to audit and budget.
 
@@ -368,7 +368,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 ## ADR-019 — Findings, replay and the assessment vocabulary
 
-**Status:** Implemented in Phase 3; **awaiting product-owner acceptance**
+**Status:** Accepted by the product owner on 2026-11-13 (implemented in Phase 3)
 
 **Context.** A finding must be explainable and reproducible, must not claim more than it knows, and must not pre-empt Phase 4.
 
