@@ -109,7 +109,7 @@ public class MemoryQueryService {
           authorisation.require(ctx, Action.FACT_READ);
           entities.find(entityId).orElseThrow(() -> new NotFoundException("Entity not found"));
           List<FactView> rows = facts.pointInTime(entityId, incoming, v, k);
-          FactResolver.Resolution r = FactResolver.resolve(rows, k);
+          FactResolver.Resolution r = FactResolver.resolve(rows, k, incoming);
           return new PointInTimeView(
               entityId, mode.name(), v, k, r.entries(), r.superseded(), r.learnedLater());
         });
@@ -122,10 +122,25 @@ public class MemoryQueryService {
    */
   public PointInTimeView queryWithinCommand(
       CommandContext ctx, UUID entityId, Instant validAt, Instant knownAt, boolean incoming) {
+    return queryWithinCommand(ctx, entityId, validAt, knownAt, incoming, null);
+  }
+
+  /**
+   * As above, restricted to one predicate when {@code predicate} is not null (the entries for that
+   * predicate are identical to those of the unrestricted read; the superseded and learned-later
+   * lists then concern only that predicate).
+   */
+  public PointInTimeView queryWithinCommand(
+      CommandContext ctx,
+      UUID entityId,
+      Instant validAt,
+      Instant knownAt,
+      boolean incoming,
+      String predicate) {
     authorisation.require(ctx, Action.FACT_READ);
     entities.find(entityId).orElseThrow(() -> new NotFoundException("Entity not found"));
-    List<FactView> rows = facts.pointInTime(entityId, incoming, validAt, knownAt);
-    FactResolver.Resolution r = FactResolver.resolve(rows, knownAt);
+    List<FactView> rows = facts.pointInTime(entityId, incoming, validAt, knownAt, predicate);
+    FactResolver.Resolution r = FactResolver.resolve(rows, knownAt, incoming);
     return new PointInTimeView(
         entityId,
         Mode.AS_OF.name(),

@@ -412,8 +412,10 @@ class RuleEvaluatorTest {
     // The Snapshot interface exposes resolved facts and a review count and nothing else: there is
     // no
     // method through which a raw event payload could be reached from rule evaluation.
+    // (`entries` has two overloads: all entries of an entity, and those of one predicate.)
     assertThat(Snapshot.class.getMethods())
         .extracting(m -> m.getName())
-        .containsExactlyInAnyOrder("entries", "pendingReviews", "sourceHealth");
+        .containsOnly("entries", "pendingReviews", "sourceHealth");
+    assertThat(Snapshot.class.getMethods()).hasSize(4);
   }
 }

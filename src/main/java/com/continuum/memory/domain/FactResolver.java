@@ -35,7 +35,17 @@ public final class FactResolver {
   private static final Comparator<FactView> BY_RECORDED =
       Comparator.comparing(FactView::recordedAt).thenComparing(FactView::factId);
 
+  /** Resolution of the facts about an entity as their subject (outgoing relationships). */
   public static Resolution resolve(List<FactView> facts, Instant knownAt) {
+    return resolve(facts, knownAt, false);
+  }
+
+  /**
+   * Resolution of the facts read for one entity. With {@code incoming} the entity is the OBJECT of
+   * every fact, so a many-valued relationship is keyed by its subject: two different controls that
+   * protect the same asset are two entries, not one entry whose winner hides the other.
+   */
+  public static Resolution resolve(List<FactView> facts, Instant knownAt, boolean incoming) {
     List<FactView> effective = new ArrayList<>();
     List<FactView> superseded = new ArrayList<>();
     List<FactView> learnedLater = new ArrayList<>();
@@ -51,7 +61,7 @@ public final class FactResolver {
 
     Map<String, List<FactView>> byKey = new LinkedHashMap<>();
     for (FactView f : effective) {
-      byKey.computeIfAbsent(key(f), k -> new ArrayList<>()).add(f);
+      byKey.computeIfAbsent(key(f, incoming), k -> new ArrayList<>()).add(f);
     }
 
     List<ResolvedEntry> entries = new ArrayList<>();
@@ -66,12 +76,11 @@ public final class FactResolver {
     return new Resolution(entries, superseded, learnedLater);
   }
 
-  private static String key(FactView f) {
-    return f.predicate()
-        + "|"
-        + (f.cardinality() == Cardinality.MANY && f.objectEntityId() != null
-            ? f.objectEntityId()
-            : "");
+  private static String key(FactView f, boolean incoming) {
+    if (f.cardinality() == Cardinality.MANY && f.objectEntityId() != null) {
+      return f.predicate() + "|" + (incoming ? f.subjectEntityId() : f.objectEntityId());
+    }
+    return f.predicate() + "|";
   }
 
   private static ResolvedEntry resolveKey(List<FactView> group) {

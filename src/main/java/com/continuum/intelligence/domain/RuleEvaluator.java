@@ -353,9 +353,7 @@ public final class RuleEvaluator {
     }
 
     private List<ResolvedEntry> entriesOf(UUID entity, String predicate, boolean incoming) {
-      return snap.entries(entity, incoming).stream()
-          .filter(e -> e.predicate().equals(predicate))
-          .toList();
+      return snap.entries(entity, incoming, predicate);
     }
 
     private void cite(FactView f) {

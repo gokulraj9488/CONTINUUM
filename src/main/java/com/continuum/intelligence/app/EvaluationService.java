@@ -193,10 +193,8 @@ public class EvaluationService {
       case VIA -> {
         MemorySnapshot snap = new MemorySnapshot(queries, resolution, provenance, ctx, now, now);
         boolean incoming = t.root().direction() == Rule.Direction.IN;
-        for (ResolvedEntry e : snap.entries(subject, incoming)) {
-          if (e.predicate().equals(t.root().predicate())
-              && e.effective() != null
-              && e.status() == ResolvedEntry.Status.RESOLVED) {
+        for (ResolvedEntry e : snap.entries(subject, incoming, t.root().predicate())) {
+          if (e.effective() != null && e.status() == ResolvedEntry.Status.RESOLVED) {
             out.add(incoming ? e.effective().subjectEntityId() : e.effective().objectEntityId());
           }
         }

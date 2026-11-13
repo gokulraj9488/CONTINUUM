@@ -16,6 +16,16 @@ public interface Snapshot {
    */
   List<ResolvedEntry> entries(UUID entityId, boolean incoming);
 
+  /**
+   * The resolved entries of one predicate. The default filters {@link #entries(UUID, boolean)}; an
+   * implementation backed by storage may restrict the read itself. Both give identical results.
+   */
+  default List<ResolvedEntry> entries(UUID entityId, boolean incoming, String predicate) {
+    return entries(entityId, incoming).stream()
+        .filter(e -> e.predicate().equals(predicate))
+        .toList();
+  }
+
   /** Proposed identity matches about this entity that still await a human decision. */
   int pendingReviews(UUID entityId);
 

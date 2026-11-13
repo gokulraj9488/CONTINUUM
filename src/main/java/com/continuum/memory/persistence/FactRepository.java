@@ -367,14 +367,29 @@ public class FactRepository {
    */
   public List<FactView> pointInTime(
       UUID entityId, boolean incoming, Instant validAt, Instant knownAt) {
-    String sql = pointInTimeSql(incoming);
-    return jdbc.sql(sql)
-        .param("tenant", TenantContext.require())
-        .param("entity", entityId)
-        .param("validAt", TimeSupport.toDb(validAt))
-        .param("knownAt", TimeSupport.toDb(knownAt))
-        .query((rs, i) -> mapFact(rs, true))
-        .list();
+    return pointInTime(entityId, incoming, validAt, knownAt, null);
+  }
+
+  /**
+   * As {@link #pointInTime(UUID, boolean, Instant, Instant)}, restricted to one predicate when
+   * {@code predicate} is not null. Resolution groups facts by predicate (and by object for
+   * many-valued predicates), so restricting the rows before resolution gives exactly the entries of
+   * that predicate that resolving all rows and filtering afterwards would give; it only avoids
+   * fetching and resolving the others (a hub entity can have ten thousand incoming facts).
+   */
+  public List<FactView> pointInTime(
+      UUID entityId, boolean incoming, Instant validAt, Instant knownAt, String predicate) {
+    String sql = pointInTimeSql(incoming, predicate != null);
+    var spec =
+        jdbc.sql(sql)
+            .param("tenant", TenantContext.require())
+            .param("entity", entityId)
+            .param("validAt", TimeSupport.toDb(validAt))
+            .param("knownAt", TimeSupport.toDb(knownAt));
+    if (predicate != null) {
+      spec = spec.param("predicate", predicate);
+    }
+    return spec.query((rs, i) -> mapFact(rs, true)).list();
   }
 
   /**
@@ -383,6 +398,11 @@ public class FactRepository {
    * executes. Named parameters: tenant, entity, validAt, knownAt.
    */
   public static String pointInTimeSql(boolean incoming) {
+    return pointInTimeSql(incoming, false);
+  }
+
+  /** As above; with {@code byPredicate} the statement also takes the named parameter predicate. */
+  public static String pointInTimeSql(boolean incoming, boolean byPredicate) {
     String entityPredicate =
         incoming ? "f.object_entity_id = :entity" : "f.subject_entity_id = :entity";
     return "SELECT "
@@ -398,6 +418,7 @@ public class FactRepository {
         + FACT_JOIN
         + " WHERE f.tenant_id = :tenant AND "
         + entityPredicate
+        + (byPredicate ? " AND f.predicate = :predicate" : "")
         + " AND f.valid_period @> CAST(:validAt AS timestamptz)"
         + " ORDER BY f.recorded_at, f.fact_id";
   }

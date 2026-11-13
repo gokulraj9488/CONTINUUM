@@ -58,6 +58,44 @@ class FullVolumeDryRunIT extends IntegrationFlowTest {
     return end.minus(Duration.ofDays(days));
   }
 
+  /** Statement profile and query plans for the evaluation read path (diagnosis, not acceptance). */
+  private void profileStatements(UUID tid, Instant at) {
+    say("### Statement profile (pg_stat_statements, this comparison only), by total time");
+    for (var row :
+        superuser()
+            .sql(
+                "select calls, rows, round(total_exec_time::numeric) as total_ms,"
+                    + " round(mean_exec_time::numeric, 2) as mean_ms, shared_blks_hit, shared_blks_read,"
+                    + " left(regexp_replace(query, '\s+', ' ', 'g'), 170) as q"
+                    + " from pg_stat_statements where query not like '%pg_stat_statements%'"
+                    + " order by total_exec_time desc limit 8")
+            .query()
+            .listOfRows()) {
+      say("  " + row);
+    }
+    var hub =
+        superuser()
+            .sql(
+                "select object_entity_id::text as e, count(*) as n from memory.fact where tenant_id = '"
+                    + tid
+                    + "' and predicate = 'grants_access_to' group by 1 order by 2 desc limit 1")
+            .query()
+            .singleRow();
+    String entity = hub.get("e").toString();
+    say("Largest asset fan-in (grants_access_to facts pointing at one asset): " + hub.get("n"));
+    String sql =
+        com.continuum.memory.persistence.FactRepository.pointInTimeSql(true)
+            .replace(":tenant", "'" + tid + "'::uuid")
+            .replace(":entity", "'" + entity + "'::uuid")
+            .replace(":validAt", "'" + at + "'")
+            .replace(":knownAt", "'" + at + "'");
+    say("EXPLAIN (ANALYZE, BUFFERS) of the incoming point-in-time read on that asset:");
+    for (var row :
+        superuser().sql("explain (analyze, buffers, timing off) " + sql).query().listOfRows()) {
+      say("  " + row.values().iterator().next());
+    }
+  }
+
   @Test
   void dryRunOfANewRuleVersionAgainstNinetyDaysAtTheAgreedProfile() throws Exception {
     long events = Long.getLong("bench.events", 9_000_000L);
@@ -170,19 +208,28 @@ class FullVolumeDryRunIT extends IntegrationFlowTest {
     if (compareDays > 0) {
       // Throughput comparison only: the same slice of the history evaluated at several levels of
       // parallelism. No acceptance assertions are made on a partial window.
-      Instant cTo = from.plus(Duration.ofDays(compareDays));
+      Instant cFrom = from.plus(Duration.ofDays(Integer.getInteger("bench.compareFromDay", 0)));
+      Instant cTo = cFrom.plus(Duration.ofDays(compareDays));
+      boolean profile = Boolean.getBoolean("bench.profile");
+      if (profile) {
+        superuser().sql("create extension if not exists pg_stat_statements").update();
+        superuser().sql("select pg_stat_statements_reset()").query().listOfRows();
+      }
       for (String level : System.getProperty("bench.parallelismList", "6,12,16").split(",")) {
         int par = Integer.parseInt(level.trim());
         long c0 = System.nanoTime();
         ReplayService.RunView cv =
             replayService.dryRunSliced(
-                ctx, "R-ACCESS-001", newVersion, from, cTo, Duration.ofHours(sliceHours), par);
+                ctx, "R-ACCESS-001", newVersion, cFrom, cTo, Duration.ofHours(sliceHours), par);
         double cs = (System.nanoTime() - c0) / 1e9;
         long ev = cv.report().get("evaluations").asLong();
         say(
             String.format(
                 "Parallelism %2d over the first %d days: %d evaluations in %.1f s = %.1f evaluations/s (%.2f ms each, wall)",
                 par, compareDays, ev, cs, ev / cs, cs * 1000 / Math.max(1, ev)));
+      }
+      if (profile) {
+        profileStatements(tid, cTo);
       }
       Path cOut = Path.of("benchmark-output");
       Files.createDirectories(cOut);

@@ -14,8 +14,9 @@ import java.util.UUID;
 
 /**
  * A {@link Snapshot} backed by memory at one explicit valid time and known time. Reads are cached
- * for the life of one evaluation, so every clause sees the same state. It lives inside the caller's
- * tenant transaction.
+ * for the life of one evaluation (the valid and known times are fixed for the snapshot, and it
+ * lives inside one tenant transaction), so every clause sees the same state. It lives inside the
+ * caller's tenant transaction.
  */
 final class MemorySnapshot implements Snapshot {
 
@@ -48,6 +49,16 @@ final class MemorySnapshot implements Snapshot {
     return cache.computeIfAbsent(
         entityId + "|" + incoming,
         k -> queries.queryWithinCommand(ctx, entityId, validAt, knownAt, incoming).entries());
+  }
+
+  @Override
+  public List<ResolvedEntry> entries(UUID entityId, boolean incoming, String predicate) {
+    return cache.computeIfAbsent(
+        entityId + "|" + incoming + "|" + predicate,
+        k ->
+            queries
+                .queryWithinCommand(ctx, entityId, validAt, knownAt, incoming, predicate)
+                .entries());
   }
 
   @Override
