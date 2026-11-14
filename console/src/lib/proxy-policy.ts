@@ -1,0 +1,34 @@
+/**
+ * The console talks to the CONTINUUM REST API only through its own server (a thin proxy). This file
+ * decides which API calls the proxy will forward. Everything else is refused before it leaves the
+ * console, so the console cannot be used as a general-purpose tunnel into the API. It is an
+ * allow-list of paths and methods; authorisation itself is always decided by the backend.
+ */
+
+const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+
+type Rule = { method: "GET" | "POST"; pattern: RegExp };
+
+const RULES: Rule[] = [
+  // Phase 4: investigations, actions, claims, approvals, verification, outcomes, export, notifications
+  { method: "GET", pattern: /^\/api\/v1\/investigations(\/[A-Za-z0-9/_-]+)?$/ },
+  { method: "POST", pattern: /^\/api\/v1\/investigations(\/[A-Za-z0-9/_-]+)?$/ },
+  // Findings (read only)
+  { method: "GET", pattern: new RegExp(`^/api/v1/intelligence/findings(/${UUID})?$`) },
+  // Audit history and chain verification
+  { method: "GET", pattern: /^\/api\/v1\/audit\/records$/ },
+  { method: "POST", pattern: /^\/api\/v1\/audit\/verification$/ },
+  // Names of people (administrators only; others are refused by the backend)
+  { method: "GET", pattern: /^\/api\/v1\/actors$/ },
+  // Evidence references and the entities they and the facts are about
+  { method: "GET", pattern: new RegExp(`^/api/v1/memory/evidence/${UUID}$`) },
+  { method: "POST", pattern: /^\/api\/v1\/memory\/evidence$/ },
+  { method: "GET", pattern: new RegExp(`^/api/v1/memory/entities/${UUID}(/facts)?$`) },
+];
+
+/** True when the proxy may forward this call. `path` has no query string. */
+export function isAllowed(method: string, path: string): boolean {
+  if (!/^\/[A-Za-z0-9/_-]+$/.test(path) || path.includes("//")) return false;
+  const m = method.toUpperCase();
+  return RULES.some((r) => r.method === m && r.pattern.test(path));
+}

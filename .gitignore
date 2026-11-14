@@ -35,3 +35,8 @@ logs/
 # Benchmark and scan output (reproducible; reports are summarised in docs/)
 benchmark-output/
 scan-output/
+
+# Console environment: sign-in file holds bearer tokens (never commit)
+console-session/
+console-session.err
+console-session.log

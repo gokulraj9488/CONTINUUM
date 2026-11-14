@@ -38,7 +38,7 @@
     <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
 
     <!-- Test selection -->
-    <excluded.test.groups>benchmark,usability</excluded.test.groups>
+    <excluded.test.groups>benchmark,usability,console</excluded.test.groups>
     <included.test.groups/>
   </properties>
 
@@ -290,6 +290,14 @@
       <properties>
         <excluded.test.groups>none</excluded.test.groups>
         <included.test.groups>usability</included.test.groups>
+      </properties>
+    </profile>
+    <!-- Hosts the environment for the operator console. Not a test of the product. -->
+    <profile>
+      <id>console</id>
+      <properties>
+        <excluded.test.groups>none</excluded.test.groups>
+        <included.test.groups>console</included.test.groups>
       </properties>
     </profile>
   </profiles>

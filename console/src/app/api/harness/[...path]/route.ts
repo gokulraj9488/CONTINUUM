@@ -1,0 +1,50 @@
+import { NextRequest, NextResponse } from "next/server";
+import { COOKIE, harnessBase, resolveSession } from "@/lib/server/session";
+
+export const dynamic = "force-dynamic";
+
+function problem(status: number, code: string, detail: string) {
+  return NextResponse.json({ status, code, title: code, detail }, { status });
+}
+
+/**
+ * Demo harness only. In the product the identity provider is an external system that an
+ * administrator changes. In the demonstration environment a person can play that administrator:
+ * list the synthetic provider's accounts and disable one. This changes nothing in CONTINUUM, which
+ * learns the provider's state only by reading it back during verification. It exists only for demo
+ * sign-ins and only when the environment publishes a harness URL.
+ */
+async function forward(request: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
+  const { path } = await ctx.params;
+  const rel = path.join("/");
+  const method = request.method.toUpperCase();
+  const session = resolveSession(request.cookies.get(COOKIE)?.value);
+  const base = harnessBase();
+  if (!session || !session.info.harness || !base) {
+    return problem(404, "HARNESS_NOT_AVAILABLE", "No demonstration harness for this session");
+  }
+  const listing = method === "GET" && rel === "idp/accounts";
+  const disabling = method === "POST" && /^idp\/accounts\/[a-z0-9-]+\/disable$/.test(rel);
+  if (!listing && !disabling) {
+    return problem(404, "HARNESS_PATH_NOT_ALLOWED", "Not available");
+  }
+  if (disabling && request.headers.get("x-continuum-console") !== "1") {
+    return problem(403, "CSRF_HEADER_MISSING", "Missing console header");
+  }
+  try {
+    const r = await fetch(`${base}/harness/${rel}`, {
+      method,
+      signal: AbortSignal.timeout(10_000),
+      cache: "no-store",
+    });
+    return new NextResponse(await r.text(), {
+      status: r.status,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    });
+  } catch {
+    return problem(502, "HARNESS_UNAVAILABLE", "The demonstration harness cannot be reached");
+  }
+}
+
+export const GET = forward;
+export const POST = forward;

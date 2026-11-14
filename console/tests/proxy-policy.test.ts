@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { isAllowed } from "@/lib/proxy-policy";
+
+const U = "123e4567-e89b-12d3-a456-426614174000";
+
+describe("the proxy allow-list", () => {
+  it("forwards the Phase 4 investigation operations", () => {
+    expect(isAllowed("GET", "/api/v1/investigations")).toBe(true);
+    expect(isAllowed("POST", "/api/v1/investigations")).toBe(true);
+    expect(isAllowed("GET", `/api/v1/investigations/${U}`)).toBe(true);
+    expect(isAllowed("GET", `/api/v1/investigations/${U}/timeline`)).toBe(true);
+    expect(isAllowed("GET", `/api/v1/investigations/${U}/export`)).toBe(true);
+    expect(isAllowed("POST", `/api/v1/investigations/${U}/outcomes`)).toBe(true);
+    expect(isAllowed("POST", `/api/v1/investigations/approval-requests/${U}/decision`)).toBe(true);
+    expect(isAllowed("POST", `/api/v1/investigations/verification-requirements/${U}/attestations`)).toBe(true);
+    expect(isAllowed("GET", "/api/v1/investigations/notifications")).toBe(true);
+  });
+
+  it("forwards the read-only and evidence calls the screens need", () => {
+    expect(isAllowed("GET", "/api/v1/intelligence/findings")).toBe(true);
+    expect(isAllowed("GET", `/api/v1/intelligence/findings/${U}`)).toBe(true);
+    expect(isAllowed("GET", "/api/v1/audit/records")).toBe(true);
+    expect(isAllowed("POST", "/api/v1/audit/verification")).toBe(true);
+    expect(isAllowed("GET", `/api/v1/memory/entities/${U}/facts`)).toBe(true);
+    expect(isAllowed("GET", `/api/v1/memory/evidence/${U}`)).toBe(true);
+    expect(isAllowed("POST", "/api/v1/memory/evidence")).toBe(true);
+  });
+
+  it("does not forward anything that writes facts, rules, sources, actors or policy", () => {
+    expect(isAllowed("POST", "/api/v1/memory/facts")).toBe(false);
+    expect(isAllowed("POST", "/api/v1/memory/entities")).toBe(false);
+    expect(isAllowed("POST", `/api/v1/memory/entities/${U}/erasure`)).toBe(false);
+    expect(isAllowed("POST", "/api/v1/intelligence/rules")).toBe(false);
+    expect(isAllowed("POST", `/api/v1/intelligence/findings/${U}`)).toBe(false);
+    expect(isAllowed("POST", "/api/v1/integration/events")).toBe(false);
+    expect(isAllowed("POST", "/api/v1/integration/sources")).toBe(false);
+    expect(isAllowed("POST", "/api/v1/actors")).toBe(false);
+    expect(isAllowed("GET", "/api/v1/platform/policy-rollouts")).toBe(false);
+    expect(isAllowed("GET", "/api/v1/outbox/dead")).toBe(false);
+  });
+
+  it("does not allow other methods, other prefixes or odd paths", () => {
+    expect(isAllowed("DELETE", `/api/v1/investigations/${U}`)).toBe(false);
+    expect(isAllowed("PUT", `/api/v1/investigations/${U}`)).toBe(false);
+    expect(isAllowed("GET", "/actuator/health")).toBe(false);
+    expect(isAllowed("GET", "/v3/api-docs")).toBe(false);
+    expect(isAllowed("GET", "/api/v1/investigations/../actors")).toBe(false);
+    expect(isAllowed("GET", "/api/v1/investigations//x")).toBe(false);
+    expect(isAllowed("GET", "/api/v1/investigations/a.b")).toBe(false);
+    expect(isAllowed("GET", "/api/v1/investigations/%2e%2e")).toBe(false);
+    expect(isAllowed("GET", "https://evil.example/api/v1/investigations")).toBe(false);
+    expect(isAllowed("GET", "/api/v1/memory/entities/not-a-uuid/facts")).toBe(false);
+  });
+});

@@ -1,0 +1,144 @@
+"use client";
+
+import { useState } from "react";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { Bell, ClipboardList, FlaskConical, LayoutDashboard, LogOut, ScrollText, SearchCheck, ShieldCheck, Stamp } from "lucide-react";
+import { useSession } from "@/components/session";
+import { Badge, cn } from "@/components/ui";
+import { useApi } from "@/lib/hooks";
+import { fmtDateTime, label } from "@/lib/format";
+import type { NotificationView } from "@/lib/types";
+
+const NAV = [
+  { href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/findings", label: "Findings", icon: SearchCheck },
+  { href: "/investigations", label: "Investigations", icon: ClipboardList },
+  { href: "/approvals", label: "Approvals", icon: Stamp },
+  { href: "/audit", label: "Audit", icon: ScrollText },
+];
+
+export function Shell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const s = useSession();
+  const [open, setOpen] = useState(false);
+  const notes = useApi<NotificationView[]>("/investigations/notifications?limit=20");
+
+  async function signOut() {
+    await fetch("/api/session", { method: "DELETE", headers: { "X-Continuum-Console": "1" } });
+    router.replace("/login");
+    router.refresh();
+  }
+
+  return (
+    <div className="flex min-h-screen">
+      <aside className="hidden w-60 shrink-0 flex-col bg-slate-900 text-slate-300 md:flex">
+        <div className="flex items-center gap-2.5 px-5 py-5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500 text-white">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div className="text-sm font-semibold tracking-wide text-white">CONTINUUM</div>
+        </div>
+        <nav className="flex-1 space-y-0.5 px-3" aria-label="Main">
+          {NAV.map((n) => {
+            const active = n.exact ? pathname === n.href : pathname.startsWith(n.href);
+            return (
+              <Link
+                key={n.href}
+                href={n.href}
+                data-testid={`nav-${n.label.toLowerCase()}`}
+                className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm", active ? "bg-slate-800 text-white" : "hover:bg-slate-800/60 hover:text-white")}
+              >
+                <n.icon className="h-4 w-4" />
+                {n.label}
+              </Link>
+            );
+          })}
+          {s.harness && (
+            <Link
+              href="/harness"
+              data-testid="nav-harness"
+              className={cn("mt-4 flex items-center gap-3 rounded-lg px-3 py-2 text-sm", pathname.startsWith("/harness") ? "bg-slate-800 text-white" : "hover:bg-slate-800/60 hover:text-white")}
+            >
+              <FlaskConical className="h-4 w-4" />
+              Demo identity provider
+            </Link>
+          )}
+        </nav>
+        <div className="border-t border-slate-800 px-5 py-4 text-xs text-slate-500">
+          Synthetic data{s.demo ? " · demonstration environment" : ""}
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-3">
+          <nav className="flex gap-1 md:hidden" aria-label="Main (compact)">
+            {NAV.map((n) => (
+              <Link key={n.href} href={n.href} className="rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">
+                {n.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="hidden text-sm text-slate-500 md:block">
+            {s.tenant ? (
+              <>
+                Tenant <span className="font-medium text-slate-800">{s.tenant === "A" ? "Northwind Assurance" : s.tenant === "B" ? "Another organisation" : s.tenant}</span>
+              </>
+            ) : (
+              "Signed in with a token"
+            )}
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="relative">
+              <button
+                aria-label="Notifications"
+                data-testid="notifications-button"
+                onClick={() => {
+                  setOpen((o) => !o);
+                  notes.reload();
+                }}
+                className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+              >
+                <Bell className="h-5 w-5" />
+                {notes.data && notes.data.length > 0 && (
+                  <span data-testid="notifications-count" className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">
+                    {notes.data.length}
+                  </span>
+                )}
+              </button>
+              {open && (
+                <div data-testid="notifications-panel" className="absolute right-0 z-30 mt-2 w-96 max-w-[90vw] rounded-xl border border-slate-200 bg-white shadow-xl">
+                  <div className="border-b border-slate-100 px-4 py-2.5 text-sm font-semibold">Notifications for you</div>
+                  {notes.error && <div className="p-4 text-sm text-red-700">{notes.error.problem.detail ?? notes.error.message}</div>}
+                  {notes.data && notes.data.length === 0 && <div className="p-4 text-sm text-slate-500">Nothing needs your attention.</div>}
+                  <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
+                    {notes.data?.map((n) => (
+                      <li key={n.seq} className="px-4 py-3 text-sm">
+                        <Link href={`/investigations/${n.investigationId}`} onClick={() => setOpen(false)} className="font-medium text-indigo-700 hover:underline">
+                          {label(n.kind)}
+                        </Link>
+                        <div className="text-xs text-slate-500">{fmtDateTime(n.createdAt)}</div>
+                        {typeof n.detail.reason === "string" && <div className="mt-0.5 text-xs text-slate-600">{label(n.detail.reason)}</div>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+            <div className="text-right leading-tight" data-testid="whoami">
+              <div className="text-sm font-medium text-slate-900">{s.name}</div>
+              <div className="text-xs text-slate-500">{s.title ?? "Bearer token"}</div>
+            </div>
+            {s.role && <Badge tone="indigo">{s.role}</Badge>}
+            <button aria-label="Sign out" data-testid="sign-out" onClick={signOut} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+              <LogOut className="h-5 w-5" />
+            </button>
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">{children}</main>
+      </div>
+    </div>
+  );
+}

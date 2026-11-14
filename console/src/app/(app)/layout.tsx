@@ -1,0 +1,19 @@
+import type { ReactNode } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { SessionProvider } from "@/components/session";
+import { Shell } from "@/components/shell";
+import { COOKIE, resolveSession } from "@/lib/server/session";
+
+export const dynamic = "force-dynamic";
+
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  const jar = await cookies();
+  const session = resolveSession(jar.get(COOKIE)?.value);
+  if (!session) redirect("/login");
+  return (
+    <SessionProvider value={session.info}>
+      <Shell>{children}</Shell>
+    </SessionProvider>
+  );
+}
