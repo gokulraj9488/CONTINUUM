@@ -6,7 +6,7 @@
 | Phase | 4: Persistent Investigation and Independent Verification |
 | Starting point | Tag `phase3-complete` (commit `bed2301`; source identical to the tested commit `352c54b`). Branch `phase4-investigations`, worktree `ContinuumP4` |
 | Authority | The existing approved specification only: [PHASE_ROADMAP.md](PHASE_ROADMAP.md) Phase 4, [DOMAIN_MODEL.md](DOMAIN_MODEL.md) sections 3.3, 6, 7 and 9, [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) FR-I-01 to FR-I-11 and signature criteria AC-04 to AC-12, [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) SEC-50 to SEC-54. Product-owner instruction of 2026-11-14: implement persistent investigations, ownership, action claims, approval controls, independent outcome verification, reopening and the deterministic demonstration; **no AI (Phase 5)**; no scope expansion; no architecture redesign |
-| Status | Backend implemented and verified (section 7); minimal operator console built and tested (section 9). **Proposed: accepted with a documented product-owner waiver of P4-AC-09 and deferred additive backend improvements; READY FOR PRODUCT-OWNER ACCEPTANCE AND RELEASE APPROVAL** ([PHASE4_ACCEPTANCE_REPORT.md](PHASE4_ACCEPTANCE_REPORT.md)). Not yet formally accepted, not merged |
+| Status | Backend implemented and verified (section 7); minimal operator console built and tested (section 9). **ACCEPTED (2026-11-15) WITH A DOCUMENTED PRODUCT-OWNER WAIVER OF P4-AC-09 AND DEFERRED ADDITIVE BACKEND IMPROVEMENTS**; released as tag `phase4-complete` ([PHASE4_ACCEPTANCE_REPORT.md](PHASE4_ACCEPTANCE_REPORT.md)) |
 
 ## 1. Scope
 

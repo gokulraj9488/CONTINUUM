@@ -5,8 +5,8 @@
 | Phase | Phase 4: Persistent Investigation and Independent Verification |
 | Branch | `phase4-investigations` (starting point: tag `phase3-complete`, `bed2301`) |
 | Verified code commit | `5da163c` (every file under `src/`, `console/`, `pom.xml`, `ops/` is identical in the documentation commits that follow it; checked by `git diff 5da163c HEAD -- src console pom.xml ops docs/api`) |
-| **Proposed disposition** | **PHASE 4 ACCEPTED WITH DOCUMENTED PRODUCT-OWNER WAIVER OF P4-AC-09 AND DEFERRED ADDITIVE BACKEND IMPROVEMENTS** |
-| **Status** | **READY FOR PRODUCT-OWNER ACCEPTANCE AND RELEASE APPROVAL.** Not yet formally accepted: this report is presented to the product owner for review. Nothing has been merged, tagged or pushed |
+| **Disposition** | **PHASE 4 ACCEPTED WITH DOCUMENTED PRODUCT-OWNER WAIVER OF P4-AC-09 AND DEFERRED ADDITIVE BACKEND IMPROVEMENTS** (approved by the product owner, 2026-11-15) |
+| **Status** | **ACCEPTED AND RELEASED.** The product owner reviewed this report and explicitly authorised the merge, the release tag `phase4-complete` and publication to GitHub (section 9) |
 | Not claimed | Production readiness. Independent usability validation. Any AI capability (Phase 5) |
 
 ## 1. Product-owner decisions
@@ -86,7 +86,7 @@ Executed for this report on commit `5da163c` (no source changed since the previo
 * Demonstration sign-in only; no OpenID Connect sign-in. One tenant per person, one machine, no load test of this module, no security penetration test of the console.
 * Synthetic data and synthetic connectors only. **Not production-ready.**
 
-## 8. Release readiness
+## 8. Release readiness (as presented for approval)
 
 | Check | Result |
 |---|---|
@@ -106,3 +106,9 @@ git log --oneline -3 && git tag -n1 phase4-complete
 ```
 
 Pushing, if wanted, is a separate decision.
+
+## 9. Approval and release
+
+* **Product-owner decision (2026-11-15):** "I explicitly AUTHORISE the completion and release of CONTINUUM Phase 4." Approved: P4-AC-09 WAIVED, PRODUCT OWNER DECISION (no independent usability session was conducted; no participant or usability pass is claimed); additive backend improvements deferred (approval list, claims read, readable people and identity, richer decision-package readability, source-unavailable demonstration control, additional separation-of-duty explanations); disposition **PHASE 4 ACCEPTED WITH DOCUMENTED PRODUCT-OWNER WAIVER OF P4-AC-09 AND DEFERRED ADDITIVE BACKEND IMPROVEMENTS**.
+* **Release:** `phase4-investigations` fast-forward merged into `main`; annotated tag `phase4-complete` on the merge result; `main`, the tag and the branch pushed to `https://github.com/gokulraj9488/CONTINUUM.git`. The release commit is the commit that adds this section (`git rev-parse phase4-complete^{commit}`); it changes documentation only, so the verification of section 6 applies to it unchanged.
+* **Not claimed:** production readiness, independent usability validation, any AI capability.

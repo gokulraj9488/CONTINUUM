@@ -1,10 +1,10 @@
 # Changelog
 
 All notable changes to CONTINUUM. Dates are in ISO format. This project has no released version yet; Phase 2 is
-conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented product-owner waiver of P3-AC-09 (no independent usability session). Section versions below are **specification** versions; the build version in
+conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented product-owner waiver of P3-AC-09 (no independent usability session). Phase 4 is accepted (2026-11-15) with a documented product-owner waiver of P4-AC-09 and deferred additive backend improvements. Section versions below are **specification** versions; the build version in
 `pom.xml` (0.1.0-SNAPSHOT) is separate.
 
-## [0.5.0] - 2026-11-14 - Phase 4: Persistent Investigation and Independent Verification (backend implemented; not accepted)
+## [0.5.0] - 2026-11-14 - Phase 4: Persistent Investigation and Independent Verification (accepted 2026-11-15 with a documented waiver of P4-AC-09; tag `phase4-complete`)
 
 ### Added
 - **Investigations** created from findings (a finding belongs to at most one), with owner, scope and hypothesis as insert-only versions, a timeline, point-in-time reads (`asOf`) and a JSON export validated by a published schema (`docs/api/investigation-export.schema.json`).
@@ -19,7 +19,7 @@ conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented pr
 - `console/`: a minimal operator console (Next.js, TypeScript, Tailwind CSS), a thin client of the REST API with an allow-listed server-side proxy; dashboard, findings, investigations (ownership, scope, hypothesis, state, timeline, point-in-time view), claims, approvals with the fixed decision package, verification, outcomes, audit and export. No backend behaviour changed; no AI.
 - Test-side: `ConsoleEnvironmentIT` and the `console` Maven profile (not part of the normal build), `ops/console/` scripts. 14 unit tests and 36 browser tests against the real backend; backend regression unchanged at 453 tests.
 - P4-AC-09 is WAIVED by the product owner (2026-11-15; not a usability pass; run sheet kept: `docs/usability/P4_AC_09_RUNSHEET.md`). Backend findings M1 to M7 are DEFERRED: `docs/CONSOLE_SCOPE_AND_API_MAPPING.md`.
-- Phase 4 acceptance report: `docs/PHASE4_ACCEPTANCE_REPORT.md` (proposed disposition; awaiting the product owner's release approval).
+- Phase 4 acceptance report: `docs/PHASE4_ACCEPTANCE_REPORT.md` (accepted with a documented product-owner waiver of P4-AC-09 and deferred additive backend improvements).
 
 ### Known limitations
 Operator console and P4-AC-09 not built; verification timing is immediate only, the two-person rule and periodic re-verification are not available; scoped roles are not implemented; see [docs/PHASE4_IMPLEMENTATION_PLAN.md](docs/PHASE4_IMPLEMENTATION_PLAN.md) section 7.
