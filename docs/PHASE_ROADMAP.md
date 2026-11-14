@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | PHASE_ROADMAP.md |
-| Status | Specification v0.4.0: Phase 3 implemented; P3-AC-04 COMPLETE (9M dry-run, run R12-C), P3-AC-08 database-enforced, P3-AC-09 WAIVED by the product owner (P3-AC-02 COMPLETE with stated limits); Phase 3 ACCEPTED WITH DOCUMENTED PRODUCT-OWNER WAIVER OF P3-AC-09 (2026-11-14); Phase 2 conditionally accepted; D-7 and ADR-019 accepted and connector contract v1 frozen by product-owner decision (2026-11-13), tagged at the release |
+| Status | Specification v0.5.0-design: Phase 4 ACCEPTED (2026-11-15) WITH A DOCUMENTED PRODUCT-OWNER WAIVER OF P4-AC-09 AND DEFERRED ADDITIVE BACKEND IMPROVEMENTS, released as `phase4-complete`; **Phase 5 design proposed, awaiting product-owner approval; not started** (criteria unchanged). Earlier: Specification v0.4.0: Phase 3 implemented; P3-AC-04 COMPLETE (9M dry-run, run R12-C), P3-AC-08 database-enforced, P3-AC-09 WAIVED by the product owner (P3-AC-02 COMPLETE with stated limits); Phase 3 ACCEPTED WITH DOCUMENTED PRODUCT-OWNER WAIVER OF P3-AC-09 (2026-11-14); Phase 2 conditionally accepted; D-7 and ADR-019 accepted and connector contract v1 frozen by product-owner decision (2026-11-13), tagged at the release |
 | Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md), [MASTER_PRODUCT_SPEC.md](MASTER_PRODUCT_SPEC.md) |
@@ -158,6 +158,8 @@ gantt
 ---
 
 ## Phase 5 — AI Enrichment and Complete Product Demonstration
+
+**Status (DESIGN PROPOSED, awaiting product-owner approval; nothing implemented).** On 2026-11-15 the product owner chose Java 21 / Spring Boot inside the monolith (no Python or separate AI service), a hybrid multi-provider model strategy, and the full scope below, design only until approved. Design documents: [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md), [PHASE5_ACCEPTANCE_MATRIX.md](PHASE5_ACCEPTANCE_MATRIX.md) (traceability and proposed measurement definitions, D5-08), [PHASE5_AI_SECURITY_MODEL.md](PHASE5_AI_SECURITY_MODEL.md), and ADR-020 to ADR-022 (proposed). The objective, scope and acceptance criteria below are unchanged. Known dependencies outside engineering: P5-AC-01 requires a CI pipeline, which does not exist yet (D5-10); P5-AC-02 requires paid provider access and a spend ceiling (D5-05); P5-AC-08 requires named internal reviewers (D5-09).
 
 **Objective.** Add bounded, cited AI enrichment with reasoning traces and quality evaluation, implemented in-process in the Java monolith (ADR-010); complete the synthetic termination-to-verified-outcome demonstration including AI. This phase ends the five-phase product build.
 

@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Status | **Plan only. Not started.** Nothing is implemented until the product owner settles the decisions in section 2 and authorises implementation |
+| Status | **SUPERSEDED (2026-11-15)** by [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md). The product owner decided D-P5-1 (Java in-process; no Python, also not for the evaluation harness), D-P5-2 and D-P5-3 (hybrid: Gemini and Groq hosted, Ollama local candidate) and the scope (full roadmap scope). Remaining decisions are listed as D5-01 to D5-15 in the specification. Kept for history |
 | Starting point | Tag `phase4-complete` (`764cd45`), branch `phase5-ai-intelligence` |
 | Product-owner direction (2026-11-15) | "CONTINUUM AI Intelligence: grounded AI enrichment over persistent organisational memory and the investigation system." Potential scope: Python-based AI integration; RAG and context engineering; model provider abstraction and intelligent routing; grounded investigation explanations; investigation assistance; evaluation, guardrails and observability. Keep the Java backend and existing architecture |
 | Binding specification | [PHASE_ROADMAP.md](PHASE_ROADMAP.md) Phase 5 (P5-AC-01 to 08); ADR-007 (provider abstraction, two providers and a stub), ADR-008 (fixed, auditable enrichment pipeline; no agent loops, no tool calling), ADR-010 (Java 21 / Spring Boot; AI in-process); SEC-41 (per-tenant AI policy), SEC-54 (AI actors cannot change state); FR-E-01 to 04 (reasoning trace, uncertainty, rating and correction, swappable provider); SYSTEM_ARCHITECTURE section 11 (explainability trace) |
