@@ -18,7 +18,8 @@ conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented pr
 ### Operator console (added to 0.5.0, 2026-11-15)
 - `console/`: a minimal operator console (Next.js, TypeScript, Tailwind CSS), a thin client of the REST API with an allow-listed server-side proxy; dashboard, findings, investigations (ownership, scope, hypothesis, state, timeline, point-in-time view), claims, approvals with the fixed decision package, verification, outcomes, audit and export. No backend behaviour changed; no AI.
 - Test-side: `ConsoleEnvironmentIT` and the `console` Maven profile (not part of the normal build), `ops/console/` scripts. 14 unit tests and 36 browser tests against the real backend; backend regression unchanged at 453 tests.
-- P4-AC-09 remains NOT VERIFIED (run sheet: `docs/usability/P4_AC_09_RUNSHEET.md`). Backend findings M1 to M7: `docs/CONSOLE_SCOPE_AND_API_MAPPING.md`.
+- P4-AC-09 is WAIVED by the product owner (2026-11-15; not a usability pass; run sheet kept: `docs/usability/P4_AC_09_RUNSHEET.md`). Backend findings M1 to M7 are DEFERRED: `docs/CONSOLE_SCOPE_AND_API_MAPPING.md`.
+- Phase 4 acceptance report: `docs/PHASE4_ACCEPTANCE_REPORT.md` (proposed disposition; awaiting the product owner's release approval).
 
 ### Known limitations
 Operator console and P4-AC-09 not built; verification timing is immediate only, the two-person rule and periodic re-verification are not available; scoped roles are not implemented; see [docs/PHASE4_IMPLEMENTATION_PLAN.md](docs/PHASE4_IMPLEMENTATION_PLAN.md) section 7.

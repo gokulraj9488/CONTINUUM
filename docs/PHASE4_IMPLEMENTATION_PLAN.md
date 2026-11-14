@@ -6,7 +6,7 @@
 | Phase | 4: Persistent Investigation and Independent Verification |
 | Starting point | Tag `phase3-complete` (commit `bed2301`; source identical to the tested commit `352c54b`). Branch `phase4-investigations`, worktree `ContinuumP4` |
 | Authority | The existing approved specification only: [PHASE_ROADMAP.md](PHASE_ROADMAP.md) Phase 4, [DOMAIN_MODEL.md](DOMAIN_MODEL.md) sections 3.3, 6, 7 and 9, [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) FR-I-01 to FR-I-11 and signature criteria AC-04 to AC-12, [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) SEC-50 to SEC-54. Product-owner instruction of 2026-11-14: implement persistent investigations, ownership, action claims, approval controls, independent outcome verification, reopening and the deterministic demonstration; **no AI (Phase 5)**; no scope expansion; no architecture redesign |
-| Status | Backend implemented and verified (section 7); minimal operator console built and tested (section 9). **Not accepted.** P4-AC-09 is NOT VERIFIED (no session held) |
+| Status | Backend implemented and verified (section 7); minimal operator console built and tested (section 9). **Proposed: accepted with a documented product-owner waiver of P4-AC-09 and deferred additive backend improvements; READY FOR PRODUCT-OWNER ACCEPTANCE AND RELEASE APPROVAL** ([PHASE4_ACCEPTANCE_REPORT.md](PHASE4_ACCEPTANCE_REPORT.md)). Not yet formally accepted, not merged |
 
 ## 1. Scope
 
@@ -16,7 +16,7 @@
 
 | Item in the Phase 4 spec | Decision here |
 |---|---|
-| Minimal operator console (Next.js and TypeScript) and **P4-AC-09** | Console **built** on the product owner's decision of 2026-11-15 (section 9; [CONSOLE_SCOPE_AND_API_MAPPING.md](CONSOLE_SCOPE_AND_API_MAPPING.md)). **P4-AC-09 is NOT VERIFIED**: it needs a real participant and no session has been held |
+| Minimal operator console (Next.js and TypeScript) and **P4-AC-09** | Console **built** on the product owner's decision of 2026-11-15 (section 9; [CONSOLE_SCOPE_AND_API_MAPPING.md](CONSOLE_SCOPE_AND_API_MAPPING.md)). **P4-AC-09 is WAIVED, PRODUCT OWNER DECISION** (2026-11-15; not a usability pass; no session held) |
 | FR-I-12 AI drafting, FR-I-13 periodic re-verification, FR-I-14 templates, FR-I-15 PDF export | AI is Phase 5. Periodic re-verification, templates and PDF are "Should" requirements outside the list; the JSON export (FR-I-15, P4-AC-10) is in scope. Periodic re-verification is a thin extension of the reopen rule and is added only if time allows, labelled as such |
 | Real connectors, write-back | Out of scope (spec, D-5). Verification reads back from the synthetic connectors |
 
@@ -102,7 +102,7 @@ Roles are the existing SECURITY_AND_TRUST 5.1 set: `analyst` (investigations, ac
 
 ## 8. Decisions for the product owner
 
-1. **Operator console and P4-AC-09.** DECIDED 2026-11-15 by the product owner: build a minimal console before acceptance (section 9). Still open: hold the P4-AC-09 session ([usability/P4_AC_09_RUNSHEET.md](usability/P4_AC_09_RUNSHEET.md)) or explicitly waive it.
+1. **Operator console and P4-AC-09.** DECIDED 2026-11-15 by the product owner: build a minimal console before acceptance (section 9). P4-AC-09 WAIVED by the product owner on 2026-11-15; the session procedure is kept in [usability/P4_AC_09_RUNSHEET.md](usability/P4_AC_09_RUNSHEET.md). All additive backend improvements DEFERRED the same day.
 2. **Periodic re-verification (FR-I-13) and templates (FR-I-14), PDF export.** "Should" requirements outside the list. Default here: not built.
 
 ## 9. Operator console (executed results only)
@@ -118,4 +118,4 @@ Decision of 2026-11-15: build a minimal operator console before acceptance, as a
 | Backend regression on the final tree | `mvn -B clean verify`: **BUILD SUCCESS**, 12:13 min, finished 2026-11-15T03:05:52+05:30. 190 unit and architecture + 263 integration = **453 tests**, 0 failures, 0 errors, 0 skipped; SpotBugs 0; Spotless 246 files clean; 63 of 63 operations covered by the contract test. The deterministic demonstration test (`DeterministicDemonstrationIT`) passed, so the signature demonstration and its committed transcript are unchanged |
 | Defects found by the console tests while building | The console's own: a rebuilt-while-served stale server (test harness), an action's "done when" is required by the backend and the form now requires it, an attestation must cite evidence and the form now requires it, a lifecycle bar that ticked stages that were never passed (now ticks only visited states), claim statements were hidden once an investigation closed (now loadable by auditors). No backend defect was found |
 | Not built | PDF export, templates, periodic re-verification, scope editing, OpenID Connect sign-in. The inconclusive-retry path has no console test (finding M7) |
-| P4-AC-09 | **NOT VERIFIED.** No participant, no session, no timings and no outcome exist or are claimed |
+| P4-AC-09 | **WAIVED, PRODUCT OWNER DECISION.** No participant, no session, no timings and no outcome exist or are claimed |

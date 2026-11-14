@@ -1,6 +1,6 @@
 # P4-AC-09 session run sheet (operator console)
 
-> **Status: NOT HELD.** This is the procedure for a real session. Nothing below has been performed, and nothing may be filled in by the project team on a participant's behalf.
+> **Status: NOT HELD. P4-AC-09 is WAIVED, PRODUCT OWNER DECISION (2026-11-15), which is not a usability pass.** This is kept for a future session. Nothing below has been performed, and nothing may be filled in by the project team on a participant's behalf. See [../PHASE4_ACCEPTANCE_REPORT.md](../PHASE4_ACCEPTANCE_REPORT.md) section 3.
 
 **Criterion.** An analyst persona completes J2 to J4 with synthetic data in a moderated session without engineering assistance (PHASE_ROADMAP.md, P4-AC-09).
 

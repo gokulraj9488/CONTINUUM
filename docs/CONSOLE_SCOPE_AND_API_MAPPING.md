@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Status | Console built and tested against the real backend. **Phase 4 is not accepted**; **P4-AC-09 is NOT VERIFIED** (section 5) |
+| Status | Console built and tested against the real backend. **P4-AC-09 is WAIVED, PRODUCT OWNER DECISION** (section 5); the findings in section 3 are DEFERRED by the product owner. Phase 4 disposition: [PHASE4_ACCEPTANCE_REPORT.md](PHASE4_ACCEPTANCE_REPORT.md) |
 | Branch | `phase4-investigations` (not merged, not tagged) |
 | Product-owner decision | 2026-11-15: build a minimal operator console before Phase 4 acceptance. A thin interface over the existing backend; no backend redesign; no AI |
 | Where | [`console/`](../console/README.md) (Next.js, TypeScript, Tailwind CSS); environment host `src/test/java/com/continuum/console/ConsoleEnvironmentIT.java`; scripts `ops/console/` |
@@ -34,7 +34,7 @@ The console is a client of the REST/OpenAPI contract through a thin server-side 
 | Notifications | top bar | `GET investigations/notifications` |
 | Demo identity provider (demo sign-in only) | `/harness` | not CONTINUUM: a control of the synthetic provider hosted by the environment, so a person can play the administrator who really disabled the account; CONTINUUM learns of it only by read-back |
 
-## 3. Backend capabilities that are missing or limited (reported; none implemented)
+## 3. Backend capabilities that are missing or limited (reported; DEFERRED by the product owner on 2026-11-15; none implemented)
 
 No backend behaviour was changed for the console. These are findings for the product owner:
 
@@ -62,11 +62,11 @@ Console end-to-end tests are in `console/e2e`, run in a browser against the real
 | P4-AC-06 risk acceptance expiry reopens | `05`: proposal, acceptance by a risk acceptor, closure as risk accepted with expiry, automatic reopening when it expires, earlier closure kept in the history | `InvestigationControlsIT` |
 | P4-AC-07 package immutable and as rendered | `05`: the fingerprint shown equals the stored one; the decision is bound to it; a second decision is refused (409) | `InvestigationControlsIT` |
 | P4-AC-08 point in time | `04`: the investigation viewed as it was between the failure and the second claim shows the earlier state, one attempt, no outcome, read-only | `SignatureInvestigationE2EIT` |
-| P4-AC-09 usability | **NOT VERIFIED** (section 5) | not applicable |
+| P4-AC-09 usability | **WAIVED, PRODUCT OWNER DECISION** (section 5) | not applicable |
 | P4-AC-10 export | `04`: an auditor downloads the export; it holds the closed state, both claims and the evidence fingerprint | `InvestigationExportIT` (published schema) |
 
 Other console checks: sign-in, sign-out and a pasted-token check by the backend; the token never reaches page scripts (httpOnly, same-site cookie); the proxy forwards only allow-listed calls and requires a header on state-changing calls; **tenant isolation** (another organisation's analyst cannot open, decide on, start, export or list the working tenant's records, by any route the proxy offers); **forbidden actions** are rejected by the server and shown (analyst deciding an approval, IAM administrator planning remediation, approver closing, analyst exporting, approver reading findings, a person without audit permission reading audit); **loading, empty and error states** (slow answer, empty tenant, unreachable server with retry, unknown record).
 
-## 5. P4-AC-09 disposition: NOT VERIFIED
+## 5. P4-AC-09 disposition: WAIVED, PRODUCT OWNER DECISION
 
-No usability session has been held and none is claimed. Nothing in this branch simulates a participant, timings or an outcome. What a real session needs is in [usability/P4_AC_09_RUNSHEET.md](usability/P4_AC_09_RUNSHEET.md): one person who is not an engineer and has not seen the console, playing the analyst; a facilitator who does not help; the console environment started with `ops/console/start-console-env.ps1`; the three journeys as tasks; the results recorded by the facilitator from what happened. The criterion stays NOT VERIFIED until that session occurs or the product owner explicitly waives it.
+The product owner waived the criterion on 2026-11-15 (record: [PHASE4_ACCEPTANCE_REPORT.md](PHASE4_ACCEPTANCE_REPORT.md) section 3). The waiver is not a usability pass. No usability session has been held and none is claimed. Nothing in this branch simulates a participant, timings or an outcome. What a real session needs is in [usability/P4_AC_09_RUNSHEET.md](usability/P4_AC_09_RUNSHEET.md): one person who is not an engineer and has not seen the console, playing the analyst; a facilitator who does not help; the console environment started with `ops/console/start-console-env.ps1`; the three journeys as tasks; the results recorded by the facilitator from what happened. Such a session remains possible if the product owner later wants it.
