@@ -67,7 +67,7 @@ public class DatabaseSecurityVerifier implements ApplicationRunner {
         jdbc.sql(
                 """
                 SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence') AND c.relkind IN ('r', 'p')
+                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence', 'investigation', 'enrichment') AND c.relkind IN ('r', 'p')
                    AND pg_get_userbyid(c.relowner) = current_user
                 """)
             .query(Long.class)
@@ -81,7 +81,7 @@ public class DatabaseSecurityVerifier implements ApplicationRunner {
                 """
                 SELECT n.nspname || '.' || c.relname
                   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence') AND c.relkind IN ('r', 'p')
+                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence', 'investigation', 'enrichment') AND c.relkind IN ('r', 'p')
                    AND (c.relname = 'tenant'
                         OR EXISTS (SELECT 1 FROM pg_attribute a
                                     WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
@@ -99,7 +99,7 @@ public class DatabaseSecurityVerifier implements ApplicationRunner {
                 """
                 SELECT n.nspname || '.' || c.relname
                   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence') AND c.relkind IN ('r', 'p')
+                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence', 'investigation', 'enrichment') AND c.relkind IN ('r', 'p')
                    AND (has_table_privilege(c.oid, 'UPDATE') OR has_table_privilege(c.oid, 'DELETE')
                         OR has_table_privilege(c.oid, 'TRUNCATE') OR has_any_column_privilege(c.oid, 'UPDATE'))
                  ORDER BY 1
@@ -151,7 +151,7 @@ public class DatabaseSecurityVerifier implements ApplicationRunner {
                 """
                 SELECT n.nspname || '.' || c.relname
                   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence')
+                 WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence', 'investigation', 'enrichment')
                    AND c.relkind IN ('r', 'p')
                    AND (pg_get_userbyid(c.relowner) = current_user
                         OR (n.nspname || '.' || c.relname <> 'integration.raw_payload'

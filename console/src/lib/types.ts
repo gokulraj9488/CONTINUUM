@@ -234,3 +234,235 @@ export type SessionInfo = {
   directory: Record<string, string>;
   harness: boolean;
 };
+
+/* ------------------------------------------------------------------ Phase 5: AI enrichment (advisory) */
+
+export type Capability = "CONSEQUENCE_ANALYSIS" | "SIMILAR_CASES" | "SCOPE_SUGGESTION" | "DRAFT_NARRATIVE";
+
+export type Statement = {
+  id: string;
+  kind: "CLAIM" | "HYPOTHESIS";
+  topic: string;
+  text: string;
+  citations: string[];
+};
+
+/** An alias of the context package resolved to the record it stands for (never sent to a model). */
+export type ResolvedAlias = { type: string; id: string; entityId?: string; predicate?: string };
+
+export type EnrichmentContent = {
+  schemaVersion: string;
+  capability: Capability;
+  statements: Statement[];
+  uncertainty: { unknowns: string[]; assumptions: string[] };
+  comparisons?: { case: string; statementIds: string[] }[];
+  suggestions?: { entity: string; statementIds: string[] }[];
+  sections?: { heading: string; statementIds: string[] }[];
+  resolved: Record<string, ResolvedAlias>;
+};
+
+export type Provenance = {
+  invocationId: string;
+  attempt: number;
+  provider: string;
+  model: string;
+  reportedModelVersion?: string;
+  catalogueKey: string;
+  templateId: string;
+  templateVersion: number;
+  packageSha256: string;
+  generatedAt: string;
+};
+
+export type FeedbackView = {
+  feedbackId: string;
+  statementId?: string;
+  rating: string;
+  correctionText?: string;
+  raterId: string;
+  ratedAt: string;
+};
+
+export type Enrichment = {
+  enrichmentId: string;
+  requestId: string;
+  subjectKind: "FINDING" | "INVESTIGATION";
+  subjectId: string;
+  subjectVersion: number;
+  capability: Capability;
+  label: string;
+  content: EnrichmentContent;
+  provenance: Provenance;
+  staleness: { stale: boolean; reasons: string[] };
+  statementsTotal: number;
+  statementsValid: number;
+  statementsRejected: number;
+  createdAt: string;
+  feedback: FeedbackView[];
+};
+
+export type AttemptSummary = {
+  attempt: number;
+  round: number;
+  provider: string;
+  model: string;
+  outcome: string;
+  failureCode?: string;
+  duplicateCallRisk: boolean;
+  startedAt: string;
+};
+
+export type EnrichmentRequest = {
+  requestId: string;
+  subjectKind: string;
+  subjectId: string;
+  subjectVersion: number;
+  capability: Capability;
+  origin: "AUTOMATIC" | "HUMAN";
+  state: string;
+  reason?: string;
+  requestedAt: string;
+  updatedAt: string;
+  attempts: AttemptSummary[];
+};
+
+export type CapabilityStatus = { capability: Capability; latestRequest?: EnrichmentRequest | null; latestEnrichment?: Enrichment | null };
+
+export type EnrichmentList = {
+  subjectKind: string;
+  subjectId: string;
+  ai: { globallyEnabled: boolean; tenantEnabled: boolean; budgetState: string };
+  capabilities: CapabilityStatus[];
+};
+
+export type InvocationTrace = {
+  invocationId: string;
+  attempt: number;
+  round: number;
+  provider: string;
+  model: string;
+  catalogueKey: string;
+  templateId: string;
+  templateVersion: number;
+  templateSha256: string;
+  renderedRequestSha256: string;
+  routing: { candidates: { catalogueKey: string; provider?: string; model?: string; decision: string }[]; round: number; excludedProviders: string[] };
+  parameters: Record<string, unknown>;
+  duplicateCallRisk: boolean;
+  startedAt: string;
+  outcome?: string;
+  outcomeCertainty?: string;
+  failureCode?: string;
+  finishReason?: string;
+  reportedModelVersion?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  usageBasis?: string;
+  costUsd?: number;
+  latencyMs?: number;
+  validationReport?: Record<string, unknown>;
+  completedAt?: string;
+  rawOutput?: string | null;
+};
+
+export type Trace = {
+  enrichmentId: string;
+  requestId: string;
+  capability: Capability;
+  packageId: string;
+  packageSchema: string;
+  retrievalVersion: string;
+  packageSha256: string;
+  packageSizeChars: number;
+  builtAt: string;
+  validAt: string;
+  knownAt: string;
+  modelView: Record<string, unknown>;
+  aliasMap: Record<string, ResolvedAlias>;
+  redactionReport: Record<string, unknown>;
+  truncation: unknown[];
+  rawOutputVisible: boolean;
+  invocations: InvocationTrace[];
+};
+
+export type AiPolicyDocument = {
+  enabled: boolean;
+  allowedProviders: string[];
+  routes: Record<string, string[]>;
+  capabilities: Record<string, { enabled: boolean; priority: number }>;
+  templateVersions: Record<string, number>;
+  residency: { region: string | null };
+  personalData: Record<string, "PSEUDONYMISE" | "REDACT">;
+  evidenceText: "EXCLUDE" | "TITLES_ONLY" | "INCLUDE";
+  humanTextInContext: "EXCLUDE" | "INCLUDE";
+  budget: { monthlyTokenCap: number; monthlyCostCapUsd: number; softThresholdPercent: number };
+  contextRetentionClass: string;
+};
+
+export type AiPolicyView = {
+  version: number;
+  globallyEnabled: boolean;
+  freeTextInclusionPermitted: boolean;
+  policy: AiPolicyDocument;
+  recordedAt?: string;
+  recordedBy?: string;
+};
+
+export type AiBudgetView = {
+  period: string;
+  periodEnd: string;
+  state: "NORMAL" | "NEAR_LIMIT" | "EXHAUSTED";
+  tokensUsed: number;
+  tokenCap: number;
+  costUsd: number;
+  costCapUsd: number;
+  softThresholdPercent: number;
+  openReservations: number;
+  conservativeCharges: number;
+  notice?: string | null;
+};
+
+export type CatalogueModel = {
+  key: string;
+  provider: string;
+  modelId: string;
+  status: string;
+  region?: string | null;
+  nativeJsonSchema: boolean;
+  priceInputPerMtokUsd: number;
+  priceOutputPerMtokUsd: number;
+  providerConfigured: boolean;
+  circuit: string;
+  routable: boolean;
+};
+
+export type AiCatalogue = { globallyEnabled: boolean; candidateModelsRoutable: boolean; models: CatalogueModel[] };
+
+export type StaleConclusion = {
+  conclusionFactId: string;
+  subjectEntityId: string;
+  predicate: string;
+  basis: string;
+  causeFactId: string;
+  flaggedAt: string;
+};
+
+export type FactView = {
+  factId: string;
+  kind: string;
+  subjectEntityId: string;
+  subjectType?: string;
+  predicate: string;
+  objectEntityId?: string;
+  objectType?: string;
+  valueJson?: string | null;
+  validFrom?: string;
+  validTo?: string | null;
+  recordedAt: string;
+  basis: string;
+  confidence: string;
+  sourceSystemKey?: string | null;
+  erased?: boolean;
+};
+
+export type FactDetail = { fact: FactView; evidenceIds: string[]; dependsOn: string[] };

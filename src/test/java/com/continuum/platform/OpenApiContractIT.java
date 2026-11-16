@@ -498,6 +498,7 @@ class OpenApiContractIT extends MemoryIntegrationTest {
 
     phase3Operations();
     phase4Operations();
+    phase5Operations();
 
     TreeSet<String> missing = new TreeSet<>(operationIdsInSpec());
     missing.removeAll(covered);
@@ -1315,6 +1316,174 @@ class OpenApiContractIT extends MemoryIntegrationTest {
     call(
         "listMyInvestigationNotifications", "GET", base + "/notifications?limit=5", iam, null, 200);
     call("listMyInvestigationNotifications", "GET", base + "/notifications", hris, null, 403);
+  }
+
+  private void phase5Operations() {
+    String auditor = tenant.tokenFor("auditor-1");
+    String findingId =
+        (String)
+            call(
+                    "listFindings",
+                    "GET",
+                    "/api/v1/intelligence/findings?limit=20",
+                    analyst,
+                    null,
+                    200)
+                .list()
+                .get(0)
+                .get("findingId");
+
+    // AI policy: read, switch on with the stub routed for every capability, concurrency conflict.
+    call("getAiPolicy", "GET", "/api/v1/ai/policy", analyst, null, 403);
+    Response policy = call("getAiPolicy", "GET", "/api/v1/ai/policy", admin, null, 200);
+    int version = ((Number) policy.map().get("version")).intValue();
+    var on = com.continuum.platform.ai.policy.AiPolicy.defaults().toJson(JSON);
+    on.put("enabled", true);
+    on.putArray("allowedProviders").add("stub");
+    for (String cap :
+        List.of("CONSEQUENCE_ANALYSIS", "SIMILAR_CASES", "SCOPE_SUGGESTION", "DRAFT_NARRATIVE")) {
+      ((tools.jackson.databind.node.ObjectNode) on.path("routes")).putArray(cap).add("stub-a");
+    }
+    call("updateAiPolicy", "POST", "/api/v1/ai/policy", admin, Map.of("policy", on), 400);
+    call(
+        "updateAiPolicy",
+        "POST",
+        "/api/v1/ai/policy",
+        admin,
+        Map.of("expectedVersion", version + 7, "policy", on),
+        409);
+    call(
+        "updateAiPolicy",
+        "POST",
+        "/api/v1/ai/policy",
+        analyst,
+        Map.of("expectedVersion", version, "policy", on),
+        403);
+    call(
+        "updateAiPolicy",
+        "POST",
+        "/api/v1/ai/policy",
+        admin,
+        Map.of("expectedVersion", version, "policy", on),
+        200);
+    call("getAiBudget", "GET", "/api/v1/ai/budget", analyst, null, 200);
+    call("getAiBudget", "GET", "/api/v1/ai/budget", hris, null, 403);
+    call("listAiModels", "GET", "/api/v1/ai/catalogue", admin, null, 200);
+    call("listAiModels", "GET", "/api/v1/ai/catalogue", analyst, null, 403);
+
+    // A request, processed by the worker; then the enrichment, its trace and feedback.
+    String base = "/api/v1/enrichment";
+    call(
+        "requestEnrichment",
+        "POST",
+        base + "/requests",
+        analyst,
+        Map.of("subjectKind", "FINDING", "subjectId", findingId, "capability", "NOT_A_CAPABILITY"),
+        400);
+    call(
+        "requestEnrichment",
+        "POST",
+        base + "/requests",
+        analyst,
+        Map.of(
+            "subjectKind",
+            "FINDING",
+            "subjectId",
+            UUID.randomUUID().toString(),
+            "capability",
+            "CONSEQUENCE_ANALYSIS"),
+        404);
+    call(
+        "requestEnrichment",
+        "POST",
+        base + "/requests",
+        auditor,
+        Map.of(
+            "subjectKind", "FINDING", "subjectId", findingId, "capability", "CONSEQUENCE_ANALYSIS"),
+        403);
+    call(
+        "requestEnrichment",
+        "POST",
+        base + "/requests",
+        analyst,
+        Map.of(
+            "subjectKind", "FINDING", "subjectId", findingId, "capability", "CONSEQUENCE_ANALYSIS"),
+        202);
+    worker();
+    Response list =
+        call(
+            "listEnrichments",
+            "GET",
+            base + "/enrichments?subjectKind=FINDING&subjectId=" + findingId,
+            analyst,
+            null,
+            200);
+    call(
+        "listEnrichments",
+        "GET",
+        base + "/enrichments?subjectKind=THING&subjectId=" + findingId,
+        analyst,
+        null,
+        400);
+    call(
+        "listEnrichments",
+        "GET",
+        base + "/enrichments?subjectKind=FINDING&subjectId=" + findingId,
+        hris,
+        null,
+        403);
+    @SuppressWarnings("unchecked")
+    Map<String, Object> consequence =
+        ((List<Map<String, Object>>) list.map().get("capabilities")).get(0);
+    @SuppressWarnings("unchecked")
+    String enrichmentId =
+        (String) ((Map<String, Object>) consequence.get("latestEnrichment")).get("enrichmentId");
+    call("getEnrichment", "GET", base + "/enrichments/" + enrichmentId, analyst, null, 200);
+    call("getEnrichment", "GET", base + "/enrichments/" + UUID.randomUUID(), analyst, null, 404);
+    call("getEnrichment", "GET", base + "/enrichments/" + enrichmentId, hris, null, 403);
+    call(
+        "getEnrichmentTrace",
+        "GET",
+        base + "/enrichments/" + enrichmentId + "/trace",
+        auditor,
+        null,
+        200);
+    call(
+        "getEnrichmentTrace",
+        "GET",
+        base + "/enrichments/" + enrichmentId + "/trace",
+        hris,
+        null,
+        403);
+    call(
+        "recordEnrichmentFeedback",
+        "POST",
+        base + "/enrichments/" + enrichmentId + "/feedback",
+        analyst,
+        Map.of("rating", "NOT_A_RATING"),
+        400);
+    call(
+        "recordEnrichmentFeedback",
+        "POST",
+        base + "/enrichments/" + enrichmentId + "/feedback",
+        auditor,
+        Map.of("rating", "USEFUL_CORRECT"),
+        403);
+    call(
+        "recordEnrichmentFeedback",
+        "POST",
+        base + "/enrichments/" + UUID.randomUUID() + "/feedback",
+        analyst,
+        Map.of("rating", "USEFUL_CORRECT"),
+        404);
+    call(
+        "recordEnrichmentFeedback",
+        "POST",
+        base + "/enrichments/" + enrichmentId + "/feedback",
+        analyst,
+        Map.of(
+            "statementId", "S1", "rating", "USEFUL_WITH_ERRORS", "correctionText", "Overstated."),
+        201);
   }
 
   private void worker() {

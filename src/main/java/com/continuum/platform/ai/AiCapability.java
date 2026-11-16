@@ -1,0 +1,35 @@
+package com.continuum.platform.ai;
+
+/**
+ * The four bounded AI capabilities of Phase 5 (no others exist; there is no conversational or
+ * agentic capability). The priority decides which capabilities still run when a tenant's budget is
+ * nearly used (only priorities 1 and 2). Automatic capabilities run when a finding is recorded; the
+ * draft narrative runs only on a person's request.
+ */
+public enum AiCapability {
+  CONSEQUENCE_ANALYSIS(1, true),
+  SIMILAR_CASES(2, true),
+  SCOPE_SUGGESTION(3, true),
+  DRAFT_NARRATIVE(4, false);
+
+  private final int priority;
+  private final boolean automatic;
+
+  AiCapability(int priority, boolean automatic) {
+    this.priority = priority;
+    this.automatic = automatic;
+  }
+
+  public int priority() {
+    return priority;
+  }
+
+  public boolean automatic() {
+    return automatic;
+  }
+
+  /** Capabilities that still run when the budget is nearly used. */
+  public boolean runsNearBudgetLimit() {
+    return priority <= 2;
+  }
+}

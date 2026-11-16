@@ -38,7 +38,7 @@
     <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
 
     <!-- Test selection -->
-    <excluded.test.groups>benchmark,usability,console</excluded.test.groups>
+    <excluded.test.groups>benchmark,usability,console,evaluation</excluded.test.groups>
     <included.test.groups/>
   </properties>
 
@@ -290,6 +290,14 @@
       <properties>
         <excluded.test.groups>none</excluded.test.groups>
         <included.test.groups>usability</included.test.groups>
+      </properties>
+    </profile>
+    <!-- The AI evaluation harness (Phase 5, P5-AC-02 and P5-AC-08 export). Run: mvn verify -Pevaluation -Dit.test=EvaluationHarnessIT -->
+    <profile>
+      <id>evaluation</id>
+      <properties>
+        <excluded.test.groups>none</excluded.test.groups>
+        <included.test.groups>evaluation</included.test.groups>
       </properties>
     </profile>
     <!-- Hosts the environment for the operator console. Not a test of the product. -->

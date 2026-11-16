@@ -1,6 +1,6 @@
 # CONTINUUM: signature demonstration
 
-A deterministic transcript of the signature use case, produced by `DeterministicDemonstrationIT` on real PostgreSQL with a fixed clock and the synthetic HRIS and identity provider. No AI is involved. Identifiers are replaced by stable aliases (`id-1`, `id-2`, ...); the same scenario run twice, in two tenants, gives this exact text.
+A deterministic transcript of the signature use case, produced by `DeterministicDemonstrationIT` on real PostgreSQL with a fixed clock and the synthetic HRIS and identity provider. AI enrichment runs on the deterministic in-process stub model (no provider is called, so the transcript is reproducible; a live-provider run is recorded separately and is not deterministic). Identifiers are replaced by stable aliases (`id-1`, `id-2`, ...); the same scenario run twice, in two tenants, gives this exact text.
 
 ## The scenario
 
@@ -8,6 +8,24 @@ A deterministic transcript of the signature use case, produced by `Deterministic
 2. An analyst opens an investigation from the finding, with an owner, a scope and a verification requirement: *the provider must report the account disabled* (read-back, not by the claimant).
 3. The IAM administrator is asked to disable the account and **claims** to have done it. The provider still reports it enabled, so verification fails, the action reopens and the administrator is told.
 4. The account is really disabled. The administrator claims again; verification now succeeds with an evidence snapshot, and only then can the investigation be closed as resolved.
+5. After the finding was recorded, and without delaying it, the AI actor produced a consequence analysis: advisory, cited statements that a person reads and rates. It changed nothing.
+
+## AI consequence analysis of the finding (AI-generated, advisory)
+
+Provenance: provider `stub`, model `stub-model-1`, template `consequence-analysis` v1, context package `sha256:2e975bdfd6f1...`. Statements in the raw output: 4; kept after citation validation: 4; rejected: 0. Severity of the finding before and after: unchanged (the AI cannot change it).
+
+| Id | Kind | Topic | Statement | Cites |
+|---|---|---|---|---|
+| S1 | CLAIM | ACCESS_REACH | ACCOUNT(X1) is recorded with enabled = true (F2). | F2 |
+| S2 | CLAIM | PRIVILEGE | ACCOUNT(X1) is recorded with privileged = false (F3). | F3 |
+| S3 | CLAIM | EXPOSURE_WINDOW | PERSON(X2) has employment status TERMINATED recorded from 2026-03-10T17:00:00Z (F4). | F4 |
+| S4 | HYPOTHESIS | CAUSE | A leaver notification may not have reached the team that disables accounts. |  |
+
+Unknowns stated by the model:
+- No asset reachable by the affected account is recorded.
+- No control that protects the reachable assets is recorded.
+- No obligation satisfied through the linked controls is recorded.
+- No risk mitigated by the linked controls is recorded.
 
 ## What memory said at each step
 
@@ -54,19 +72,26 @@ State: **CLOSED**, outcome **RESOLVED_VERIFIED**.
 
 Closing as resolved before the second attempt was refused by the system and audited as `REJECTED` (see the audit trail).
 
-## The audit trail of the investigation commands
+## The audit trail of the investigation and enrichment commands
 
 | Command | Outcome | Actor |
 |---|---|---|
+| enrichment.finding.trigger | SUCCESS | ai-system |
+| enrichment.invoke.prepare | SUCCESS | ai-system |
+| enrichment.invoke.complete | SUCCESS | ai-system |
+| enrichment.invoke.prepare | SUCCESS | ai-system |
+| enrichment.invoke.prepare | SUCCESS | ai-system |
 | investigation.create | SUCCESS | analyst |
 | investigation.start | SUCCESS | analyst |
 | investigation.action.request | SUCCESS | analyst |
 | investigation.verification.define | SUCCESS | analyst |
 | investigation.action.claim | SUCCESS | iam-admin |
 | investigation.verification.run.system | SUCCESS | system-process |
+| enrichment.finding.trigger | SUCCESS | ai-system |
 | investigation.close | REJECTED | analyst |
 | investigation.action.claim | SUCCESS | iam-admin |
 | investigation.verification.run.system | SUCCESS | system-process |
+| enrichment.finding.trigger | SUCCESS | ai-system |
 | investigation.close | SUCCESS | analyst |
 
 The audit hash chain validates: **true**.

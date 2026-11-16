@@ -1,8 +1,8 @@
 # CONTINUUM operator console
 
-A thin, credible interface over the Phase 4 backend: dashboard, findings, investigations (ownership, scope, hypothesis, state, timeline), actions and claims, approvals with the fixed decision package, independent verification (attempts, retry status, evidence references), outcomes (verified resolution, risk acceptance with expiry, reopening history), the audit history and the evidentiary export.
+A thin, credible interface over the Phase 4 and Phase 5 backend: dashboard, findings (with the AI consequence analysis, similar cases and scope suggestions, each labelled advisory, with citations, provenance, staleness and the explainability trace), investigations (ownership, scope, hypothesis, state, timeline), actions and claims, approvals with the fixed decision package, independent verification (attempts, retry status, evidence references), outcomes (verified resolution, risk acceptance with expiry, reopening history, the AI draft narrative a person edits), the audit history and the evidentiary export, potentially outdated conclusions, and AI settings (tenant kill switch, providers and models per capability, budget).
 
-It is a **client** of the REST/OpenAPI contract (`docs/api/openapi.json`). It has no database access, no business logic and no AI. What a person may do is decided only by the backend; a refusal (not permitted, rule broken, wrong state) is shown exactly as the server gave it. Scope, API mapping, known backend gaps and evidence: [../docs/CONSOLE_SCOPE_AND_API_MAPPING.md](../docs/CONSOLE_SCOPE_AND_API_MAPPING.md).
+It is a **client** of the REST/OpenAPI contract (`docs/api/openapi.json`). It has no database access and no business logic; it calls no model itself. AI output is rendered as plain text, always labelled "AI-generated, advisory", and applied to anything only through a person's own command (add to scope, use as draft). What a person may do is decided only by the backend; a refusal (not permitted, rule broken, wrong state) is shown exactly as the server gave it. Scope, API mapping, known backend gaps and evidence: [../docs/CONSOLE_SCOPE_AND_API_MAPPING.md](../docs/CONSOLE_SCOPE_AND_API_MAPPING.md).
 
 ## Architecture
 
@@ -16,7 +16,8 @@ Browser ──► Next.js (this app)                       ──► CONTINUUM R
 
 | Path | Purpose |
 |---|---|
-| `src/app/(app)/` | Screens: dashboard, findings, investigations (+ detail), approvals, audit, demo identity provider |
+| `src/app/(app)/` | Screens: dashboard, findings (+ finding detail with AI), investigations (+ detail), approvals, audit, outdated conclusions, AI settings, demo identity provider |
+| `src/components/ai/` | The AI panels: enrichment cards (statements, citations, uncertainty, provenance, rating), the trace drawer, scope suggestions, the draft narrative, the budget notice |
 | `src/components/investigation/` | The investigation detail panels and the forms (every form shows the server's refusal in place) |
 | `src/components/approval-card.tsx` | Decision package, its SHA-256 and the decision form (a decision quotes the displayed hash) |
 | `src/lib/api.ts`, `hooks.ts` | One call wrapper (`ApiError` carries the server's problem), loading and mutation hooks |
@@ -48,4 +49,4 @@ CONSOLE_URL=http://localhost:3100 npm run e2e    # against a FRESHLY started env
 
 ## Limits
 
-Demonstration sign-in is a stand-in for an OpenID Connect sign-in (not built). The console does not edit an investigation's scope, define templates, schedule periodic re-verification or export PDF (not built in the backend either). See the findings M1 to M7 in the scope document.
+Demonstration sign-in is a stand-in for an OpenID Connect sign-in (not built). The console does not define templates, schedule periodic re-verification or export PDF (not built in the backend either). See the findings M1 to M7 in the scope document. The console hides the rating and request controls for `auditor_readonly` as a courtesy; the backend is what refuses them (tested).

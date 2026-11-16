@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | ARCHITECTURE_DECISIONS.md |
-| Status | Specification v0.5.0-design: Phase 4 ACCEPTED (2026-11-15) with a documented product-owner waiver of P4-AC-09 and released as `phase4-complete`; **Phase 5 design proposed (ADR-020 to ADR-022, Phase 5 notes on ADR-004, 007, 008, 010, 015), awaiting product-owner approval, nothing implemented**; Phase 3 ACCEPTED WITH DOCUMENTED PRODUCT-OWNER WAIVER OF P3-AC-09 (2026-11-14); Phase 2 conditionally accepted; D-7 and ADR-019 accepted and connector contract v1 frozen by product-owner decision (2026-11-13) |
+| Status | Specification v0.6.0: **Phase 5 implemented on `phase5-ai-intelligence` (ADR-020 to ADR-022 accepted by the product owner's implementation mandate of 2026-11-15 and implemented, with the design-review corrections; acceptance: [PHASE5_ACCEPTANCE_REPORT.md](PHASE5_ACCEPTANCE_REPORT.md))**; Phase 4 ACCEPTED (2026-11-15) with a documented product-owner waiver of P4-AC-09 and released as `phase4-complete`; Phase 3 ACCEPTED WITH DOCUMENTED PRODUCT-OWNER WAIVER OF P3-AC-09 (2026-11-14); Phase 2 conditionally accepted; D-7 and ADR-019 accepted and connector contract v1 frozen by product-owner decision (2026-11-13) |
 | Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [DOMAIN_MODEL.md](DOMAIN_MODEL.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) |
@@ -152,7 +152,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Revisit when.** Never for the abstraction itself; adapters are added as needed.
 
-**Phase 5 design record (proposed, awaiting approval; nothing implemented).** The abstraction lives in `platform.ai`. The provider interface `ModelProvider.generate(ProviderRequest)` has no tenant context and no database access. The gateway `ModelGateway` applies the tenant AI policy and kill switches, routes deterministically through a configured model catalogue, reserves and settles the tenant budget, and is the only entry point used by the `enrichment` module. Provider choices (ADR-021): Gemini and Groq as the two commercial providers, Ollama as an optional local provider, and a deterministic stub with fault modes for CI. Adapters use plain HTTPS/JSON through one egress client and no vendor SDK. Model ids are pinned per catalogue entry after a recorded selection run; no version is committed in advance. Details: [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md) section 5.
+**Phase 5 implementation record (2026-11-16).** The abstraction lives in `platform.ai`. The provider interface `ModelProvider.generate(ProviderRequest)` has no tenant context and no database access. The gateway `ModelGateway` applies the tenant AI policy and kill switches, routes deterministically through a configured model catalogue, reserves and settles the tenant budget, and is the only entry point used by the `enrichment` module. Provider choices (ADR-021): Gemini and Groq as the two commercial providers, Ollama as an optional local provider, and a deterministic stub with fault modes for CI. Adapters use plain HTTPS/JSON through one egress client and no vendor SDK. Model ids are pinned per catalogue entry after a recorded selection run; no version is committed in advance. Details: [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md) section 5.
 
 ---
 
@@ -170,7 +170,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Revisit when.** A measured gap exists that a bounded multi-step process would close, and the trace/budget model for it is designed.
 
-**Phase 5 design record (proposed, awaiting approval; nothing implemented).** The fixed sequence is realised as: build context package in Java → apply tenant policy → select provider and model → invoke with a versioned template → validate output schema → validate every citation against the aliases of that exact package → discard uncited non-hypothesis statements → persist only validated Enrichment records → attach to the finding by reference → record full provenance. Retries are new attempts of the same step (bounded, with fallback); there is no repair loop and no tool calling. Model calls run outside any database transaction (ADR-020). Four fixed capabilities: consequence analysis, similar cases, scope suggestion, draft narrative. Details: [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md) sections 4, 8 to 10.
+**Phase 5 implementation record (2026-11-16).** The fixed sequence is realised as: build context package in Java → apply tenant policy → select provider and model → invoke with a versioned template → validate output schema → validate every citation against the aliases of that exact package → discard uncited non-hypothesis statements → persist only validated Enrichment records → attach to the finding by reference → record full provenance. Retries are new attempts of the same step (bounded, with fallback); there is no repair loop and no tool calling. Model calls run outside any database transaction (ADR-020). Four fixed capabilities: consequence analysis, similar cases, scope suggestion, draft narrative. Details: [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md) sections 4, 8 to 10.
 
 ---
 
@@ -237,7 +237,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Implementation record (Phase 2).** Maven; Java 21 enforced by Maven Enforcer (`[21,22)`) with `release 21`; Spring Boot **4.1.2**, the supported line (3.5 reached end of life on 2026-06-30), pinned exactly; Flyway, HikariCP and the PostgreSQL driver at the versions managed by that BOM; springdoc-openapi 3.2.0. Enforcer also bans Hibernate, JPA and in-memory databases. No ORM, no Python service, no microservices. Build verified on JDK 21.0.11. The JDK on this machine's `PATH` is 25; builds use `JAVA_HOME` (21).
 
-**Phase 5 note (2026-11-15).** This decision was already Accepted (Java 21, Spring Boot, AI in-process, no Python AI service). The product owner confirmed it for Phase 5 on 2026-11-15: AI runs inside the existing modular monolith, with no Python service and no separate AI microservice. Phase 5 proposes no vendor SDKs for model providers (plain HTTPS/JSON adapters, ADR-021) and one added main-scope library for JSON-schema validation of model output (pending approval, D5-06).
+**Phase 5 note (2026-11-15).** This decision was already Accepted (Java 21, Spring Boot, AI in-process, no Python AI service). The product owner confirmed it for Phase 5 on 2026-11-15: AI runs inside the existing modular monolith, with no Python service and no separate AI microservice. Phase 5 uses no vendor SDKs for model providers (plain HTTPS/JSON adapters, ADR-021). The output schema is enforced by an in-house strict validator kept in agreement with the JSON Schema documents by a test (`OutputSchemaValidatorTest`), so no main-scope JSON-schema library was added (D5-06 resolved without a new dependency).
 
 ---
 
@@ -325,7 +325,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Implementation record (Phase 3).** Approved by the product owner. Rules are immutable JSON documents with a closed vocabulary: `fact`, `related`, `time` and `function` conditions; tests `eq`, `neq`, `in`, `exists`, `absent`, `before`, `after`; quantifiers `any`, `all`, `none`; bounded traversal; named, versioned rule functions registered in code (one exists). A validating parser refuses anything else, undefined names, unknown functions and oversize documents. Evaluation is a pure function of the rule, the root, a snapshot and an explicit time, with stable ordering, and produces a result hash. Activation is a separate audited act with an effective date. Dry-run and replay are first class. Rego and Cedar were **not** adopted. Five built-in rules ship. Verified by `RuleParserTest` (13), `RuleEvaluatorTest` (14), `BuiltInRulesIT`, `ReplayIT`. Usability of authoring by a non-engineer is **not verified** (P3-AC-09).
 
-**Phase 5 cross-reference.** The rule engine stays deterministic and separate from AI enrichment. That separation is made an explicit, build-enforced decision in ADR-022 (proposed): rules never read enrichment output, and AI never changes severity, assessments or any state.
+**Phase 5 cross-reference.** The rule engine stays deterministic and separate from AI enrichment. That separation is an explicit, build-enforced decision in ADR-022 (accepted and implemented in Phase 5): rules never read enrichment output, and AI never changes severity, assessments or any state.
 
 ---
 
@@ -390,7 +390,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 ## ADR-020 — AI enrichment runtime: an in-process `enrichment` module with model calls outside database transactions
 
-**Status:** Proposed (Phase 5 design, 2026-11-15); awaiting product-owner approval. Nothing implemented.
+**Status:** Accepted and implemented (Phase 5, 2026-11-16; the product owner's implementation mandate of 2026-11-15 incorporated the design-review corrections below). Implementation: `com.continuum.enrichment`, `com.continuum.platform.ai`, `TwoPhaseOutboxHandler`, `OutboxCheckpoints`, migration V023.
 
 **Context.** ADR-001 and ADR-010 require AI in-process in the Java monolith; the product owner confirmed this on 2026-11-15 (no Python service, no separate AI service). SYSTEM_ARCHITECTURE driver D3 requires the AI reasoning service to be a module separate from the rule engine, while its section 3 had placed it inside the change-intelligence module. The outbox runs every handler inside one tenant transaction as `system:continuum`, with one handler per event type; a model call takes seconds and must not hold a database transaction. SEC-54 requires AI actors to be denied every state transition by policy.
 
@@ -410,13 +410,19 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Consequences.** A small, default-preserving extension of the platform outbox, plus one additive event in `intelligence`. Findings never wait for AI. Every AI step is attributable to a named process. Retries and fallback use delayed outbox events.
 
+**Design-review corrections, implemented (2026-11-16).**
+- *Ownership and leases:* every provider attempt is an `enrichment.invocation` row with a lease token and expiry; an attempt that can no longer complete (its worker crashed, its delivery failed, or its lease expired) is closed as `OUTCOME_UNKNOWN` by the next delivery before a new attempt starts, and a late completion of a closed attempt is discarded. Outbox acknowledgement and failure are fenced by the claim's attempt number, so a stale worker cannot acknowledge a newer claim.
+- *Budget under uncertainty:* a reservation precedes every call and is never released merely because no response was recorded. `OUTCOME_UNKNOWN`, timeouts, 5xx and lost responses are charged at the full reservation (`ESTIMATED_CONSERVATIVE`); only a failure the provider certainly did not process (`NOT_BILLED`, for example 429 or a connection refusal) releases it. Settlement is idempotent (one terminal ledger entry per invocation). Retries and fallbacks reserve again, so they can never bypass the budget. The next attempt after an unknown outcome is marked `duplicate_call_risk`.
+- *Kill switches:* checked in the trigger, in prepare and again in complete; a response that arrives after a switch was turned off is recorded as `DISCARDED_KILLED`, charged, and never shown.
+- *Crash tests:* `BudgetIT` crashes the process (an `Error` at an exact checkpoint) after the reservation, after the provider accepted the request, after the response and after completion, and asserts conservative accounting and idempotent recovery in each case.
+
 **Revisit when.** AI workload needs its own scaling or isolation (ADR-001's extraction trigger), or several application instances need shared circuit and ordering state.
 
 ---
 
 ## ADR-021 — Hybrid model-provider strategy: two hosted commercial providers, an optional local provider and a deterministic stub
 
-**Status:** Proposed (Phase 5 design, 2026-11-15); awaiting product-owner approval. Nothing implemented.
+**Status:** Accepted and implemented (Phase 5, 2026-11-16). Adapters: `GeminiModelProvider`, `GroqModelProvider`, `OllamaModelProvider` (optional), `StubModelProvider`; one egress client `ModelHttpClient`; catalogue in `continuum.ai.catalogue` with every hosted entry `CANDIDATE` until a recorded evaluation run approves it. The live adapters are tested against recorded provider responses; no live-provider run has been executed yet (see the acceptance report).
 
 **Context.** ADR-007 requires at least two commercial providers and a stub. The product owner chose a hybrid, multi-provider strategy with Gemini and Groq as hosted candidates and Ollama as a local candidate, without committing to models or versions. SEC-16 and SEC-41 require per-tenant provider choice and residency, and T5 requires minimising what crosses the provider boundary.
 
@@ -440,7 +446,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 ## ADR-022 — Deterministic rules and AI enrichment stay separate
 
-**Status:** Proposed (Phase 5 design, 2026-11-15); awaiting product-owner approval. It makes explicit what driver D3, FR-C-06, ADR-014 and SEC-54 already require.
+**Status:** Accepted and implemented (Phase 5, 2026-11-16). It makes explicit what driver D3, FR-C-06, ADR-014 and SEC-54 already require. Enforced by ArchUnit rules A1 to A9 in `ArchitectureTest`, the source scan `NoRawPayloadAccessInAiTest`, 59 explicit policy DENY rules for role `ai_system` (V023) checked by `AiActorPolicyIT`, and the behavioural test `EnrichmentNeverChangesStateIT`. SEC-44 was amended accordingly: AI writes Enrichment records only, no facts of any basis (D5-04).
 
 **Context.** Rule outputs must be reproducible (NFR-12) and severity rule-derived (FR-C-06). AI output is probabilistic and advisory.
 
@@ -475,8 +481,8 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 | 004 | No vector store initially | Accepted |
 | 005 | Outbox + DB-backed queue | Accepted; used in Phase 3 (delayed events, drain loop) |
 | 006 | Hash-chained audit with anchoring | Accepted, clarified (Phase 2: limits stated; anchoring deferred) |
-| 007 | Model-provider abstraction | Accepted as direction (D-7); Phase 5 design proposed, not implemented |
-| 008 | No agent framework | Accepted as direction (D-7); Phase 5 design proposed, not implemented |
+| 007 | Model-provider abstraction | Accepted as direction (D-7); implemented in Phase 5 (`platform.ai`) |
+| 008 | No agent framework | Accepted as direction (D-7); implemented in Phase 5 (fixed pipeline, no tool calling, no repair loop) |
 | 009 | CloudEvents envelope | **Approved by the product owner (Phase 3)**; implemented in Phase 3 |
 | 010 | Language/runtime: Java 21 + Spring Boot, PostgreSQL, Next.js + TypeScript frontend | Accepted (user-approved) |
 | 011 | Policy-as-data authorisation, central Java boundary | Accepted (D-3 approved); engine selection deferred; audited rollout for existing tenants (Phase 3) |
@@ -488,6 +494,6 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 | 017 | Raw payload encryption and the secret provider | Accepted (product-owner decision, Phase 3) |
 | 018 | Connector authentication and webhook security | Accepted (product-owner decision, Phase 3) |
 | 019 | Findings, replay and the assessment vocabulary | Accepted by the product owner (2026-11-13); implemented in Phase 3 |
-| 020 | AI enrichment runtime: `enrichment` module, two-phase model calls, AI system actor | **Proposed** (Phase 5 design) |
-| 021 | Hybrid model providers: Gemini and Groq, optional Ollama, stub | **Proposed** (Phase 5 design) |
-| 022 | Deterministic rules and AI enrichment stay separate | **Proposed** (Phase 5 design) |
+| 020 | AI enrichment runtime: `enrichment` module, two-phase model calls, AI system actor | **Accepted and implemented** (Phase 5, with the design-review corrections) |
+| 021 | Hybrid model providers: Gemini and Groq, optional Ollama, stub | **Accepted and implemented** (Phase 5; no live-provider run executed yet) |
+| 022 | Deterministic rules and AI enrichment stay separate | **Accepted and implemented** (Phase 5) |

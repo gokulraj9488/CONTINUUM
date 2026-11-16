@@ -64,10 +64,14 @@ abstract class InvestigationScenario extends IntegrationFlowTest {
       UUID account,
       UUID findingId) {}
 
+  /** Runs after the tenant exists and before the rules are installed (Phase 5: the AI policy). */
+  protected void beforeRules(TenantFixture tenant, CommandContext admin) {}
+
   protected World seed() {
     TenantFixture t = newTenant();
     CommandContext admin = admin(t);
     clock.set(START); // rules are effective from the moment they are installed
+    beforeRules(t, admin);
     rules.installBuiltIns(admin);
     registerSource(t, "hris", "HRIS");
     registerSource(t, "idp", "IDP");

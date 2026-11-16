@@ -8,6 +8,8 @@ Continuous Change Intelligence** is implemented and every engineering criterion 
 
 **Phase 4: Persistent Investigation and Independent Verification** is **accepted and released** (tag `phase4-complete`) (investigations, ownership, claims, approvals, independent verification, reopening; a deterministic end-to-end demonstration in [docs/demo/SIGNATURE_DEMONSTRATION.md](docs/demo/SIGNATURE_DEMONSTRATION.md); no AI). A minimal **operator console** ([console/](console/README.md)) is built over it and tested against the real backend. Phase 4 is accepted with a documented product-owner waiver of its usability criterion P4-AC-09 (no session held, not a usability pass) and with additive backend improvements deferred ([docs/PHASE4_ACCEPTANCE_REPORT.md](docs/PHASE4_ACCEPTANCE_REPORT.md)).
 
+**Phase 5: AI Enrichment and Complete Product Demonstration** is **implemented** on `phase5-ai-intelligence` and awaits the product owner's acceptance ([docs/PHASE5_ACCEPTANCE_REPORT.md](docs/PHASE5_ACCEPTANCE_REPORT.md)). AI adds advisory, cited statements to findings and investigations (consequence analysis, similar earlier cases, scope suggestions, a draft closing narrative) through a fixed pipeline: context package built from memory under tenant isolation with personal data pseudonymised, a model call outside any database transaction, strict schema and citation validation, and insert-only `Enrichment` records with full provenance. The AI runs as its own system actor that is explicitly denied every state change; it never alters a finding, a severity, an investigation, an approval, a verification or a fact. Providers: Gemini and Groq (plain HTTPS adapters, keys through the secret provider), optional local Ollama, and a deterministic stub for CI and the demonstration. Per-tenant policy, kill switches and monthly budgets. The signature use case now runs end to end in one test with AI enrichment (`SignatureUseCaseIT`), and the deterministic transcript in [docs/demo/SIGNATURE_DEMONSTRATION.md](docs/demo/SIGNATURE_DEMONSTRATION.md) includes it. **Not done:** no live-provider evaluation has been run (needs paid provider access), and the human rating session for P5-AC-08 has not been held; both are reported as such, not claimed.
+
 This is a synthetic-data foundation. No real HRIS, identity provider or customer system is integrated, and no
 customer validation has taken place.
 
@@ -35,6 +37,9 @@ Flyway migrations and runs the integration tests as the non-owner, non-superuser
 | `mvn verify -Dit.test=TenantIsolationIT -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false` | One integration test class. |
 | `mvn verify -Pbenchmark ...` | The P2-AC-05 and Phase 3 ingestion benchmarks (see [docs/PHASE2_TEST_REPORT.md](docs/PHASE2_TEST_REPORT.md) and [docs/PHASE3_TEST_REPORT.md](docs/PHASE3_TEST_REPORT.md)). Not part of the normal build. |
 | `mvn verify -Dit.test=OpenApiContractIT -Dopenapi.update=true ...` | Regenerate the committed OpenAPI snapshot after an intended API change. |
+| `mvn verify -Dit.test=DeterministicDemonstrationIT -Ddemo.update=true ...` | Regenerate the golden demonstration transcript after an intended change. |
+| `mvn verify -Pevaluation -Dit.test=EvaluationHarnessIT -Devaluation.route=stub-a ...` | The AI evaluation harness (Phase 5): 200 synthetic findings, metrics M1 to M8, the blind-rating export. With live providers add the keys as secrets, `-Devaluation.candidates=true` and the catalogue keys to route to; see [docs/PHASE5_EVALUATION_REPORT.md](docs/PHASE5_EVALUATION_REPORT.md). Not part of the normal build. |
+| `.github/workflows/ci.yml` | GitHub Actions: `mvn clean verify` and the console checks with the stub model and no secrets (Phase 5, D5-10). |
 
 ## Running locally
 
@@ -55,7 +60,12 @@ with the `local` profile). The committed snapshot is [docs/api/openapi.json](doc
 | `src/main/java/com/continuum/integration` | Canonical events, encrypted raw event store, signed webhooks, normalisation, connector contract and synthetic connectors. |
 | `src/main/java/com/continuum/intelligence` | Declarative rules, deterministic evaluation, findings, dry-run and replay, outbound webhooks. |
 | `src/main/java/com/continuum/memory` | Entities, bitemporal facts, supersession, provenance, evidence metadata, erasure, staleness. |
-| `src/main/resources/db/migration` | Flyway migrations V001 to V010. |
+| `src/main/java/com/continuum/investigation` | Investigations, actions and claims, approvals, independent verification, outcomes (Phase 4). |
+| `src/main/java/com/continuum/enrichment` | AI enrichment (Phase 5): context packaging, structured retrieval, the four capabilities, citation validation, enrichment persistence, feedback, staleness. |
+| `src/main/java/com/continuum/platform/ai` | Provider abstraction and adapters (Gemini, Groq, Ollama, stub), model catalogue, tenant AI policy, budget ledger, routing, circuit breakers, the egress client. |
+| `src/main/resources/enrichment/templates` | Versioned prompt templates and output schemas, locked by `templates.lock`. |
+| `console` | The operator console (Next.js, TypeScript, Tailwind CSS): a thin client of the REST API. |
+| `src/main/resources/db/migration` | Flyway migrations V001 to V023. |
 | `ops/db` | Database role provisioning (runs once, outside Flyway). |
 | `src/test` | Unit, architecture, PostgreSQL integration, contract and benchmark tests. |
 | `docs` | Specification, architecture decisions, Phase 2 design, security review, test and acceptance reports. |
@@ -64,5 +74,16 @@ with the `local` profile). The committed snapshot is [docs/api/openapi.json](doc
 ## Technology (ADR-010)
 
 Java 21, Spring Boot 4.1.2, PostgreSQL 16, Spring `JdbcClient` with explicit SQL, HikariCP, Flyway, REST with OpenAPI.
-No JPA or Hibernate, no ORM, no message broker, no Python service, no microservices. The frontend (Next.js and
-TypeScript) is introduced in Phase 4.
+No JPA or Hibernate, no ORM, no message broker, no Python service, no microservices, no vendor AI SDK, no agent
+framework, no vector database. The frontend (Next.js and TypeScript) was introduced in Phase 4; AI enrichment runs
+in-process in Phase 5 (ADR-020 to ADR-022).
+
+## AI enrichment (Phase 5)
+
+AI is off by default at two levels: the installation (`continuum.ai.enabled`) and each tenant's policy
+(`POST /api/v1/ai/policy`, tenant administrators). The `local` profile enables the deterministic stub model so the
+whole pipeline runs without keys. Live providers need `continuum.secrets.refs.gemini` or `.groq` (secret references,
+never values), catalogue entries approved after a recorded evaluation run, and paid accounts: the free Gemini tier
+permits Google to use submitted content and is acceptable for synthetic data only (see
+[docs/PHASE5_AI_SECURITY_MODEL.md](docs/PHASE5_AI_SECURITY_MODEL.md) section 7). Production refuses to start with
+the stub enabled.

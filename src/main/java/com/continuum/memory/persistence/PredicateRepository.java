@@ -61,6 +61,30 @@ public class PredicateRepository {
     return loaded;
   }
 
+  /** Every predicate the catalogue marks as personal data (global catalogue, no tenant data). */
+  public java.util.List<PredicateDef> personalData() {
+    return jdbc.sql(
+            """
+            SELECT predicate, subject_type, object_type, kind, value_type, cardinality, personal_data
+              FROM memory.predicate_def
+             WHERE personal_data
+             ORDER BY subject_type, predicate, object_type_key
+            """)
+        .query(
+            (rs, i) ->
+                new PredicateDef(
+                    rs.getString("predicate"),
+                    rs.getString("subject_type"),
+                    rs.getString("object_type"),
+                    FactKind.valueOf(rs.getString("kind")),
+                    rs.getString("value_type") == null
+                        ? null
+                        : ValueType.valueOf(rs.getString("value_type")),
+                    Cardinality.valueOf(rs.getString("cardinality")),
+                    rs.getBoolean("personal_data")))
+        .list();
+  }
+
   public boolean entityTypeExists(String code) {
     return jdbc.sql("SELECT count(*) FROM memory.entity_type WHERE code = :code")
             .param("code", code)

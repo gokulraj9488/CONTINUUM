@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Document | PHASE5_ACCEPTANCE_MATRIX.md |
-| Status | **DESIGN FOR APPROVAL.** No test below exists yet. Every test name is a proposed name; every result will be an executed result or will be reported as not done |
+| Status | **IMPLEMENTED (2026-11-16).** The tests below exist under the names given in [PHASE5_TEST_REPORT.md](PHASE5_TEST_REPORT.md) (some proposed names changed: `EnrichmentInvariantIT` is the re-validation test inside `EnrichmentFailureHandlingIT`; `BudgetDegradationIT` is `BudgetIT`; `FindingNonBlockingIT` is profile F2 of `EnrichmentLatencyFaultIT`; the console spec is `07-ai-enrichment.spec.ts`). Dispositions: [PHASE5_ACCEPTANCE_REPORT.md](PHASE5_ACCEPTANCE_REPORT.md) |
 | Criteria source | [PHASE_ROADMAP.md](PHASE_ROADMAP.md), Phase 5, copied verbatim below. **No criterion or threshold is changed.** Where a criterion needs a measurement definition, the definition is given separately and is a product-owner decision (D5-08) |
 | Related | [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md), [PHASE5_AI_SECURITY_MODEL.md](PHASE5_AI_SECURITY_MODEL.md) |
 

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | SYSTEM_ARCHITECTURE.md |
-| Status | Specification v0.5.0-design: Phase 4 ACCEPTED and released (`phase4-complete`, 2026-11-15); **Phase 5 AI enrichment design proposed in sections 2.1, 3, 3.1, 5, 5.2, 8, 10, 12 and 13, awaiting product-owner approval; nothing of it is implemented** ([PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md)); Phase 3 ACCEPTED WITH DOCUMENTED PRODUCT-OWNER WAIVER OF P3-AC-09 (2026-11-14); Phase 2 conditionally accepted |
+| Status | Specification v0.6.0: **Phase 5 AI enrichment implemented** (sections 2.1, 3, 3.1, 5, 5.2, 8, 10, 12 and 13 describe the implemented architecture; [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md), [PHASE5_ACCEPTANCE_REPORT.md](PHASE5_ACCEPTANCE_REPORT.md)); Phase 4 ACCEPTED and released (`phase4-complete`, 2026-11-15); Phase 3 ACCEPTED WITH DOCUMENTED PRODUCT-OWNER WAIVER OF P3-AC-09 (2026-11-14); Phase 2 conditionally accepted |
 | Version | 0.4.0 |
 | Date | 2026-11-12 |
 | Related | [DOMAIN_MODEL.md](DOMAIN_MODEL.md), [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md), [PHASE_ROADMAP.md](PHASE_ROADMAP.md) |
@@ -48,7 +48,7 @@ This is chosen over microservices-first because the team is small, the domain is
 | API | REST with OpenAPI (ADR-016) | OpenAPI is the contract between backend and frontend. |
 | Background processing | Java workers using the transactional outbox | PostgreSQL-backed queue; no broker in Phases 2–5 (ADR-005). |
 | Frontend | Next.js + TypeScript, separate client | Introduced in Phase 4; consumes the public REST API like any other client. |
-| AI | In-process inside the monolith behind the provider abstraction | No separate Python AI service, no microservices in Phase 2 (ADR-010); confirmed by the product owner for Phase 5 (2026-11-15). Proposed for Phase 5: module `enrichment` plus `platform.ai`, hybrid providers (Gemini, Groq, optional Ollama, stub) over plain HTTPS/JSON adapters (ADR-020, ADR-021). |
+| AI | In-process inside the monolith behind the provider abstraction | No separate Python AI service, no microservices in Phase 2 (ADR-010); confirmed by the product owner for Phase 5 (2026-11-15). Implemented in Phase 5: module `enrichment` plus `platform.ai`, hybrid providers (Gemini, Groq, optional Ollama, stub) over plain HTTPS/JSON adapters (ADR-020, ADR-021). |
 
 The stack choice does not change the domain model, security requirements, acceptance criteria or pillars.
 
@@ -87,7 +87,7 @@ flowchart TB
       RULE[Deterministic rule engine<br/>versioned rules, dry-run, replay]
       FIND[Finding service<br/>dedup, severity]
     end
-    subgraph ENR["Enrichment module (Pillar 2, AI; proposed Phase 5, ADR-020/022)"]
+    subgraph ENR["Enrichment module (Pillar 2, AI; Phase 5, ADR-020/022)"]
       AIR[AI reasoning service<br/>enrichment, bounded, cited]
     end
     subgraph Inv["Investigation module (Pillar 3)"]
@@ -159,10 +159,10 @@ flowchart TB
 |---|---|---|---|
 | **Integration** | Connector runtime and SDK, raw event log, normalisation, read-back, (later) write-back | `IngestRawEvent`, `ReadBack(entityRef, predicate)`, events `RawEventReceived`, `EventNormalised` | Interpret business meaning; create findings |
 | **Memory** | Entities, facts, relationships, conclusions, evidence metadata, entity resolution, point-in-time query | `RecordFact`, `SupersedeFact`, `RecordConclusion`, `ResolveEntity`, `QueryAsOf(validTime, txTime)`, events `FactRecorded`, `FactSuperseded`, `ConclusionStale` | Evaluate rules; call AI |
-| **Change intelligence** | Rules, rule evaluations, findings | `EvaluateRules(trigger)`, `DryRunRule`, `ReplayEvents`, events `FindingCreated` (implemented as `intelligence.finding.changed`; proposed Phase 5: `intelligence.finding.recorded` for enrichment) | Mutate investigations; perform actions; read AI output (ADR-022) |
-| **Enrichment** (proposed, Phase 5) | AI enrichment: context packages, model invocations, validated Enrichment records, ratings and corrections | `RequestEnrichment`, read enrichments and traces; consumes `intelligence.finding.recorded` | Change severity, findings, investigations, approvals, verification, outcomes or facts; call a provider except through `platform.ai` (ADR-020, ADR-022, SEC-54) |
+| **Change intelligence** | Rules, rule evaluations, findings | `EvaluateRules(trigger)`, `DryRunRule`, `ReplayEvents`, events `FindingCreated` (implemented as `intelligence.finding.changed`; Phase 5 adds `intelligence.finding.recorded` for enrichment, published in the same transaction) | Mutate investigations; perform actions; read AI output (ADR-022) |
+| **Enrichment** (Phase 5) | AI enrichment: context packages, model invocations, validated Enrichment records, ratings and corrections | `RequestEnrichment`, read enrichments and traces; consumes `intelligence.finding.recorded` | Change severity, findings, investigations, approvals, verification, outcomes or facts; call a provider except through `platform.ai` (ADR-020, ADR-022, SEC-54) |
 | **Investigation** | Investigations, actions, claims, approvals, verification requirements/results, outcomes | `CreateInvestigation`, `RequestAction`, `ClaimAction`, `RequestApproval`, `Decide`, `RunVerification`, `RecordOutcome`, `Reopen`, events `InvestigationStateChanged`, `VerificationCompleted` | Call AI directly for transitions; write observed facts (it asks Memory via Verification → Read-back) |
-| **Platform** | Tenants, users, roles, authorisation policy, audit, jobs/outbox, model-provider abstraction, tenant AI policy and budgets (`platform.ai`, proposed Phase 5), observability | `Authorise(actor, action, resource)`, `AppendAudit`, `Schedule`, `Invoke(model, prompt, context)` (`ModelGateway`) | Contain domain logic |
+| **Platform** | Tenants, users, roles, authorisation policy, audit, jobs/outbox, model-provider abstraction, tenant AI policy and budgets (`platform.ai`, Phase 5), observability | `Authorise(actor, action, resource)`, `AppendAudit`, `Schedule`, `Invoke(model, prompt, context)` (`ModelGateway`) | Contain domain logic |
 
 ### 3.2 Enforcing boundaries in a monolith
 
@@ -247,7 +247,7 @@ sequenceDiagram
   R->>R: evaluate (deterministic) → RuleEvaluation trace
   R->>F: condition met → CreateFinding
   F->>F: dedup against open findings/investigations
-  F-->>O: FindingCreated (Phase 5 proposal: intelligence.finding.recorded)
+  F-->>O: intelligence.finding.recorded (same transaction as the finding version)
   O->>A: prepare (tenant transaction, AI actor): policy, budget, routing
   A->>M: structured context retrieval (facts, relationships, history) under RLS
   A->>A: call the model outside any transaction (provider abstraction)
@@ -301,9 +301,9 @@ Scope: enrichment only (consequence analysis, similar cases, scope suggestions, 
 - **Budgeting**: per-tenant token and cost budgets; enrichment degrades gracefully (finding stands without enrichment) when budget or provider is unavailable.
 - **No agent framework** (ADR-008): the enrichment flow is a fixed, auditable sequence (retrieve → prompt → validate → store), not an autonomous loop. Multi-step tool use may be introduced later for specific, bounded tasks with recorded traces.
 
-**Phase 5 design (proposed, awaiting approval; nothing implemented).** Full design in [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md), security in [PHASE5_AI_SECURITY_MODEL.md](PHASE5_AI_SECURITY_MODEL.md).
+**Phase 5 implementation (2026-11-16).** Full design in [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md), security in [PHASE5_AI_SECURITY_MODEL.md](PHASE5_AI_SECURITY_MODEL.md) and [PHASE5_SECURITY_REVIEW.md](PHASE5_SECURITY_REVIEW.md). What was built differs from the design in these points: every attempt holds a lease token and an attempt that can no longer complete is closed as `OUTCOME_UNKNOWN` and charged at its reservation (never released); outbox acknowledgement is fenced by the claim's attempt number; the output schema is enforced by an in-house strict validator (no new library); free text is excluded unless the platform operator permits it in addition to the tenant policy; the similar-case score uses severity as the stand-in for the privileged flag.
 
-| Aspect | Proposed design |
+| Aspect | Implemented design |
 |---|---|
 | Placement | Module `enrichment`, separate from `intelligence` (driver D3; ADR-020, ADR-022); provider abstraction, tenant AI policy and budgets in `platform.ai` |
 | Trigger | `intelligence.finding.recorded`, published in the finding transaction; capabilities chosen by tenant policy; once per finding episode unless bindings change or the enrichment is stale |
@@ -313,7 +313,7 @@ Scope: enrichment only (consequence analysis, similar cases, scope suggestions, 
 | Validation | Strict JSON, JSON-schema validation, then citation validation against the exact package. Uncited, foreign, wrong-type or undeclared references reject the statement, and an output with no valid claim is rejected. Only validated statements are stored |
 | Providers | Gemini and Groq (commercial), optional local Ollama, deterministic stub; deterministic routing with fallback, circuit breakers, pinned model ids from a catalogue (ADR-021) |
 | Budget | Per-tenant monthly token and cost caps with reservation and settlement; near-limit and exhausted states with visible notices; findings unaffected |
-| Writes | Only the `enrichment` schema and the usage ledger; no facts of any basis in Phase 5 (pending D5-04) |
+| Writes | Only the `enrichment` schema and the usage ledger; no facts of any basis (D5-04, SEC-44 amended) |
 
 ## 6. Integration and connector model
 
@@ -363,7 +363,7 @@ The integration and change-intelligence modules are implemented as bounded packa
 | **Authorisation** | Policy decision point evaluating (actor, action, resource, context) with tenant-scoped RBAC and attribute conditions (impact class, scope). Policies as data, versioned. See [SECURITY_AND_TRUST.md §5](SECURITY_AND_TRUST.md#5-authorisation-model) and ADR-011. |
 | **Audit log** | Append-only table per tenant with sequence number and hash chain (`hash = H(prev_hash ‖ record)`); periodic anchor hashes exported to customer-controlled storage (ADR-006). Verification tool recomputes the chain. |
 | **Jobs and outbox** | Transactional outbox pattern: domain writes and outbox rows commit together; a dispatcher publishes to a durable queue; workers process with idempotency keys. Initial queue is database-backed; a dedicated broker is introduced when throughput requires (ADR-005). |
-| **Model-provider abstraction** | Interface `invoke(templateId, templateVersion, context, constraints) → structured output + trace`. Providers configured per tenant. Stub provider for CI. Proposed Phase 5 realisation: `platform.ai` with `ModelProvider` (no tenant context, no database), `ModelGateway` (policy, kill switches, routing, budget), a platform-operator model catalogue, and one egress client `ModelHttpClient` (ADR-007, ADR-021). |
+| **Model-provider abstraction** | Interface `invoke(templateId, templateVersion, context, constraints) → structured output + trace`. Providers configured per tenant. Stub provider for CI. Phase 5 realisation: `platform.ai` with `ModelProvider` (no tenant context, no database), `ModelGateway` (policy, kill switches, routing, budget), a platform-operator model catalogue, and one egress client `ModelHttpClient` (ADR-007, ADR-021). |
 | **Tenant and config** | Tenant registry; isolation tier (pooled with RLS by default, dedicated database for an upper tier, ADR-012); retention and AI policy per tenant. |
 | **Observability** | Traces span connector → memory → rule → AI → investigation with tenant and correlation IDs; metrics for latency (NFR-04/05), rule evaluation counts, finding rates, verification outcomes, AI cost and citation rejection rate; structured logs with PII redaction. |
 
@@ -406,7 +406,7 @@ flowchart LR
 
 - **Ingestion is the only writer of `observed` facts** (through Memory's API). Verification read-backs go through ingestion so that verification evidence and memory stay consistent.
 - **Rules read a consistent snapshot** (transaction-time cut) so that evaluation is reproducible.
-- **AI reads, never writes domain facts.** It writes `Enrichment` and `inferred` conclusions explicitly marked as such. *Phase 5 proposal (D5-04): AI writes Enrichment records only, and no facts of any basis; this sentence would then read "It writes only `Enrichment` records."*
+- **AI reads, never writes domain facts.** It writes only `Enrichment` records (Phase 5, D5-04; SEC-44 amended). A person applies a suggestion through the ordinary authorised commands; the AI actor is explicitly denied every one of them.
 - **Investigations are strongly consistent** within the relational store; cross-module effects (e.g., outcome → memory update) go through the outbox and are eventually consistent within seconds, with idempotent handlers.
 
 ## 11. Cross-cutting: explainability trace
@@ -456,4 +456,4 @@ Finding F-123 (R-ACCESS-001 v3, severity high)
 | Graph projection | Not needed for ≤3-hop queries. | When ADR-003 triggers are reached |
 | UI framework | **Decided**: Next.js + TypeScript as a separate client (ADR-010), introduced in Phase 4 for the minimal operator console. | Decided |
 | Embedding retrieval | Not needed for structured Phase 5 data (ADR-004). Proposed trigger and test: [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md) section 7.8. | When the trigger is met, in a new ADR |
-| Model ids and versions | Chosen per capability by a recorded evaluation run; none committed in the design (ADR-021). | During Phase 5 implementation (WP6) |
+| Model ids and versions | Pinned as `CANDIDATE` catalogue entries (`gemini-3.5-flash-lite`, `gemini-3.6-flash`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, verified against provider documentation on 2026-11-15); none `APPROVED` until a recorded live evaluation run meets the gates (ADR-021). | At the first live evaluation run (needs paid provider access, D5-05) |

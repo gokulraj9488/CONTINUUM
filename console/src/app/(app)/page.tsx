@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { AlertTriangle, ClipboardList, SearchCheck, ShieldCheck, Stamp } from "lucide-react";
+import { BudgetNotice } from "@/components/ai/budget-notice";
 import { Person, useSession } from "@/components/session";
 import { Badge, Card, CardHeader, EmptyState, ErrorPanel, Loading, PageHeader, PriorityBadge, ResultBadge, StateBadge, Table, td, th } from "@/components/ui";
 import { fmtDateTime, label } from "@/lib/format";
@@ -47,6 +48,7 @@ export default function Dashboard() {
   return (
     <div>
       <PageHeader title="Dashboard" subtitle={`Welcome, ${s.name}. This is what needs attention in your tenant.`} />
+      <BudgetNotice />
 
       {work.error && (
         <Card className="mb-6">

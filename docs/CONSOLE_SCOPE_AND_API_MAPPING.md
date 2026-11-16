@@ -70,3 +70,20 @@ Other console checks: sign-in, sign-out and a pasted-token check by the backend;
 ## 5. P4-AC-09 disposition: WAIVED, PRODUCT OWNER DECISION
 
 The product owner waived the criterion on 2026-11-15 (record: [PHASE4_ACCEPTANCE_REPORT.md](PHASE4_ACCEPTANCE_REPORT.md) section 3). The waiver is not a usability pass. No usability session has been held and none is claimed. Nothing in this branch simulates a participant, timings or an outcome. What a real session needs is in [usability/P4_AC_09_RUNSHEET.md](usability/P4_AC_09_RUNSHEET.md): one person who is not an engineer and has not seen the console, playing the analyst; a facilitator who does not help; the console environment started with `ops/console/start-console-env.ps1`; the three journeys as tasks; the results recorded by the facilitator from what happened. Such a session remains possible if the product owner later wants it.
+
+## 6. Phase 5 additions (AI enrichment)
+
+| Screen and control | Endpoint(s) | Who may (decided by the backend) |
+|---|---|---|
+| Finding detail: the AI panel (consequence analysis, similar cases, scope suggestions), status chips, provenance, "Potentially outdated" badge | `GET /api/v1/enrichment/enrichments?subjectKind=FINDING&subjectId=` | analyst, tenant_admin, auditor_readonly (`enrichment.read`) |
+| Citation chips resolving to facts, entities, evidence, findings, investigations | `GET /api/v1/memory/facts/{id}`, `GET /api/v1/memory/entities/{id}/facts`, `GET /api/v1/memory/evidence/{id}`, `GET /api/v1/intelligence/findings/{id}`, `GET /api/v1/investigations/{id}` | the viewer's own read permissions; a fact the role cannot read shows as restricted |
+| "Trace" drawer: package metadata and hash, model and template, routing, validation report, tokens, cost, latency, attempts (fallback and retry history, failure codes, duplicate-call risk); raw output | `GET /api/v1/enrichment/enrichments/{id}/trace` | `enrichment.trace.read`; raw output only with `enrichment.raw.read` (auditor_readonly) |
+| "Run", "Run again", "Draft closing narrative" | `POST /api/v1/enrichment/requests` (202) | analyst (`enrichment.request`, human) |
+| Rating and correction | `POST /api/v1/enrichment/enrichments/{id}/feedback` | analyst (`enrichment.feedback`, human); refused for auditors |
+| Investigation overview: "Add to scope" on a suggestion | `POST /api/v1/investigations/{id}/details` (the existing command, as the signed-in person) | analyst |
+| Outcome tab: "Use as draft of the closing summary" | fills the existing close dialog; `POST /api/v1/investigations/{id}/outcomes` when the person submits | analyst |
+| AI settings: policy, kill switch, providers, routes, budget; catalogue and provider health; budget state | `GET/POST /api/v1/ai/policy`, `GET /api/v1/ai/budget`, `GET /api/v1/ai/catalogue` | tenant_admin (`ai.policy.manage`, `ai.policy.read`); budget readable by analyst, tenant_admin, auditor_readonly |
+| Dashboard and finding detail: budget notice | `GET /api/v1/ai/budget` | `ai.budget.read` |
+| Potentially outdated | `GET /api/v1/memory/conclusions/stale` | analyst, tenant_admin, auditor_readonly |
+
+Proxy allow-list additions: `src/lib/proxy-policy.ts` (tested in `tests/proxy-policy.test.ts`). Browser tests: `e2e/07-ai-enrichment.spec.ts` (9 tests) against the real backend with the stub model; results in [PHASE5_TEST_REPORT.md](PHASE5_TEST_REPORT.md).

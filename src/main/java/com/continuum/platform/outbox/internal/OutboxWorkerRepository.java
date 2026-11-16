@@ -75,22 +75,28 @@ public class OutboxWorkerRepository {
         .toList();
   }
 
+  /**
+   * Acknowledges the claim. The attempt number of the claim is a fencing token: a worker whose
+   * lease expired and whose event was claimed again (a higher attempt) cannot acknowledge or fail
+   * the newer claim.
+   */
   public void markDone(OutboxEvent event, Instant now) {
     jdbc.sql(
             """
             UPDATE platform.outbox
                SET status = 'DONE', processed_at = :now, locked_until = NULL, last_error = NULL
-             WHERE tenant_id = :tenant AND id = :id AND status = 'PROCESSING'
+             WHERE tenant_id = :tenant AND id = :id AND status = 'PROCESSING' AND attempts = :attempt
             """)
         .param("now", TimeSupport.toDb(now))
         .param("tenant", event.tenantId())
         .param("id", event.id())
+        .param("attempt", event.attempts())
         .update();
   }
 
   /**
    * Releases an event for retry at {@code retryAt}, or parks it as DEAD when attempts are
-   * exhausted.
+   * exhausted. Fenced by the claim's attempt number like {@link #markDone}.
    */
   public void markFailed(OutboxEvent event, boolean dead, Instant retryAt, String safeError) {
     jdbc.sql(
@@ -98,13 +104,14 @@ public class OutboxWorkerRepository {
             UPDATE platform.outbox
                SET status = CASE WHEN :dead THEN 'DEAD' ELSE 'PENDING' END,
                    available_at = :retryAt, locked_until = NULL, last_error = :error
-             WHERE tenant_id = :tenant AND id = :id AND status = 'PROCESSING'
+             WHERE tenant_id = :tenant AND id = :id AND status = 'PROCESSING' AND attempts = :attempt
             """)
         .param("dead", dead)
         .param("retryAt", TimeSupport.toDb(retryAt))
         .param("error", safeError)
         .param("tenant", event.tenantId())
         .param("id", event.id())
+        .param("attempt", event.attempts())
         .update();
   }
 

@@ -26,6 +26,23 @@ describe("the proxy allow-list", () => {
     expect(isAllowed("POST", "/api/v1/memory/evidence")).toBe(true);
   });
 
+  it("forwards the Phase 5 AI enrichment, policy and budget calls", () => {
+    expect(isAllowed("GET", "/api/v1/enrichment/enrichments")).toBe(true);
+    expect(isAllowed("GET", `/api/v1/enrichment/enrichments/${U}`)).toBe(true);
+    expect(isAllowed("GET", `/api/v1/enrichment/enrichments/${U}/trace`)).toBe(true);
+    expect(isAllowed("POST", "/api/v1/enrichment/requests")).toBe(true);
+    expect(isAllowed("POST", `/api/v1/enrichment/enrichments/${U}/feedback`)).toBe(true);
+    expect(isAllowed("GET", "/api/v1/ai/policy")).toBe(true);
+    expect(isAllowed("POST", "/api/v1/ai/policy")).toBe(true);
+    expect(isAllowed("GET", "/api/v1/ai/budget")).toBe(true);
+    expect(isAllowed("GET", "/api/v1/ai/catalogue")).toBe(true);
+    expect(isAllowed("GET", `/api/v1/memory/facts/${U}`)).toBe(true);
+    expect(isAllowed("GET", "/api/v1/memory/conclusions/stale")).toBe(true);
+    expect(isAllowed("POST", "/api/v1/ai/budget")).toBe(false);
+    expect(isAllowed("POST", `/api/v1/enrichment/enrichments/${U}`)).toBe(false);
+    expect(isAllowed("POST", "/api/v1/memory/conclusions/stale")).toBe(false);
+  });
+
   it("does not forward anything that writes facts, rules, sources, actors or policy", () => {
     expect(isAllowed("POST", "/api/v1/memory/facts")).toBe(false);
     expect(isAllowed("POST", "/api/v1/memory/entities")).toBe(false);

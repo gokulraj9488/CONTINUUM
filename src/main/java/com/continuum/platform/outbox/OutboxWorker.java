@@ -67,7 +67,8 @@ public final class OutboxWorker implements SmartLifecycle {
   private final ContinuumProperties.Outbox config;
   private final Clock clock;
   private final Map<String, OutboxHandler> handlers = new HashMap<>();
-  private final Map<UUID, Actor> systemActors = new ConcurrentHashMap<>();
+  private final Map<String, Actor> systemActors = new ConcurrentHashMap<>();
+  private final OutboxCheckpoints checkpoints;
   private final Counter processed;
   private final Counter failed;
   private final Counter dead;
@@ -87,10 +88,12 @@ public final class OutboxWorker implements SmartLifecycle {
       Clock clock,
       List<OutboxHandler> handlerBeans,
       MeterRegistry meters,
-      @Value("${continuum.outbox.parallelism:1}") int parallelism) {
+      @Value("${continuum.outbox.parallelism:1}") int parallelism,
+      org.springframework.beans.factory.ObjectProvider<OutboxCheckpoints> checkpoints) {
     if (parallelism < 1) {
       throw new IllegalArgumentException("continuum.outbox.parallelism must be at least 1");
     }
+    this.checkpoints = checkpoints.getIfAvailable(() -> OutboxCheckpoints.NONE);
     this.parallelism = parallelism;
     this.repository = repository;
     this.runner = runner;
@@ -196,7 +199,15 @@ public final class OutboxWorker implements SmartLifecycle {
       }
       CommandContext ctx =
           new CommandContext(
-              event.tenantId(), systemActor(event.tenantId()), event.correlationId());
+              event.tenantId(),
+              systemActor(event.tenantId(), handler.actorSubject()),
+              event.correlationId());
+      if (handler instanceof TwoPhaseOutboxHandler<?, ?> twoPhase) {
+        processTwoPhase(event, twoPhase, ctx);
+        repository.markDone(event, TimeSupport.now(clock));
+        processed.increment();
+        return;
+      }
       runner.execute(
           ctx,
           handler.commandType(),
@@ -217,6 +228,72 @@ public final class OutboxWorker implements SmartLifecycle {
     } catch (RuntimeException e) {
       handleFailure(event, e);
     }
+  }
+
+  /**
+   * Prepare in one transaction, call with no transaction and no tenant context, complete in a new
+   * transaction. Idempotency: a processed event never reaches prepare, and completion records the
+   * event as processed atomically with its effects. A crash between the steps leaves the event
+   * claimed; it is delivered again when its lease expires and the handler's prepare recognises the
+   * unfinished call.
+   */
+  private <P, R> void processTwoPhase(
+      OutboxEvent event, TwoPhaseOutboxHandler<P, R> handler, CommandContext ctx) {
+    java.util.Optional<P> prepared =
+        runner.execute(
+            ctx,
+            handler.commandType(),
+            scope -> {
+              scope.detail("outboxEventId", event.id());
+              scope.detail("eventType", event.eventType());
+              scope.detail("attempt", event.attempts());
+              authorisation.require(ctx, handler.requiredAction());
+              if (alreadyProcessed(handler.consumer(), event.id())) {
+                scope.outcome(AuditOutcome.DUPLICATE);
+                return java.util.Optional.<P>empty();
+              }
+              java.util.Optional<P> p = handler.prepare(event, scope, ctx);
+              if (p.isEmpty()) {
+                markProcessed(handler.consumer(), event.id());
+              }
+              return p;
+            });
+    checkpoints.afterPrepareCommitted(event);
+    if (prepared.isEmpty()) {
+      return;
+    }
+    R result = handler.call(prepared.get());
+    checkpoints.afterCallReturned(event);
+    runner.execute(
+        ctx,
+        handler.completeCommandType(),
+        scope -> {
+          scope.detail("outboxEventId", event.id());
+          scope.detail("eventType", event.eventType());
+          scope.detail("attempt", event.attempts());
+          authorisation.require(ctx, handler.requiredAction());
+          if (!markProcessed(handler.consumer(), event.id())) {
+            scope.outcome(AuditOutcome.DUPLICATE);
+            return null;
+          }
+          handler.complete(event, prepared.get(), result, scope, ctx);
+          return null;
+        });
+    checkpoints.afterCompleteCommitted(event);
+  }
+
+  private boolean alreadyProcessed(String consumer, UUID eventId) {
+    return appJdbc
+        .sql(
+            """
+            SELECT EXISTS (SELECT 1 FROM platform.processed_event
+                            WHERE tenant_id = :tenant AND consumer = :consumer AND event_id = :event)
+            """)
+        .param("tenant", TenantContext.require())
+        .param("consumer", consumer)
+        .param("event", eventId)
+        .query(Boolean.class)
+        .single();
   }
 
   private boolean markProcessed(String consumer, UUID eventId) {
@@ -284,8 +361,9 @@ public final class OutboxWorker implements SmartLifecycle {
     return out.toString();
   }
 
-  private Actor systemActor(UUID tenantId) {
-    Actor known = systemActors.get(tenantId);
+  private Actor systemActor(UUID tenantId, String subject) {
+    String key = tenantId + "|" + subject;
+    Actor known = systemActors.get(key);
     if (known != null) {
       return known;
     }
@@ -301,12 +379,12 @@ public final class OutboxWorker implements SmartLifecycle {
                            WHERE tenant_id = :tenant AND subject = :subject AND actor_type = 'SYSTEM'
                           """)
                       .param("tenant", tenantId)
-                      .param("subject", SYSTEM_SUBJECT)
+                      .param("subject", subject)
                       .query((rs, i) -> rs.getObject("id", UUID.class))
                       .single();
-              return new Actor(id, ActorType.SYSTEM, SYSTEM_SUBJECT);
+              return new Actor(id, ActorType.SYSTEM, subject);
             });
-    Actor raced = systemActors.putIfAbsent(tenantId, loaded);
+    Actor raced = systemActors.putIfAbsent(key, loaded);
     return raced != null ? raced : loaded;
   }
 

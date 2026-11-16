@@ -1,8 +1,25 @@
 # Changelog
 
 All notable changes to CONTINUUM. Dates are in ISO format. This project has no released version yet; Phase 2 is
-conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented product-owner waiver of P3-AC-09 (no independent usability session). Phase 4 is accepted (2026-11-15) with a documented product-owner waiver of P4-AC-09 and deferred additive backend improvements. Section versions below are **specification** versions; the build version in
+conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented product-owner waiver of P3-AC-09 (no independent usability session). Phase 4 is accepted (2026-11-15) with a documented product-owner waiver of P4-AC-09 and deferred additive backend improvements. Phase 5 is implemented (2026-11-16) and awaits acceptance. Section versions below are **specification** versions; the build version in
 `pom.xml` (0.1.0-SNAPSHOT) is separate.
+
+## [0.6.0] - 2026-11-16 - Phase 5: AI Enrichment and Complete Product Demonstration (implemented; acceptance awaits the product owner)
+
+### Added
+- **AI enrichment, advisory and cited:** consequence analysis, similar earlier cases (deterministic structured scoring, no embeddings), scope suggestions and, on request, a draft closing narrative. Statements are CLAIMs citing the context package or labelled HYPOTHESES; everything else is discarded and counted. AI never changes severity, findings, investigations, approvals, verification, outcomes or facts (no code path, explicit policy denials, behavioural test).
+- **Context packages** built from memory under tenant isolation: allow-listed fields, personal values pseudonymised or redacted by tenant policy (never sent), no raw payloads, no internal identifiers, free text excluded unless the tenant and the operator both allow it, typed aliases, SHA-256 of what was sent, redaction report.
+- **Provider layer** (`platform.ai`): Gemini and Groq over plain HTTPS (no SDK), optional Ollama, deterministic stub with fault modes; model catalogue with pinned ids and approval status; deterministic routing with fallback, circuit breakers and bounded retries; one egress client (HTTPS, exact host, no redirects).
+- **Two-phase outbox execution:** prepare and complete in short tenant transactions, the model call with no transaction; leases, `OUTCOME_UNKNOWN`, fencing of acknowledgements; kill switches re-checked before persisting.
+- **Tenant AI policy and budgets:** versioned, audited policy with the tenant kill switch, providers, routes and capability switches; monthly token and cost caps with reservation before every call and conservative settlement under uncertain outcomes; near-limit and exhausted states with visible notices.
+- **Explainability trace and feedback:** provenance per enrichment; trace with the package as sent, routing, validation report, usage and every attempt; raw output for auditors only; human ratings and corrections, insert-only.
+- Migration V023; AI system actor `system:continuum-ai` with the reserved role `ai_system`; 75 policy template rules (54 explicit DENYs: each of the 53 actions the AI actor may not perform, and `enrichment.system` for every human role); 9 REST operations (72 in all); 13 ArchUnit rules (44 in all); the source scan `NoRawPayloadAccessInAiTest`.
+- Console: finding detail with the AI panel and citations, trace drawer, rating, scope suggestions, draft narrative, budget notice, potentially-outdated page, AI settings; 9 browser tests against the real backend with the stub model.
+- `SignatureUseCaseIT` (AC-01 to AC-12 in one run with AI), the demonstration transcript with the AI section, `EvaluationHarnessIT` (profile `evaluation`), `.github/workflows/ci.yml` (stub only, no secrets).
+- Documents: PHASE5_ACCEPTANCE_REPORT, PHASE5_TEST_REPORT, PHASE5_SECURITY_REVIEW, PHASE5_EVALUATION_REPORT, PHASE5_RELEASE_NOTES; SEC-44 amended; ADR-020 to ADR-022 accepted and implemented.
+
+### Not done
+- P5-AC-02 NOT RUN (no live-provider run; needs paid access); P5-AC-08 HUMAN VERIFICATION PENDING (no reviewers yet); no model approved; CI workflow not executed (not pushed).
 
 ## [0.5.0] - 2026-11-14 - Phase 4: Persistent Investigation and Independent Verification (accepted 2026-11-15 with a documented waiver of P4-AC-09; tag `phase4-complete`)
 

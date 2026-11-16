@@ -24,6 +24,15 @@ const RULES: Rule[] = [
   { method: "GET", pattern: new RegExp(`^/api/v1/memory/evidence/${UUID}$`) },
   { method: "POST", pattern: /^\/api\/v1\/memory\/evidence$/ },
   { method: "GET", pattern: new RegExp(`^/api/v1/memory/entities/${UUID}(/facts)?$`) },
+  // Phase 5: AI enrichment (read, request, rate), the explainability trace, the tenant AI policy,
+  // budget and catalogue, cited facts, and potentially outdated conclusions
+  { method: "GET", pattern: new RegExp(`^/api/v1/enrichment/enrichments(/${UUID}(/trace)?)?$`) },
+  { method: "POST", pattern: /^\/api\/v1\/enrichment\/requests$/ },
+  { method: "POST", pattern: new RegExp(`^/api/v1/enrichment/enrichments/${UUID}/feedback$`) },
+  { method: "GET", pattern: /^\/api\/v1\/ai\/(policy|budget|catalogue)$/ },
+  { method: "POST", pattern: /^\/api\/v1\/ai\/policy$/ },
+  { method: "GET", pattern: new RegExp(`^/api/v1/memory/facts/${UUID}$`) },
+  { method: "GET", pattern: /^\/api\/v1\/memory\/conclusions\/stale$/ },
 ];
 
 /** True when the proxy may forward this call. `path` has no query string. */

@@ -45,18 +45,18 @@ class ProvisioningIT extends MemoryIntegrationTest {
         .isEqualTo(1);
     assertThat(
             jdbc.sql(
-                    "select string_agg(a.actor_type || ':' || r.role, ',' order by a.actor_type) from platform.actor a join platform.actor_role r using (tenant_id) where a.tenant_id = :t and a.id = r.actor_id")
+                    "select string_agg(a.actor_type || ':' || r.role, ',' order by a.actor_type, r.role) from platform.actor a join platform.actor_role r using (tenant_id) where a.tenant_id = :t and a.id = r.actor_id")
                 .param("t", t.id())
                 .query(String.class)
                 .single())
-        .isEqualTo("HUMAN:tenant_admin,SYSTEM:platform_system");
+        .isEqualTo("HUMAN:tenant_admin,SYSTEM:ai_system,SYSTEM:platform_system");
     assertThat(
             jdbc.sql(
                     "select count(*) from platform.policy_rule where tenant_id = :t and policy_version = 1")
                 .param("t", t.id())
                 .query(Long.class)
                 .single())
-        .isEqualTo(109);
+        .isEqualTo(184);
   }
 
   @Test

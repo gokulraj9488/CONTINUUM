@@ -33,4 +33,13 @@ public interface OutboxHandler {
       OutboxEvent event, CommandScope scope, com.continuum.platform.actor.CommandContext ctx) {
     handle(event, scope);
   }
+
+  /**
+   * The SYSTEM actor the handler runs as. The default is the tenant's internal process actor; a
+   * handler that must be attributable to a different named system process (the AI actor, SEC-54)
+   * declares its subject here. The actor must exist in every tenant.
+   */
+  default String actorSubject() {
+    return OutboxWorker.SYSTEM_SUBJECT;
+  }
 }

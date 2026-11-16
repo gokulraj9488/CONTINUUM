@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Document | PHASE5_AI_SECURITY_MODEL.md |
-| Status | **DESIGN FOR APPROVAL.** Controls described here are not built. This document extends [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) (threats T4, T5, T6, T9; SEC-14, 16, 24, 40 to 46, 54) for Phase 5 and is the input to the Phase 5 security review gate (SEC-83) |
-| Related | [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md), [PHASE5_ACCEPTANCE_MATRIX.md](PHASE5_ACCEPTANCE_MATRIX.md), ADR-020 to ADR-022 (proposed) |
+| Status | **IMPLEMENTED (2026-11-16).** The controls described here are built and tested; the review of the implementation against this model is [PHASE5_SECURITY_REVIEW.md](PHASE5_SECURITY_REVIEW.md). This document extends [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) (threats T4, T5, T6, T9; SEC-14, 16, 24, 40 to 46, 54) for Phase 5 and is the input to the Phase 5 security review gate (SEC-83) |
+| Related | [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md), [PHASE5_ACCEPTANCE_MATRIX.md](PHASE5_ACCEPTANCE_MATRIX.md), ADR-020 to ADR-022 (accepted and implemented) |
 
 ## 1. Trust boundaries
 
@@ -133,7 +133,7 @@ These are items to check against the providers' current terms and documentation.
 
 `AiActorPolicyIT`, `EnrichmentNeverChangesStateIT`, the ArchUnit rules A1 to A9, `ContextPackagePrivacyIT` (canaries, two tenants), `CitationValidatorTest` (mutation suite), `EnrichmentInvariantIT`, `TenantIsolationApiIT` and `OpenApiContractIT` for every new endpoint, a log-capture test for canaries and keys, `ModelHttpClient` egress tests, the template lock test, authorisation tests for trace and raw-output access, and `BudgetDegradationIT`.
 
-## 11. Proposed reconciliations with SECURITY_AND_TRUST.md (not edited in this design pass)
+## 11. Reconciliations with SECURITY_AND_TRUST.md (applied on 2026-11-16: SEC-44 amended, SEC-43 and SEC-45 clarified, the `ai_system` role added to the roles table, the T4/T5 review note replaced)
 
 | Item | Current text | Proposal |
 |---|---|---|

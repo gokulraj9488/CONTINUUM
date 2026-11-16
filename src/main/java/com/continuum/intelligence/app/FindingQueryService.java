@@ -122,6 +122,39 @@ public class FindingQueryService {
             .toList());
   }
 
+  /** A finding with its latest version, as a candidate for similar-case scoring. */
+  public record CaseCandidate(
+      UUID findingId,
+      String ruleKey,
+      String findingType,
+      UUID rootEntityId,
+      int episode,
+      UUID predecessorId,
+      Instant createdAt,
+      VersionView latest) {}
+
+  /**
+   * The most recent findings of one rule with their latest version, for a caller inside a command
+   * (read-only; used by AI enrichment to find earlier, structurally similar cases).
+   */
+  public List<CaseCandidate> recentOfRuleWithinCommand(
+      CommandContext ctx, String ruleKey, int limit) {
+    authorisation.require(ctx, Action.FINDING_READ);
+    return repository.listFindings(null, ruleKey, Math.max(1, Math.min(limit, 200))).stream()
+        .map(
+            f ->
+                new CaseCandidate(
+                    f.findingId(),
+                    f.ruleKey(),
+                    f.findingType(),
+                    f.rootEntityId(),
+                    f.episode(),
+                    f.predecessorId(),
+                    f.createdAt(),
+                    version(repository.latestVersion(f.findingId()).orElseThrow())))
+        .toList();
+  }
+
   public EvaluationView evaluation(CommandContext ctx, UUID evaluationId) {
     return transactions.executeReadOnly(
         ctx.tenantId(),

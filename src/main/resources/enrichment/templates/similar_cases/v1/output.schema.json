@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:continuum:enrichment:similar-cases:output:1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "capability", "statements", "uncertainty", "comparisons"],
+  "properties": {
+    "schemaVersion": { "type": "string", "enum": ["1"] },
+    "capability": { "type": "string", "enum": ["SIMILAR_CASES"] },
+    "statements": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "topic", "text", "citations"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^S[1-9][0-9]?$" },
+          "kind": { "type": "string", "enum": ["CLAIM", "HYPOTHESIS"] },
+          "topic": { "type": "string", "enum": ["PRECEDENT", "OUTCOME_PATTERN", "DIFFERENCE"] },
+          "text": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "citations": {
+            "type": "array",
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[NIARVOFEX][1-9][0-9]{0,3}$" }
+          }
+        }
+      }
+    },
+    "uncertainty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unknowns", "assumptions"],
+      "properties": {
+        "unknowns": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 300 } },
+        "assumptions": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 300 } }
+      }
+    },
+    "comparisons": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["case", "statementIds"],
+        "properties": {
+          "case": { "type": "string", "pattern": "^[NIARVOFEX][1-9][0-9]{0,3}$" },
+          "statementIds": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "string", "pattern": "^S[1-9][0-9]?$" } }
+        }
+      }
+    }
+  }
+}

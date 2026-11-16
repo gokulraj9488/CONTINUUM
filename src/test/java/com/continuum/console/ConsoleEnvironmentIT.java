@@ -14,6 +14,8 @@ import com.continuum.investigation.app.VerificationService;
 import com.continuum.platform.actor.ActorAdminService;
 import com.continuum.platform.actor.ActorType;
 import com.continuum.platform.actor.CommandContext;
+import com.continuum.platform.ai.policy.AiPolicy;
+import com.continuum.platform.ai.policy.AiPolicyService;
 import com.continuum.testsupport.IntegrationFlowTest;
 import com.continuum.testsupport.TenantFixture;
 import com.continuum.testsupport.TestTokens;
@@ -99,6 +101,8 @@ class ConsoleEnvironmentIT extends IntegrationFlowTest {
               "IAM administrator and verifier",
               List.of("action_owner", "verifier")));
 
+  @org.springframework.beans.factory.annotation.Autowired AiPolicyService aiPolicies;
+
   private record Seeded(
       String name, String ref, String login, String employee, boolean privileged) {}
 
@@ -111,6 +115,19 @@ class ConsoleEnvironmentIT extends IntegrationFlowTest {
     // ---------------------------------------------------------------- tenant A: the working tenant
     TenantFixture a = newTenant();
     CommandContext admin = admin(a);
+    // Phase 5: the tenant administrator switches AI on, routed to the deterministic stub models
+    // (primary stub-a, fallback stub-b), through the real audited policy command.
+    var aiPolicy = AiPolicy.defaults().toJson(JSON);
+    aiPolicy.put("enabled", true);
+    aiPolicy.putArray("allowedProviders").add("stub").add("stub-b");
+    for (String c :
+        List.of("CONSEQUENCE_ANALYSIS", "SIMILAR_CASES", "SCOPE_SUGGESTION", "DRAFT_NARRATIVE")) {
+      ((tools.jackson.databind.node.ObjectNode) aiPolicy.path("routes"))
+          .putArray(c)
+          .add("stub-a")
+          .add("stub-b");
+    }
+    aiPolicies.update(admin, aiPolicies.get(admin).version(), aiPolicy);
     rules.installBuiltIns(admin);
     registerSource(a, "hris", "HRIS");
     registerSource(a, "idp", "IDP");

@@ -110,7 +110,9 @@ export default function FindingsPage() {
                       </td>
                       <td className={td}>
                         <div className="font-medium text-slate-900">
-                          <EntityLabel id={f.rootEntityId} />
+                          <Link href={`/findings/${f.findingId}`} data-testid={`finding-link-${f.findingId}`} className="hover:underline">
+                            <EntityLabel id={f.rootEntityId} />
+                          </Link>
                         </div>
                         <div className="text-xs text-slate-500">
                           {label(f.findingType)} · {f.ruleKey}

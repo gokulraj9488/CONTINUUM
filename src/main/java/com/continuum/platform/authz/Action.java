@@ -51,7 +51,18 @@ public enum Action {
   VERIFICATION_RUN("verification.run"),
   VERIFICATION_ATTEST("verification.attest"),
   POLICY_READ("platform.policy.read"),
-  POLICY_ROLLOUT_AUDIT("platform.policy.rollout.audit");
+  POLICY_ROLLOUT_AUDIT("platform.policy.rollout.audit"),
+  // Phase 5: AI enrichment (advisory). Only ENRICHMENT_SYSTEM and five reads are allowed to the AI
+  // actor.
+  ENRICHMENT_READ("enrichment.read"),
+  ENRICHMENT_TRACE_READ("enrichment.trace.read"),
+  ENRICHMENT_RAW_READ("enrichment.raw.read"),
+  ENRICHMENT_REQUEST("enrichment.request"),
+  ENRICHMENT_FEEDBACK("enrichment.feedback"),
+  ENRICHMENT_SYSTEM("enrichment.system"),
+  AI_POLICY_READ("ai.policy.read"),
+  AI_POLICY_MANAGE("ai.policy.manage"),
+  AI_BUDGET_READ("ai.budget.read");
 
   private final String code;
 

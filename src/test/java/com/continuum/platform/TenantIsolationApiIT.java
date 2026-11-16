@@ -73,6 +73,8 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
   }
 
   private String aEvaluationId;
+  private String aEnrichmentId;
+  private int aAiPolicyVersion;
   private static final tools.jackson.databind.json.JsonMapper MAPPER =
       tools.jackson.databind.json.JsonMapper.builder().build();
   private static final String A_ONLY_RULE =
@@ -288,6 +290,52 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
             .get("versions")
             .get(0)
             .get("evaluationId")
+            .asString();
+    // Phase 5: tenant A enables AI (stub model) and enriches its finding; B must never see it.
+    var aiPolicy = com.continuum.platform.ai.policy.AiPolicy.defaults().toJson(MAPPER);
+    aiPolicy.put("enabled", true);
+    aiPolicy.putArray("allowedProviders").add("stub");
+    for (String cap :
+        List.of("CONSEQUENCE_ANALYSIS", "SIMILAR_CASES", "SCOPE_SUGGESTION", "DRAFT_NARRATIVE")) {
+      ((tools.jackson.databind.node.ObjectNode) aiPolicy.path("routes"))
+          .putArray(cap)
+          .add("stub-a");
+    }
+    aAiPolicyVersion =
+        MAPPER
+            .readTree(
+                api.post(
+                        aAdmin,
+                        "/api/v1/ai/policy",
+                        Map.of("expectedVersion", 0, "policy", aiPolicy))
+                    .body())
+            .get("version")
+            .asInt();
+    api.post(
+        aAnalyst,
+        "/api/v1/enrichment/requests",
+        Map.of(
+            "subjectKind",
+            "FINDING",
+            "subjectId",
+            aFindingId,
+            "capability",
+            "CONSEQUENCE_ANALYSIS"));
+    for (int i = 0; i < 20; i++) {
+      worker.pollOnce();
+    }
+    aEnrichmentId =
+        MAPPER
+            .readTree(
+                api.get(
+                        aAnalyst,
+                        "/api/v1/enrichment/enrichments?subjectKind=FINDING&subjectId="
+                            + aFindingId)
+                    .body())
+            .get("capabilities")
+            .get(0)
+            .get("latestEnrichment")
+            .get("enrichmentId")
             .asString();
     superuser()
         .sql(
@@ -1241,6 +1289,112 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
         () -> {
           assertThat(api.get(bAuditor, inv + "/" + aInvestigationId + "/export").status())
               .isEqualTo(404);
+          return null;
+        });
+    // Phase 5: AI enrichment and AI policy.
+    c.put(
+        "GET /api/v1/enrichment/enrichments",
+        () -> {
+          Response r =
+              api.get(
+                  bAnalyst,
+                  "/api/v1/enrichment/enrichments?subjectKind=FINDING&subjectId=" + aFindingId);
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain(aEnrichmentId).doesNotContain("\"enrichmentId\"");
+          return null;
+        });
+    c.put(
+        "GET /api/v1/enrichment/enrichments/{id}",
+        () -> {
+          assertThat(api.get(bAnalyst, "/api/v1/enrichment/enrichments/" + aEnrichmentId).status())
+              .isEqualTo(404);
+          assertThat(api.get(aAnalyst, "/api/v1/enrichment/enrichments/" + aEnrichmentId).status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/enrichment/enrichments/{id}/trace",
+        () -> {
+          assertThat(
+                  api.get(bAuditor, "/api/v1/enrichment/enrichments/" + aEnrichmentId + "/trace")
+                      .status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/enrichment/requests",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          "/api/v1/enrichment/requests",
+                          Map.of(
+                              "subjectKind",
+                              "FINDING",
+                              "subjectId",
+                              aFindingId,
+                              "capability",
+                              "CONSEQUENCE_ANALYSIS"))
+                      .status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/enrichment/enrichments/{id}/feedback",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          "/api/v1/enrichment/enrichments/" + aEnrichmentId + "/feedback",
+                          Map.of("rating", "NOT_USEFUL_INCORRECT", "correctionText", marker))
+                      .status())
+              .isEqualTo(404);
+          Response mine = api.get(aAnalyst, "/api/v1/enrichment/enrichments/" + aEnrichmentId);
+          assertThat(mine.body()).contains("\"feedback\":[]");
+          return null;
+        });
+    c.put(
+        "GET /api/v1/ai/policy",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/ai/policy");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(MAPPER.readTree(r.body()).get("version").asInt()).isZero();
+          assertThat(MAPPER.readTree(r.body()).path("policy").path("enabled").asBoolean())
+              .isFalse();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/ai/policy",
+        () -> {
+          var off = com.continuum.platform.ai.policy.AiPolicy.defaults().toJson(MAPPER);
+          Response r =
+              api.post(bAdmin, "/api/v1/ai/policy", Map.of("expectedVersion", 0, "policy", off));
+          assertThat(r.status()).isEqualTo(200);
+          var victim = MAPPER.readTree(api.get(aAdmin, "/api/v1/ai/policy").body());
+          assertThat(victim.get("version").asInt()).isEqualTo(aAiPolicyVersion);
+          assertThat(victim.path("policy").path("enabled").asBoolean()).isTrue();
+          return null;
+        });
+    c.put(
+        "GET /api/v1/ai/budget",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/ai/budget");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(MAPPER.readTree(r.body()).get("tokensUsed").asLong()).isZero();
+          assertThat(
+                  MAPPER
+                      .readTree(api.get(aAdmin, "/api/v1/ai/budget").body())
+                      .get("tokensUsed")
+                      .asLong())
+              .as("control")
+              .isPositive();
+          return null;
+        });
+    c.put(
+        "GET /api/v1/ai/catalogue",
+        () -> {
+          assertThat(api.get(bAdmin, "/api/v1/ai/catalogue").status()).isEqualTo(200);
           return null;
         });
     c.put(

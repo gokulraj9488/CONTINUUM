@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Download, FileSearch, History, RotateCcw } from "lucide-react";
+import { FindingAiPanel } from "@/components/ai/enrichment";
+import { DraftNarrative, ScopeSuggestions } from "@/components/ai/investigation-ai";
 import { ApprovalCard } from "@/components/approval-card";
 import { EntityLabel } from "@/components/entities";
 import {
@@ -92,7 +94,8 @@ export function OverviewPanel({ ctx }: { ctx: PanelCtx }) {
   const { inv, historical } = ctx;
   const [editing, setEditing] = useState(false);
   return (
-    <Card>
+    <div className="space-y-4">
+      <Card>
       <CardHeader
         title="Overview"
         subtitle={historical ? "As it was at the chosen moment" : "Ownership, scope and the working hypothesis"}
@@ -135,7 +138,14 @@ export function OverviewPanel({ ctx }: { ctx: PanelCtx }) {
         <KeyValue label="Opened">{fmtDateTime(inv.createdAt)}</KeyValue>
       </dl>
       {editing && <DetailsDialog inv={inv} open onClose={() => setEditing(false)} onDone={ctx.refresh} />}
-    </Card>
+      </Card>
+      {!historical && <ScopeSuggestions inv={inv} historical={historical} onChange={ctx.refresh} />}
+      {!historical && inv.findingIds[0] && (
+        <div data-testid="overview-ai">
+          <FindingAiPanel findingId={inv.findingIds[0]} capabilities={["CONSEQUENCE_ANALYSIS"]} compact />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -465,6 +475,7 @@ export function ApprovalsPanel({ ctx }: { ctx: PanelCtx }) {
 export function OutcomePanel({ ctx }: { ctx: PanelCtx }) {
   const { inv, events, approvals, historical } = ctx;
   const [closing, setClosing] = useState(false);
+  const [draftSummary, setDraftSummary] = useState("");
   const [risk, setRisk] = useState(false);
   const [reopening, setReopening] = useState(false);
   const required = inv.requirements.filter((r) => r.required);
@@ -521,6 +532,15 @@ export function OutcomePanel({ ctx }: { ctx: PanelCtx }) {
           )}
         </div>
       </Card>
+
+      <DraftNarrative
+        inv={inv}
+        historical={historical}
+        onUseDraft={(text) => {
+          setDraftSummary(text);
+          setClosing(true);
+        }}
+      />
 
       <Card>
         <CardHeader title="Outcome history" subtitle="Every closure stays in the record, including those that were later reopened" />
@@ -582,7 +602,7 @@ export function OutcomePanel({ ctx }: { ctx: PanelCtx }) {
         )}
       </Card>
 
-      {closing && <CloseDialog inv={inv} open onClose={() => setClosing(false)} onDone={ctx.refresh} />}
+      {closing && <CloseDialog inv={inv} open initialSummary={draftSummary} onClose={() => { setClosing(false); setDraftSummary(""); }} onDone={ctx.refresh} />}
       {risk && <RiskDialog inv={inv} open onClose={() => setRisk(false)} onDone={ctx.refresh} />}
       {reopening && (
         <ReasonDialog

@@ -1,0 +1,7 @@
+# Released prompt templates and their SHA-256 over: template.json, a line feed, output.schema.json (LF line endings).
+# A released version never changes. A change is a new version directory, reviewed by someone other than its author
+# (SEC-45) and recorded in CHANGELOG.md. The application refuses to start if a released version changed or is missing.
+consequence_analysis/v1 b6ee7f498accccc7344a523e87756dc3add4ec43f525498f68d0da031b41b2f1
+draft_narrative/v1 6b21f1782eaac5828f5f6e610be6864b8c5c4dae0e5aab6e326bf4c740b2a911
+scope_suggestion/v1 5601caa83f7e58e2f0b7866d4374db749062ef673d9882728ddd0352448a03d5
+similar_cases/v1 807102e503a15746868885540a00734e740341504ba2027bbd8f6db65fcf1ec8

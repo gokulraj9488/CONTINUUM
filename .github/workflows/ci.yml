@@ -1,0 +1,60 @@
+# CONTINUUM continuous integration (Phase 5, decision D5-10).
+#
+# Everything here runs with the deterministic in-process stub model: no provider key, no secret of any
+# kind, no network call to a model provider. The backend job is the gate for P5-AC-01, 03, 04, 05, 06
+# and 07 and for the stub half of P5-AC-02 (see docs/PHASE5_ACCEPTANCE_MATRIX.md). Live-provider
+# evaluation (P5-AC-02) is a recorded manual run, never part of CI.
+name: ci
+
+on:
+  push:
+    branches: [main, phase5-ai-intelligence]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (Java 21, PostgreSQL 16 in Testcontainers, stub model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build, unit tests, integration tests, architecture rules, SpotBugs
+        run: mvn -B clean verify
+      - name: Keep the test reports and the P5-AC-04 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-reports
+          path: |
+            target/surefire-reports
+            target/failsafe-reports
+            target/evidence
+          if-no-files-found: ignore
+
+  console:
+    name: Operator console (type check, lint, unit tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

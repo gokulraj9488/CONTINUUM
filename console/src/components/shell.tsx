@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, ClipboardList, FlaskConical, LayoutDashboard, LogOut, ScrollText, SearchCheck, ShieldCheck, Stamp } from "lucide-react";
+import { Bell, ClipboardList, Clock, FlaskConical, LayoutDashboard, LogOut, ScrollText, SearchCheck, ShieldCheck, Sparkles, Stamp } from "lucide-react";
 import { useSession } from "@/components/session";
 import { Badge, cn } from "@/components/ui";
 import { useApi } from "@/lib/hooks";
@@ -17,6 +17,8 @@ const NAV = [
   { href: "/investigations", label: "Investigations", icon: ClipboardList },
   { href: "/approvals", label: "Approvals", icon: Stamp },
   { href: "/audit", label: "Audit", icon: ScrollText },
+  { href: "/outdated", label: "Outdated", icon: Clock },
+  { href: "/ai-settings", label: "AI settings", icon: Sparkles },
 ];
 
 export function Shell({ children }: { children: ReactNode }) {

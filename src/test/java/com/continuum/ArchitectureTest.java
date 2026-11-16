@@ -265,7 +265,11 @@ class ArchitectureTest {
   static final ArchRule secretsComeOnlyFromTheSecretProvider =
       noClasses()
           .that()
-          .resideInAnyPackage("com.continuum.integration..", "com.continuum.intelligence..")
+          .resideInAnyPackage(
+              "com.continuum.integration..",
+              "com.continuum.intelligence..",
+              "com.continuum.enrichment..",
+              "com.continuum.platform.ai..")
           .should()
           .dependOnClassesThat()
           .haveFullyQualifiedName("com.continuum.platform.secret.ConfiguredSecretProvider");
@@ -275,11 +279,14 @@ class ArchitectureTest {
       noClasses()
           .that()
           .haveNameNotMatching(".*WebhookHandlers[$]Deliver.*")
+          .and()
+          .doNotHaveFullyQualifiedName("com.continuum.platform.ai.provider.ModelHttpClient")
           .should()
           .dependOnClassesThat()
           .resideInAPackage("java.net.http..")
           .because(
-              "SSRF protection: one class makes outbound HTTP calls, after validating the destination");
+              "SSRF protection: webhook delivery (validated destinations) and the model HTTP client (A6:"
+                  + " one configured host per provider, HTTPS, no redirects) are the only outbound HTTP");
 
   @ArchTest
   static final ArchRule webhookDeliveryNeverFollowsAnythingButTheValidatedDestination =
@@ -392,4 +399,192 @@ class ArchitectureTest {
           .resideInAnyPackage("..ai..", "..llm..", "..enrichment..", "..modelprovider..")
           .because(
               "SEC-54: AI has no code path to any state transition, approval, verification or outcome");
+
+  // ------------------------------------------------------------------
+  // Phase 5: AI enrichment (ADR-020 to ADR-022, rules A1 to A9)
+  // ------------------------------------------------------------------
+
+  @ArchTest static final ArchRule aiPolicyInternalsArePrivate = internalsArePrivate("ai.policy");
+
+  /**
+   * A1: domain code reaches models only through the gateway; only the gateway reaches providers.
+   */
+  @ArchTest
+  static final ArchRule onlyEnrichmentUsesTheModelGateway =
+      noClasses()
+          .that()
+          .resideOutsideOfPackages("com.continuum.enrichment..", "com.continuum.platform.ai..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.continuum.platform.ai.gateway..")
+          .because(
+              "A1: the model gateway (policy, kill switches, budget) is the only way to a model");
+
+  @ArchTest
+  static final ArchRule onlyTheGatewayUsesProviders =
+      noClasses()
+          .that()
+          .resideOutsideOfPackages(
+              "com.continuum.platform.ai.gateway..", "com.continuum.platform.ai.provider..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.continuum.platform.ai.provider..")
+          .because("A1, A8: provider adapters are reached only through the gateway");
+
+  /** A2: rules, findings, memory, integration and workflows never read AI output. */
+  @ArchTest
+  static final ArchRule nothingDependsOnEnrichment =
+      noClasses()
+          .that()
+          .resideInAnyPackage(
+              "com.continuum.platform..",
+              "com.continuum.memory..",
+              "com.continuum.integration..",
+              "com.continuum.intelligence..",
+              "com.continuum.investigation..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.continuum.enrichment..")
+          .because("A2, ADR-022: the rule engine and the workflows never see AI output");
+
+  @ArchTest
+  static final ArchRule domainModulesDoNotUseAi =
+      noClasses()
+          .that()
+          .resideInAnyPackage(
+              "com.continuum.memory..",
+              "com.continuum.integration..",
+              "com.continuum.intelligence..",
+              "com.continuum.investigation..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.continuum.platform.ai..")
+          .because("ADR-022: deterministic rules and workflows have no AI dependency");
+
+  /** A3: enrichment has no path to connectors or raw events. */
+  @ArchTest
+  static final ArchRule enrichmentDoesNotUseIntegration =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.enrichment..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.continuum.integration..")
+          .because("A3, SEC-24: no path to connectors or raw payloads");
+
+  /**
+   * A4 (P5-AC-03, no code path): enrichment uses other domain modules only through read-only
+   * classes. No write service (facts, entities, evidence registration, findings, rules,
+   * investigations, actions, approvals, verification, outcomes) is reachable.
+   */
+  @ArchTest
+  static final ArchRule enrichmentReadsOtherModulesThroughReadOnlyClassesOnly =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.enrichment..")
+          .should()
+          .dependOnClassesThat(
+              JavaClass.Predicates.resideInAnyPackage(
+                      "com.continuum.memory..",
+                      "com.continuum.intelligence..",
+                      "com.continuum.investigation..")
+                  .and(
+                      JavaClass.Predicates.resideInAPackage("com.continuum.memory.domain..")
+                          .negate())
+                  .and(
+                      JavaClass.Predicates.belongToAnyOf(
+                              com.continuum.memory.app.MemoryQueryService.class,
+                              com.continuum.memory.app.EvidenceService.class,
+                              com.continuum.memory.app.PredicateCatalogueService.class,
+                              FindingQueryService.class,
+                              com.continuum.investigation.app.InvestigationReadService.class,
+                              com.continuum.investigation.app.InvestigationViews.class)
+                          .negate()))
+          .because("A4, SEC-54: AI has no code path to any command of another module");
+
+  @ArchTest
+  static final ArchRule enrichmentNeverRegistersEvidence =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.enrichment..")
+          .should()
+          .callMethod(
+              com.continuum.memory.app.EvidenceService.class,
+              "register",
+              com.continuum.platform.actor.CommandContext.class,
+              com.continuum.memory.app.EvidenceService.RegisterEvidence.class)
+          .because("A4: the AI reads evidence metadata; it never registers evidence");
+
+  /** A5: the enrichment domain (aliases, validation, scoring) is pure. */
+  @ArchTest
+  static final ArchRule enrichmentDomainIsPure =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.enrichment.domain..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "org.springframework..",
+              "java.sql..",
+              "javax.sql..",
+              "java.net.http..",
+              "com.continuum.enrichment.app..",
+              "com.continuum.enrichment.persistence..",
+              "com.continuum.enrichment.api..",
+              "com.continuum.platform.ai.gateway..",
+              "com.continuum.platform.ai.provider..");
+
+  @ArchTest
+  static final ArchRule providersKnowNoTenantDataOrDomain =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.platform.ai.provider..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.memory..",
+              "com.continuum.intelligence..",
+              "com.continuum.investigation..",
+              "com.continuum.integration..",
+              "com.continuum.enrichment..",
+              "com.continuum.platform.tenancy..",
+              "org.springframework.jdbc..",
+              "javax.sql..")
+          .because("A5: a provider adapter has no tenant context, no database and no domain types");
+
+  @ArchTest
+  static final ArchRule enrichmentControllersNeverTouchPersistence =
+      noClasses()
+          .that()
+          .resideInAnyPackage("com.continuum.enrichment.api..", "com.continuum.platform.ai.api..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.enrichment.persistence..",
+              "com.continuum.platform.ai.policy.internal..",
+              "org.springframework.jdbc..");
+
+  /** A8: concrete adapters and the HTTP client are package-private; only the stub is public. */
+  @ArchTest
+  static final ArchRule providerAdaptersArePackagePrivate =
+      com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes()
+          .that()
+          .resideInAPackage("com.continuum.platform.ai.provider..")
+          .and()
+          .haveSimpleNameEndingWith("ModelProvider")
+          .and()
+          .doNotHaveSimpleName("StubModelProvider")
+          .and()
+          .areNotInterfaces()
+          .should()
+          .notBePublic()
+          .because("A8: only the gateway obtains a provider, through the registry");
+
+  @ArchTest
+  static final ArchRule modelHttpClientIsPackagePrivate =
+      com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes()
+          .that()
+          .haveFullyQualifiedName("com.continuum.platform.ai.provider.ModelHttpClient")
+          .should()
+          .notBePublic();
 }

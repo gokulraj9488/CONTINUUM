@@ -85,6 +85,92 @@
         },
         "type" : "object"
       },
+      "AiBudgetView" : {
+        "properties" : {
+          "conservativeCharges" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "costCapUsd" : {
+            "type" : "number"
+          },
+          "costUsd" : {
+            "type" : "number"
+          },
+          "notice" : {
+            "type" : "string"
+          },
+          "openReservations" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "period" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "periodEnd" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "softThresholdPercent" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "tokenCap" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "tokensUsed" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "AiPolicyView" : {
+        "properties" : {
+          "freeTextInclusionPermitted" : {
+            "type" : "boolean"
+          },
+          "globallyEnabled" : {
+            "type" : "boolean"
+          },
+          "policy" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "recordedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "recordedBy" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "AiStatus" : {
+        "properties" : {
+          "budgetState" : {
+            "type" : "string"
+          },
+          "globallyEnabled" : {
+            "type" : "boolean"
+          },
+          "tenantEnabled" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
       "ApprovalRequestView" : {
         "properties" : {
           "approverId" : {
@@ -126,6 +212,38 @@
             "type" : "string"
           },
           "subjectKind" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "AttemptSummary" : {
+        "properties" : {
+          "attempt" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "duplicateCallRisk" : {
+            "type" : "boolean"
+          },
+          "failureCode" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "outcome" : {
+            "type" : "string"
+          },
+          "provider" : {
+            "type" : "string"
+          },
+          "round" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startedAt" : {
+            "format" : "date-time",
             "type" : "string"
           }
         },
@@ -217,6 +335,37 @@
           },
           "valid" : {
             "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "CapabilityStatus" : {
+        "properties" : {
+          "capability" : {
+            "type" : "string"
+          },
+          "latestEnrichment" : {
+            "$ref" : "#/components/schemas/EnrichmentView"
+          },
+          "latestRequest" : {
+            "$ref" : "#/components/schemas/RequestSummary"
+          }
+        },
+        "type" : "object"
+      },
+      "Catalogue" : {
+        "properties" : {
+          "candidateModelsRoutable" : {
+            "type" : "boolean"
+          },
+          "globallyEnabled" : {
+            "type" : "boolean"
+          },
+          "models" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Model"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -511,6 +660,89 @@
           }
         },
         "required" : [ "from", "ruleKey", "to" ],
+        "type" : "object"
+      },
+      "EnrichmentList" : {
+        "properties" : {
+          "ai" : {
+            "$ref" : "#/components/schemas/AiStatus"
+          },
+          "capabilities" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CapabilityStatus"
+            },
+            "type" : "array"
+          },
+          "subjectId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "subjectKind" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "EnrichmentView" : {
+        "properties" : {
+          "capability" : {
+            "type" : "string"
+          },
+          "content" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "enrichmentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "feedback" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FeedbackView"
+            },
+            "type" : "array"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "provenance" : {
+            "$ref" : "#/components/schemas/Provenance"
+          },
+          "requestId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "staleness" : {
+            "$ref" : "#/components/schemas/Staleness"
+          },
+          "statementsRejected" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "statementsTotal" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "statementsValid" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "subjectId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "subjectKind" : {
+            "type" : "string"
+          },
+          "subjectVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
         "type" : "object"
       },
       "EntityView" : {
@@ -910,6 +1142,46 @@
         },
         "type" : "object"
       },
+      "FeedbackCommand" : {
+        "properties" : {
+          "correctionText" : {
+            "type" : "string"
+          },
+          "rating" : {
+            "type" : "string"
+          },
+          "statementId" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "FeedbackView" : {
+        "properties" : {
+          "correctionText" : {
+            "type" : "string"
+          },
+          "feedbackId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "ratedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "raterId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "rating" : {
+            "type" : "string"
+          },
+          "statementId" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "FindingDetail" : {
         "properties" : {
           "summary" : {
@@ -1045,6 +1317,104 @@
         },
         "type" : "object"
       },
+      "InvocationTrace" : {
+        "properties" : {
+          "attempt" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "catalogueKey" : {
+            "type" : "string"
+          },
+          "completedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "costUsd" : {
+            "type" : "number"
+          },
+          "duplicateCallRisk" : {
+            "type" : "boolean"
+          },
+          "failureCode" : {
+            "type" : "string"
+          },
+          "finishReason" : {
+            "type" : "string"
+          },
+          "inputTokens" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "invocationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "latencyMs" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "outcome" : {
+            "type" : "string"
+          },
+          "outcomeCertainty" : {
+            "type" : "string"
+          },
+          "outputTokens" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "parameters" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "provider" : {
+            "type" : "string"
+          },
+          "rawOutput" : {
+            "type" : "string"
+          },
+          "renderedRequestSha256" : {
+            "type" : "string"
+          },
+          "reportedModelVersion" : {
+            "type" : "string"
+          },
+          "round" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "routing" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "templateId" : {
+            "type" : "string"
+          },
+          "templateSha256" : {
+            "type" : "string"
+          },
+          "templateVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "usageBasis" : {
+            "type" : "string"
+          },
+          "validationReport" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          }
+        },
+        "type" : "object"
+      },
       "MatchView" : {
         "properties" : {
           "candidateEntityId" : {
@@ -1077,6 +1447,44 @@
           },
           "subjectEntityId" : {
             "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Model" : {
+        "properties" : {
+          "circuit" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "modelId" : {
+            "type" : "string"
+          },
+          "nativeJsonSchema" : {
+            "type" : "boolean"
+          },
+          "priceInputPerMtokUsd" : {
+            "type" : "number"
+          },
+          "priceOutputPerMtokUsd" : {
+            "type" : "number"
+          },
+          "provider" : {
+            "type" : "string"
+          },
+          "providerConfigured" : {
+            "type" : "boolean"
+          },
+          "region" : {
+            "type" : "string"
+          },
+          "routable" : {
+            "type" : "boolean"
+          },
+          "status" : {
             "type" : "string"
           }
         },
@@ -1271,6 +1679,45 @@
           },
           "status" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Provenance" : {
+        "properties" : {
+          "attempt" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "catalogueKey" : {
+            "type" : "string"
+          },
+          "generatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "invocationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "packageSha256" : {
+            "type" : "string"
+          },
+          "provider" : {
+            "type" : "string"
+          },
+          "reportedModelVersion" : {
+            "type" : "string"
+          },
+          "templateId" : {
+            "type" : "string"
+          },
+          "templateVersion" : {
+            "format" : "int32",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -1498,6 +1945,67 @@
             "type" : "string"
           },
           "impactClass" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "RequestCommand" : {
+        "properties" : {
+          "capability" : {
+            "type" : "string"
+          },
+          "subjectId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "subjectKind" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "RequestSummary" : {
+        "properties" : {
+          "attempts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AttemptSummary"
+            },
+            "type" : "array"
+          },
+          "capability" : {
+            "type" : "string"
+          },
+          "origin" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "requestId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "subjectId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "subjectKind" : {
+            "type" : "string"
+          },
+          "subjectVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
             "type" : "string"
           }
         },
@@ -1754,6 +2262,20 @@
         },
         "type" : "object"
       },
+      "Staleness" : {
+        "properties" : {
+          "reasons" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "stale" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
       "SubscribeRequest" : {
         "properties" : {
           "name" : {
@@ -1850,6 +2372,79 @@
         },
         "type" : "object"
       },
+      "Trace" : {
+        "properties" : {
+          "aliasMap" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "builtAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "capability" : {
+            "type" : "string"
+          },
+          "enrichmentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "invocations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InvocationTrace"
+            },
+            "type" : "array"
+          },
+          "knownAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "modelView" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "packageId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "packageSchema" : {
+            "type" : "string"
+          },
+          "packageSha256" : {
+            "type" : "string"
+          },
+          "packageSizeChars" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rawOutputVisible" : {
+            "type" : "boolean"
+          },
+          "redactionReport" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "requestId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "retrievalVersion" : {
+            "type" : "string"
+          },
+          "truncation" : {
+            "items" : {
+              "additionalProperties" : { },
+              "type" : "object"
+            },
+            "type" : "array"
+          },
+          "validAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "TriggerView" : {
         "properties" : {
           "eventId" : {
@@ -1860,6 +2455,19 @@
           },
           "ref" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "UpdateAiPolicyRequest" : {
+        "properties" : {
+          "expectedVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "policy" : {
+            "additionalProperties" : { },
+            "type" : "object"
           }
         },
         "type" : "object"
@@ -2125,6 +2733,330 @@
         "tags" : [ "Platform" ]
       }
     },
+    "/api/v1/ai/budget" : {
+      "get" : {
+        "operationId" : "getAiBudget",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AiBudgetView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "The tenant's AI budget for the current month: usage, caps and state",
+        "tags" : [ "AI policy" ]
+      }
+    },
+    "/api/v1/ai/catalogue" : {
+      "get" : {
+        "operationId" : "listAiModels",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Catalogue"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "The models this installation can route to, with provider health (no secrets)",
+        "tags" : [ "AI policy" ]
+      }
+    },
+    "/api/v1/ai/policy" : {
+      "get" : {
+        "operationId" : "getAiPolicy",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AiPolicyView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "The tenant's current AI policy",
+        "tags" : [ "AI policy" ]
+      },
+      "post" : {
+        "operationId" : "updateAiPolicy",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateAiPolicyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AiPolicyView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Replace the tenant's AI policy (audited; includes the tenant kill switch)",
+        "tags" : [ "AI policy" ]
+      }
+    },
     "/api/v1/audit/records" : {
       "get" : {
         "operationId" : "listAuditRecords",
@@ -2303,6 +3235,464 @@
         },
         "summary" : "Recompute the tenant's audit hash chain and report the first inconsistency, with its limits",
         "tags" : [ "Audit" ]
+      }
+    },
+    "/api/v1/enrichment/enrichments" : {
+      "get" : {
+        "operationId" : "listEnrichments",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "subjectKind",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "subjectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnrichmentList"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Enrichments of a finding or investigation, with per-capability status and staleness",
+        "tags" : [ "AI enrichment" ]
+      }
+    },
+    "/api/v1/enrichment/enrichments/{id}" : {
+      "get" : {
+        "operationId" : "getEnrichment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnrichmentView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "One enrichment with provenance and staleness",
+        "tags" : [ "AI enrichment" ]
+      }
+    },
+    "/api/v1/enrichment/enrichments/{id}/feedback" : {
+      "post" : {
+        "operationId" : "recordEnrichmentFeedback",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FeedbackCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FeedbackView"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Rate an enrichment or one of its statements, optionally with a correction",
+        "tags" : [ "AI enrichment" ]
+      }
+    },
+    "/api/v1/enrichment/enrichments/{id}/trace" : {
+      "get" : {
+        "operationId" : "getEnrichmentTrace",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Trace"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "The explainability trace: context package as sent, redaction report, routing, validation, usage",
+        "tags" : [ "AI enrichment" ]
+      }
+    },
+    "/api/v1/enrichment/requests" : {
+      "post" : {
+        "operationId" : "requestEnrichment",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RequestCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RequestSummary"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Ask for an enrichment (a re-run, or a draft narrative); processed asynchronously",
+        "tags" : [ "AI enrichment" ]
       }
     },
     "/api/v1/integration/events" : {

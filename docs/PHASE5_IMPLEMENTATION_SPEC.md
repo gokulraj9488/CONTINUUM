@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Document | PHASE5_IMPLEMENTATION_SPEC.md |
-| Status | **DESIGN FOR APPROVAL. No application code, no migration, no implementation.** Nothing described here exists yet. Implementation begins only after the product owner approves this specification, [PHASE5_ACCEPTANCE_MATRIX.md](PHASE5_ACCEPTANCE_MATRIX.md), [PHASE5_AI_SECURITY_MODEL.md](PHASE5_AI_SECURITY_MODEL.md) and the proposed ADR-020 to ADR-022, and decides the items in section 24 |
+| Status | **IMPLEMENTED (2026-11-16) on `phase5-ai-intelligence`** under the product owner's implementation mandate of 2026-11-15, with the design-review corrections (personal data, budget accounting under uncertain outcomes, two-phase execution with leases and fencing, the AI security boundary, evaluation integrity). Where the implementation differs from this text, the implementation and [PHASE5_ACCEPTANCE_REPORT.md](PHASE5_ACCEPTANCE_REPORT.md) section 3 are authoritative. Original wording of this row: design for approval; implementation begins only after the product owner approves this specification, [PHASE5_ACCEPTANCE_MATRIX.md](PHASE5_ACCEPTANCE_MATRIX.md), [PHASE5_AI_SECURITY_MODEL.md](PHASE5_AI_SECURITY_MODEL.md) and the proposed ADR-020 to ADR-022, and decides the items in section 24 |
 | Version / date | 0.1, 2026-11-15 |
 | Baseline | Release `phase4-complete` (`764cd45`); design branch `phase5-ai-intelligence` |
 | Product-owner decisions (2026-11-15) | Runtime: Java 21 / Spring Boot, inside the existing modular monolith; no Python service and no separate AI service. Model strategy: hybrid and multi-provider (hosted, and potentially local). Scope: the full Phase 5 roadmap scope, not broadened. Status: design only until explicitly approved |

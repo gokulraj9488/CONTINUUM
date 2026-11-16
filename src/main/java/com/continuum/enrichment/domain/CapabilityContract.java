@@ -1,0 +1,112 @@
+package com.continuum.enrichment.domain;
+
+import com.continuum.platform.ai.AiCapability;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The output contract of each capability (section 9.2): the closed list of topics, the alias kinds
+ * a CLAIM of each topic must cite (at least one valid citation of an allowed kind), and the
+ * capability's structural field. A HYPOTHESIS may cite nothing, but any citation it carries must be
+ * valid.
+ */
+public enum CapabilityContract {
+  CONSEQUENCE_ANALYSIS(
+      AiCapability.CONSEQUENCE_ANALYSIS,
+      null,
+      true,
+      topics(
+          "ACCESS_REACH", EnumSet.of(AliasKind.F),
+          "PRIVILEGE", EnumSet.of(AliasKind.F),
+          "EXPOSURE_WINDOW", EnumSet.of(AliasKind.F),
+          "CONTROL_IMPACT", EnumSet.of(AliasKind.F, AliasKind.X),
+          "OBLIGATION_IMPACT", EnumSet.of(AliasKind.F, AliasKind.X),
+          "RISK_IMPACT", EnumSet.of(AliasKind.F, AliasKind.X),
+          "RECURRENCE", EnumSet.of(AliasKind.N, AliasKind.F),
+          "CAUSE", EnumSet.of(AliasKind.F, AliasKind.E, AliasKind.N))),
+  SIMILAR_CASES(
+      AiCapability.SIMILAR_CASES,
+      "comparisons",
+      true,
+      topics(
+          "PRECEDENT", EnumSet.of(AliasKind.N, AliasKind.I),
+          "OUTCOME_PATTERN", EnumSet.of(AliasKind.N, AliasKind.I),
+          "DIFFERENCE", EnumSet.of(AliasKind.N, AliasKind.I, AliasKind.F))),
+  SCOPE_SUGGESTION(
+      AiCapability.SCOPE_SUGGESTION,
+      "suggestions",
+      false,
+      topics(
+          "ADDITIONAL_ENTITY", EnumSet.of(AliasKind.F),
+          "EXCLUSION_NOTE", EnumSet.of(AliasKind.F, AliasKind.X))),
+  DRAFT_NARRATIVE(
+      AiCapability.DRAFT_NARRATIVE,
+      "sections",
+      false,
+      topics(
+          "SUMMARY", EnumSet.of(AliasKind.I, AliasKind.N, AliasKind.F),
+          "ACTION", EnumSet.of(AliasKind.A),
+          "VERIFICATION", EnumSet.of(AliasKind.R, AliasKind.V),
+          "OUTCOME", EnumSet.of(AliasKind.O, AliasKind.I),
+          "OPEN_POINT", EnumSet.allOf(AliasKind.class)));
+
+  public static final Set<String> SECTION_HEADINGS =
+      Set.of("SUMMARY", "ACTIONS", "VERIFICATION", "OUTCOME");
+
+  private final AiCapability capability;
+  private final String structureField;
+  private final boolean requiresClaim;
+  private final Map<String, Set<AliasKind>> topics;
+
+  CapabilityContract(
+      AiCapability capability,
+      String structureField,
+      boolean requiresClaim,
+      Map<String, Set<AliasKind>> topics) {
+    this.capability = capability;
+    this.structureField = structureField;
+    this.requiresClaim = requiresClaim;
+    this.topics = topics;
+  }
+
+  public static CapabilityContract of(AiCapability c) {
+    return valueOf(c.name());
+  }
+
+  public AiCapability capability() {
+    return capability;
+  }
+
+  /**
+   * The capability's structural field ({@code comparisons}, {@code suggestions}, {@code sections}),
+   * or null.
+   */
+  public String structureField() {
+    return structureField;
+  }
+
+  /** Whether at least one valid CLAIM must survive validation. */
+  public boolean requiresClaim() {
+    return requiresClaim;
+  }
+
+  public Set<String> topics() {
+    return topics.keySet();
+  }
+
+  public Set<AliasKind> allowedKinds(String topic) {
+    return topics.getOrDefault(topic, Set.of());
+  }
+
+  private static Map<String, Set<AliasKind>> topics(Object... kv) {
+    Map<String, Set<AliasKind>> m = new LinkedHashMap<>();
+    for (int i = 0; i < kv.length; i += 2) {
+      @SuppressWarnings("unchecked")
+      Set<AliasKind> kinds = (Set<AliasKind>) kv[i + 1];
+      m.put((String) kv[i], Set.copyOf(kinds));
+    }
+    return java.util.Collections.unmodifiableMap(m);
+  }
+}

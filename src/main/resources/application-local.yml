@@ -28,6 +28,35 @@ continuum:
       password: ${CONTINUUM_DB_PAYLOAD_PASSWORD}
   security:
     public-api-docs: true
+  # Local demonstration: the deterministic stub model, so the full pipeline runs without keys or cost. Live
+  # providers are used by providing continuum.secrets.refs.gemini / .groq and approving catalogue entries.
+  ai:
+    enabled: true
+    providers:
+      stub:
+        enabled: true
+    catalogue:
+      - key: stub-a
+        provider: stub
+        model-id: stub-model-1
+        status: APPROVED
+        max-output-tokens: 2048
+        approved-by-run: deterministic-stub
+      - key: gemini-flash-lite-a
+        provider: gemini
+        model-id: gemini-3.5-flash-lite
+        status: CANDIDATE
+        price-input-per-mtok-usd: 0.30
+        price-output-per-mtok-usd: 2.50
+        send-temperature: false
+      - key: groq-oss-120b-a
+        provider: groq
+        model-id: openai/gpt-oss-120b
+        status: CANDIDATE
+        max-output-tokens: 3072
+        price-input-per-mtok-usd: 0.15
+        price-output-per-mtok-usd: 0.60
+        reasoning-effort: low
 
 logging:
   pattern:

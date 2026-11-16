@@ -206,6 +206,12 @@ public class MemoryQueryService {
     return new java.util.ArrayList<>(out);
   }
 
+  /** One fact by id, for a caller inside a command (read-only). */
+  public java.util.Optional<FactView> factWithinCommand(CommandContext ctx, UUID factId) {
+    authorisation.require(ctx, Action.FACT_READ);
+    return facts.findById(factId);
+  }
+
   public FactDetail factDetail(CommandContext ctx, UUID factId) {
     return transactions.executeReadOnly(
         ctx.tenantId(),

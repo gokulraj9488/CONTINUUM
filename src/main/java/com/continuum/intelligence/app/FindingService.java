@@ -181,12 +181,17 @@ public class FindingService {
         v.ruleKey(),
         null,
         null,
-        v.ruleVersion());
+        v.ruleVersion(),
+        bindingsHash(detail));
     return Optional.of(new Applied(findingId, next, "STALE"));
   }
 
   /**
-   * Every finding version is announced once, in the same transaction, for subscribers (webhooks).
+   * Every finding version is announced once, in the same transaction: {@code
+   * intelligence.finding.changed} for subscribers (webhooks), and {@code
+   * intelligence.finding.recorded} for AI enrichment (Phase 5). The second event is only a row in
+   * the outbox: nothing in this transaction waits for, calls or depends on AI (P5-AC-04), and its
+   * partition key keeps enrichment from ever delaying the finding's other events.
    */
   private void announce(
       CommandContext ctx,
@@ -197,7 +202,22 @@ public class FindingService {
       String ruleKey,
       String findingType,
       UUID root,
-      int ruleVersion) {
+      int ruleVersion,
+      String bindingsHash) {
+    Map<String, Object> recorded = new LinkedHashMap<>();
+    recorded.put("findingId", findingId.toString());
+    recorded.put("version", version);
+    recorded.put("assessment", assessment);
+    recorded.put("ruleKey", ruleKey);
+    recorded.put("bindingsHash", bindingsHash);
+    outbox.publish(
+        ctx.correlationId(),
+        "finding",
+        findingId.toString(),
+        "intelligence.finding.recorded",
+        "enrichment-trigger:" + findingId,
+        recorded,
+        null);
     Map<String, Object> p = new LinkedHashMap<>();
     p.put("findingId", findingId.toString());
     p.put("version", version);
@@ -278,7 +298,8 @@ public class FindingService {
         r.ruleKey(),
         r.findingType(),
         r.rootEntityId(),
-        ruleVersion);
+        ruleVersion,
+        bindingsHash(detail));
     scope.detail("findingId", findingId);
     scope.detail("findingVersion", version);
     scope.detail("assessment", assessment);
@@ -407,6 +428,29 @@ public class FindingService {
         "A deterministic heuristic over fact basis, confidence, freshness and unknowns. It is not a probability.");
     d.put("linkageNote", LINKAGE_NOTE);
     return d;
+  }
+
+  /**
+   * A hash of the version's bindings (binding names and the sorted entity ids of each), so that a
+   * consumer can tell whether the entities a finding concerns changed between versions.
+   */
+  @SuppressWarnings("unchecked")
+  static String bindingsHash(Map<String, Object> detail) {
+    Object b = detail.get("bindings");
+    if (!(b instanceof Map<?, ?> bindings)) {
+      return sha256Hex("");
+    }
+    java.util.TreeMap<String, String> sorted = new java.util.TreeMap<>();
+    ((Map<String, Object>) bindings)
+        .forEach(
+            (k, v) -> {
+              List<String> ids =
+                  v instanceof List<?> l
+                      ? l.stream().map(String::valueOf).sorted().toList()
+                      : List.of();
+              sorted.put(k, String.join(",", ids));
+            });
+    return sha256Hex(sorted.toString());
   }
 
   private static String unknownText(String code) {

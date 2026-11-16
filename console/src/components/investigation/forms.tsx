@@ -422,9 +422,9 @@ export function DefineRequirementDialog({ inv, open, onClose, onDone }: DialogPr
 
 const CLOSE_KINDS = ["RESOLVED_VERIFIED", "FALSE_POSITIVE", "DUPLICATE", "SUPERSEDED", "NOT_APPLICABLE"];
 
-export function CloseDialog({ inv, open, onClose, onDone, initialKind = "RESOLVED_VERIFIED" }: DialogProps & { inv: Investigation; initialKind?: string }) {
+export function CloseDialog({ inv, open, onClose, onDone, initialKind = "RESOLVED_VERIFIED", initialSummary = "" }: DialogProps & { inv: Investigation; initialKind?: string; initialSummary?: string }) {
   const [kind, setKind] = useState(initialKind);
-  const [summary, setSummary] = useState("");
+  const [summary, setSummary] = useState(initialSummary);
   const [reference, setReference] = useState("");
   const f = useSubmit(onClose, onDone);
   const needsRef = kind === "DUPLICATE" || kind === "SUPERSEDED";
@@ -444,8 +444,8 @@ export function CloseDialog({ inv, open, onClose, onDone, initialKind = "RESOLVE
             ))}
           </Select>
         </Field>
-        <Field label="Closing summary">
-          <Textarea data-testid="close-summary" value={summary} onChange={(e) => setSummary(e.target.value)} />
+        <Field label="Closing summary" hint={initialSummary ? "Started from the AI draft. Edit it: what you submit is your statement, not the model's." : undefined}>
+          <Textarea data-testid="close-summary" rows={initialSummary ? 8 : 3} value={summary} onChange={(e) => setSummary(e.target.value)} />
         </Field>
         {needsRef && (
           <Field label="The other investigation" hint="Its identifier">

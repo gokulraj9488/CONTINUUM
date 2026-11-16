@@ -71,3 +71,61 @@ continuum:
     parallelism: 6
   startup:
     verify-database-roles: true
+  # Phase 5: AI enrichment (advisory, cited). Off unless the operator turns it on (kill switch K1); each tenant
+  # also starts with its own AI policy disabled. Keys are secret references (continuum.secrets.refs.<ref>),
+  # never values. Catalogue entries are pinned model ids; none is APPROVED until an evaluation run justifies it
+  # (docs/evaluation/MODEL_SELECTION.md). Provider facts verified 2026-11-15; re-verify before use (V1 to V6).
+  ai:
+    enabled: false
+    request-timeout: 30s
+    retry-offsets: 1m,3m,6m
+    lease-margin: 20s
+    providers:
+      gemini:
+        base-url: https://generativelanguage.googleapis.com
+        key-ref: gemini
+        api-version: v1beta
+        disable-request-logging: true
+      groq:
+        base-url: https://api.groq.com
+        key-ref: groq
+      stub:
+        enabled: false
+    catalogue:
+      - key: gemini-flash-lite-a
+        provider: gemini
+        model-id: gemini-3.5-flash-lite
+        status: CANDIDATE
+        max-output-tokens: 2048
+        native-json-schema: true
+        price-input-per-mtok-usd: 0.30
+        price-output-per-mtok-usd: 2.50
+        send-temperature: false
+      - key: gemini-flash-a
+        provider: gemini
+        model-id: gemini-3.6-flash
+        status: CANDIDATE
+        max-output-tokens: 3072
+        native-json-schema: true
+        price-input-per-mtok-usd: 0.75
+        price-output-per-mtok-usd: 3.75
+        reasoning-effort: LOW
+        send-temperature: false
+      - key: groq-oss-120b-a
+        provider: groq
+        model-id: openai/gpt-oss-120b
+        status: CANDIDATE
+        max-output-tokens: 3072
+        native-json-schema: true
+        price-input-per-mtok-usd: 0.15
+        price-output-per-mtok-usd: 0.60
+        reasoning-effort: low
+      - key: groq-oss-20b-a
+        provider: groq
+        model-id: openai/gpt-oss-20b
+        status: CANDIDATE
+        max-output-tokens: 3072
+        native-json-schema: true
+        price-input-per-mtok-usd: 0.075
+        price-output-per-mtok-usd: 0.30
+        reasoning-effort: low

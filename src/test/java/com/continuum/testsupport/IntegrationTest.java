@@ -43,6 +43,26 @@ public abstract class IntegrationTest {
         "spring.main.allow-bean-definition-overriding",
         () -> "true"); // the test clock replaces the system clock
     r.add("continuum.outbox.worker-enabled", () -> "false");
+    // Phase 5: AI is available (kill switch K1 on) with two deterministic stub providers. Every
+    // tenant
+    // still starts with its own AI policy disabled, so tests that do not enable it see no
+    // enrichment.
+    r.add("continuum.ai.enabled", () -> "true");
+    r.add("continuum.ai.providers.stub.enabled", () -> "true");
+    r.add("continuum.ai.catalogue[0].key", () -> "stub-a");
+    r.add("continuum.ai.catalogue[0].provider", () -> "stub");
+    r.add("continuum.ai.catalogue[0].model-id", () -> "stub-model-1");
+    r.add("continuum.ai.catalogue[0].status", () -> "APPROVED");
+    r.add("continuum.ai.catalogue[0].price-input-per-mtok-usd", () -> "1.00");
+    r.add("continuum.ai.catalogue[0].price-output-per-mtok-usd", () -> "4.00");
+    r.add("continuum.ai.catalogue[1].key", () -> "stub-b");
+    r.add("continuum.ai.catalogue[1].provider", () -> "stub-b");
+    r.add("continuum.ai.catalogue[1].model-id", () -> "stub-model-2");
+    r.add("continuum.ai.catalogue[1].status", () -> "APPROVED");
+    r.add("continuum.ai.catalogue[2].key", () -> "stub-candidate");
+    r.add("continuum.ai.catalogue[2].provider", () -> "stub");
+    r.add("continuum.ai.catalogue[2].model-id", () -> "stub-model-3");
+    r.add("continuum.ai.catalogue[2].status", () -> "CANDIDATE");
     r.add("continuum.outbox.poll-interval", () -> "100ms");
     r.add("continuum.outbox.retry-backoff-base", () -> "1s");
     r.add("continuum.security.public-api-docs", () -> "true");
