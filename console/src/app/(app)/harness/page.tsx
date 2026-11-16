@@ -23,7 +23,8 @@ export default function HarnessPage() {
         <FlaskConical className="h-5 w-5 shrink-0" />
         <div>
           Disabling an account here changes only the synthetic provider. CONTINUUM does not hear about it; it learns the new state when a verification reads the provider back. Use this to play the
-          administrator who really did the work.
+          administrator who really did the work. Enabling an account again is reported to CONTINUUM, as the provider&apos;s webhook would: if the person has left, the rule raises a new finding linked to the
+          earlier one, and conclusions that relied on the account being disabled are flagged as potentially outdated.
         </div>
       </div>
       <Card>
@@ -58,18 +59,31 @@ export default function HarnessPage() {
                     </Badge>
                   </td>
                   <td className={td}>
-                    <Button
-                      small
-                      data-testid={`idp-disable-${a.accountRef}`}
-                      disabled={!a.enabled}
-                      busy={m.busy}
-                      onClick={async () => {
-                        const r = await m.run(() => harness<unknown>(`/idp/accounts/${a.accountRef}/disable`, "POST"), `Account ${a.login} disabled at the provider`);
-                        if (r) accounts.reload();
-                      }}
-                    >
-                      Disable at the provider
-                    </Button>
+                    {a.enabled ? (
+                      <Button
+                        small
+                        data-testid={`idp-disable-${a.accountRef}`}
+                        busy={m.busy}
+                        onClick={async () => {
+                          const r = await m.run(() => harness<unknown>(`/idp/accounts/${a.accountRef}/disable`, "POST"), `Account ${a.login} disabled at the provider`);
+                          if (r) accounts.reload();
+                        }}
+                      >
+                        Disable at the provider
+                      </Button>
+                    ) : (
+                      <Button
+                        small
+                        data-testid={`idp-enable-${a.accountRef}`}
+                        busy={m.busy}
+                        onClick={async () => {
+                          const r = await m.run(() => harness<unknown>(`/idp/accounts/${a.accountRef}/enable`, "POST"), `Account ${a.login} enabled again; the provider reported it to CONTINUUM`);
+                          if (r) accounts.reload();
+                        }}
+                      >
+                        Enable again
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}

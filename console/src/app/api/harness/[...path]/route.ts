@@ -10,8 +10,9 @@ function problem(status: number, code: string, detail: string) {
 /**
  * Demo harness only. In the product the identity provider is an external system that an
  * administrator changes. In the demonstration environment a person can play that administrator:
- * list the synthetic provider's accounts and disable one. This changes nothing in CONTINUUM, which
- * learns the provider's state only by reading it back during verification. It exists only for demo
+ * list the synthetic provider's accounts, disable one (CONTINUUM is not told and learns the state
+ * only by reading it back during verification) or enable one again (reported to CONTINUUM as the
+ * provider's webhook would, so a recurrence can be shown). It exists only for demo
  * sign-ins and only when the environment publishes a harness URL.
  */
 async function forward(request: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
@@ -24,7 +25,7 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
     return problem(404, "HARNESS_NOT_AVAILABLE", "No demonstration harness for this session");
   }
   const listing = method === "GET" && rel === "idp/accounts";
-  const disabling = method === "POST" && /^idp\/accounts\/[a-z0-9-]+\/disable$/.test(rel);
+  const disabling = method === "POST" && /^idp\/accounts\/[a-z0-9-]+\/(disable|enable)$/.test(rel);
   if (!listing && !disabling) {
     return problem(404, "HARNESS_PATH_NOT_ALLOWED", "Not available");
   }

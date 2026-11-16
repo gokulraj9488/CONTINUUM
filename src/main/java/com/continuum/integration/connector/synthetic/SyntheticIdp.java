@@ -74,6 +74,15 @@ public final class SyntheticIdp extends SyntheticSource {
         data("accountRef", accountRef, "enabled", false, "effectiveAt", at.toString()));
   }
 
+  /** Enables the account again and tells CONTINUUM, as a real provider's webhook would. */
+  public synchronized String enable(String accountRef, Instant at) {
+    accounts.computeIfPresent(accountRef, (k, a) -> new Account(true, a.privileged()));
+    return emit(
+        "identity.account.state_changed",
+        at,
+        data("accountRef", accountRef, "enabled", true, "effectiveAt", at.toString()));
+  }
+
   /** Changes state at the provider without emitting any event: the case read-back exists for. */
   public synchronized void changeSilently(String accountRef, boolean enabled) {
     accounts.computeIfPresent(accountRef, (k, a) -> new Account(enabled, a.privileged()));

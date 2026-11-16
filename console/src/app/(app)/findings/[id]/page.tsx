@@ -63,6 +63,11 @@ export default function FindingPage() {
               {sm.ruleKey} · version {sm.version} · episode {sm.episode}
             </span>
             <span>· raised {fmtDateTime(sm.createdAt)}</span>
+            {sm.predecessorId ? (
+              <Link href={`/findings/${sm.predecessorId}`} className="text-indigo-700 hover:underline" data-testid="finding-predecessor">
+                · recurrence of an earlier finding
+              </Link>
+            ) : null}
             <span className="text-xs text-slate-400">Severity and assessment come from the rule, never from AI.</span>
           </div>
         </div>

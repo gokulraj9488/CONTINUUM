@@ -216,4 +216,35 @@ test.describe.serial("the signature scenario, through the console", () => {
     await page.getByTestId("verify-chain").click();
     await expect(page.getByTestId("chain-result")).toContainText("The chain is intact");
   });
+
+  test("if the account is enabled again later, the condition recurs as a new finding linked to the earlier one", async ({ page }) => {
+    const earlier = (await backend<{ findingIds: string[] }>("analyst", "GET", `/api/v1/investigations/${id}`)).body.findingIds;
+    // The IAM administrator re-enables the account at the provider, which reports it to CONTINUUM.
+    await signIn(page, "iam");
+    await page.goto("/harness");
+    await page.getByTestId("idp-enable-acct-jordan").click();
+    await expect(page.getByTestId("idp-status-acct-jordan")).toHaveText("Enabled");
+
+    // The rule engine records a new episode linked to its predecessor; the closed investigation is untouched.
+    type F = { findingId: string; predecessorId?: string; episode: number; assessment: string };
+    let recurrence: F | undefined;
+    await expect
+      .poll(
+        async () => {
+          const all = (await backend<F[]>("analyst", "GET", "/api/v1/intelligence/findings?limit=200")).body;
+          recurrence = all.find((f) => f.predecessorId && earlier.includes(f.predecessorId));
+          return recurrence?.episode ?? 0;
+        },
+        { timeout: 60_000 },
+      )
+      .toBeGreaterThan(1);
+    expect(recurrence!.assessment).toBe("OPEN_ASSESSED");
+    expect((await investigation("analyst", id)).state).toBe("CLOSED");
+
+    await signIn(page, "analyst");
+    await page.goto(`/findings/${recurrence!.findingId}`);
+    await expect(page.getByTestId("finding-predecessor")).toBeVisible();
+    await page.getByTestId("finding-predecessor").click();
+    await expect(page).toHaveURL(new RegExp(`/findings/${recurrence!.predecessorId}$`));
+  });
 });

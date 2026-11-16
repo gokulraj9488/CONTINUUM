@@ -349,6 +349,13 @@ class ConsoleEnvironmentIT extends IntegrationFlowTest {
               String ref = path.substring("/harness/idp/accounts/".length(), path.length() - 8);
               idp.disable(ref, Instant.now());
               json = "{\"accountRef\":\"" + ref + "\",\"enabled\":false}";
+            } else if (ex.getRequestMethod().equals("POST") && path.endsWith("/enable")) {
+              // Re-enabling is reported by the provider, as its webhook would: CONTINUUM ingests
+              // it, and a leaver's enabled account is a recurrence (a new finding, linked).
+              String ref = path.substring("/harness/idp/accounts/".length(), path.length() - 7);
+              idp.enable(ref, Instant.now());
+              connectors.pollNow(a.id(), "idp");
+              json = "{\"accountRef\":\"" + ref + "\",\"enabled\":true}";
             } else {
               status = 405;
               json = "{\"error\":\"method not allowed\"}";
