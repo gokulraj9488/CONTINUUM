@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, ClipboardList, Clock, FlaskConical, LayoutDashboard, LogOut, ScrollText, SearchCheck, ShieldCheck, Sparkles, Stamp } from "lucide-react";
+import { Bell, ClipboardList, Clock, Database, FlaskConical, LayoutDashboard, LogOut, ScrollText, SearchCheck, ShieldCheck, Sparkles, Stamp } from "lucide-react";
 import { useSession } from "@/components/session";
 import { Badge, cn } from "@/components/ui";
 import { useApi } from "@/lib/hooks";
@@ -13,6 +13,7 @@ import type { NotificationView } from "@/lib/types";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/memory", label: "Memory", icon: Database },
   { href: "/findings", label: "Findings", icon: SearchCheck },
   { href: "/investigations", label: "Investigations", icon: ClipboardList },
   { href: "/approvals", label: "Approvals", icon: Stamp },

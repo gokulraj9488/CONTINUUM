@@ -462,7 +462,62 @@ export type FactView = {
   basis: string;
   confidence: string;
   sourceSystemKey?: string | null;
+  sourceRecordRef?: string | null;
+  actorType?: string | null;
+  timePrecision?: string | null;
   erased?: boolean;
+  supersededAtKnown?: string | null;
+  supersededLaterAt?: string | null;
 };
 
-export type FactDetail = { fact: FactView; evidenceIds: string[]; dependsOn: string[] };
+export type Supersession = {
+  supersessionId: string;
+  supersededFactId: string;
+  supersedingFactId: string;
+  overlapFrom?: string | null;
+  overlapTo?: string | null;
+  reason: string;
+  recordedAt: string;
+};
+
+export type FactConflict = {
+  conflictId: string;
+  existingFactId: string;
+  newFactId: string;
+  overlapFrom?: string | null;
+  overlapTo?: string | null;
+  kind: string;
+  recordedAt: string;
+};
+
+export type FactDetail = {
+  fact: FactView;
+  evidenceIds: string[];
+  dependsOn: string[];
+  supersessions?: Supersession[];
+  conflicts?: FactConflict[];
+};
+
+/** One predicate (and object) of an entity at a point in time, as the memory resolves it. */
+export type ResolvedEntry = {
+  predicate: string;
+  objectEntityId?: string | null;
+  status: "RESOLVED" | "DISPUTED";
+  effective?: FactView | null;
+  competing: FactView[];
+  corroborating: FactView[];
+  contested: FactView[];
+};
+
+/** GET /memory/entities/{id}/facts: the bitemporal point-in-time view of one entity. */
+export type PointInTimeView = {
+  entityId: string;
+  mode: "CURRENT" | "WORLD_AT" | "KNEW_AT";
+  validAt?: string | null;
+  knownAt?: string | null;
+  entries: ResolvedEntry[];
+  supersededFacts: FactView[];
+  learnedLaterFacts: FactView[];
+};
+
+export type EntityRecord = { id: string; type: string; createdAt: string };

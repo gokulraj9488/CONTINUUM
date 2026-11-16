@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Building2, KeyRound, Lock, User } from "lucide-react";
 import { api } from "@/lib/api";
 import { shortId } from "@/lib/format";
@@ -43,6 +44,15 @@ export function useEntities(ids: string[]): Record<string, Resolved> {
     };
   }, [key]);
   return map;
+}
+
+/** An entity's name that opens its page in organisational memory (not for use inside another link). */
+export function EntityLink({ id }: { id: string }) {
+  return (
+    <Link href={`/memory/${id}`} className="text-indigo-700 hover:underline" data-testid="entity-link" onClick={(e) => e.stopPropagation()}>
+      <EntityLabel id={id} />
+    </Link>
+  );
 }
 
 export function EntityLabel({ id }: { id: string }) {

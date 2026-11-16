@@ -5,13 +5,14 @@ import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { FindingAiPanel } from "@/components/ai/enrichment";
 import { BudgetNotice } from "@/components/ai/budget-notice";
-import { EntityLabel } from "@/components/entities";
+import { EntityLabel, EntityLink } from "@/components/entities";
 import { Badge, Card, CardHeader, ErrorPanel, KeyValue, Loading, PriorityBadge } from "@/components/ui";
 import { fmtDateTime, label } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import type { FindingDetail, Investigation } from "@/lib/types";
 
 type Freshness = { predicate: string; stale: boolean; statement: string };
+type PathStep = { step?: string; from: string; predicate: string; direction?: string; to: string; factId?: string };
 
 /**
  * One finding: the deterministic finding exactly as the rules produced it (severity, assessment,
@@ -42,6 +43,7 @@ export default function FindingPage() {
   const detail = (latest.detail ?? {}) as Record<string, unknown>;
   const bindings = (detail.bindings ?? {}) as Record<string, string[]>;
   const freshness = (detail.freshness ?? []) as Freshness[];
+  const paths = (detail.paths ?? []) as PathStep[];
   return (
     <div>
       <Link href="/findings" className="mb-4 inline-flex items-center gap-1 text-sm text-indigo-700 hover:underline">
@@ -80,7 +82,7 @@ export default function FindingPage() {
                 <ul className="space-y-1" data-testid="finding-affected">
                   {latest.affectedEntityIds.map((e) => (
                     <li key={e}>
-                      <EntityLabel id={e} />
+                      <EntityLink id={e} />
                     </li>
                   ))}
                 </ul>
@@ -92,12 +94,28 @@ export default function FindingPage() {
                     <ul className="space-y-1">
                       {v.map((e) => (
                         <li key={e}>
-                          <EntityLabel id={e} />
+                          <EntityLink id={e} />
                         </li>
                       ))}
                     </ul>
                   </KeyValue>
                 ))}
+              <KeyValue label="Why">
+                {paths.length === 0 ? (
+                  <span className="text-slate-500">No relationship path recorded.</span>
+                ) : (
+                  <ol className="space-y-1.5 text-xs text-slate-700" data-testid="finding-paths">
+                    {paths.map((p, i) => (
+                      <li key={i}>
+                        <EntityLink id={p.from} /> <span className="font-mono text-slate-500">{p.direction?.toUpperCase().startsWith("IN") ? "←" : "→"} {p.predicate} {p.direction?.toUpperCase().startsWith("IN") ? "←" : "→"}</span> <EntityLink id={p.to} />
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                <div className="mt-1 text-xs text-slate-500">
+                  {latest.supportingFactIds.length} supporting facts · {latest.evidenceIds.length} evidence records
+                </div>
+              </KeyValue>
               <KeyValue label="Not known">
                 {latest.detail?.unknowns && latest.detail.unknowns.length > 0 ? (
                   <ul className="list-disc space-y-1 pl-4 text-slate-600" data-testid="finding-unknowns">
