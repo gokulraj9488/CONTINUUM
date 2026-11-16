@@ -39,6 +39,7 @@ Flyway migrations and runs the integration tests as the non-owner, non-superuser
 | `mvn verify -Dit.test=OpenApiContractIT -Dopenapi.update=true ...` | Regenerate the committed OpenAPI snapshot after an intended API change. |
 | `mvn verify -Dit.test=DeterministicDemonstrationIT -Ddemo.update=true ...` | Regenerate the golden demonstration transcript after an intended change. |
 | `mvn verify -Pevaluation -Dit.test=EvaluationHarnessIT -Devaluation.route=stub-a ...` | The AI evaluation harness (Phase 5): 200 synthetic findings, metrics M1 to M8, the blind-rating export. With live providers add the keys as secrets, `-Devaluation.candidates=true` and the catalogue keys to route to; see [docs/PHASE5_EVALUATION_REPORT.md](docs/PHASE5_EVALUATION_REPORT.md). Not part of the normal build. |
+| `ops/console/start-console-env.ps1`, then `cd console; npm ci; npm run build; npm start` | The product on this machine: the real backend with a synthetic organisation, and the console on http://localhost:3100. How to run, the demonstration path, and how to show it safely to someone elsewhere: [docs/DEPLOYMENT_AND_DEMO.md](docs/DEPLOYMENT_AND_DEMO.md). Nothing is publicly deployed. |
 | `.github/workflows/ci.yml` | GitHub Actions: `mvn clean verify` and the console checks with the stub model and no secrets (Phase 5, D5-10). |
 
 ## Running locally

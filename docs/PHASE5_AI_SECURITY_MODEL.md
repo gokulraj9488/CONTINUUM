@@ -81,7 +81,7 @@ Rules that follow from the boundary (SECURITY_AND_TRUST principle 7: "Assume the
 ## 5. Prompt-injection defence in depth
 
 Prompt injection cannot be fully prevented. The design limits what a successful injection can achieve and makes it visible.
-1. **Reduce exposure:** pseudonymisation and the default exclusion of free text mean that most injection carriers never reach the model.
+1. **Reduce exposure:** pseudonymisation and the default exclusion of human-entered and evidence text keep most injection carriers from the model; names, titles and descriptions of organisation records still reach it, as untrusted text.
 2. **Separate data from instructions:** fixed instructions; the package as one delimited JSON document; untrusted text marked.
 3. **Constrain the output:** closed schema, closed topics, aliases only, no URLs or markup.
 4. **No capability:** no tools, no actions, no writes outside `enrichment`.
@@ -92,7 +92,7 @@ Prompt injection cannot be fully prevented. The design limits what a successful 
 
 | Rule | Detail |
 |---|---|
-| Minimise | Only allow-listed fields; no raw payloads; no free text by default |
+| Minimise | Only allow-listed fields; no raw payloads; no human-entered or evidence text by default; names, titles and descriptions of records only as untrusted text |
 | Pseudonymise | Personal-data predicates replaced by alias-bound tokens; the console re-identifies for authorised viewers through normal permissions |
 | Never send real personal values (Phase 5) | No policy setting allows it (D5-13); this keeps stored AI records free of personal values and outside the erasure function's scope |
 | Record what crossed the boundary | The exact model view, its hash, the provider, model and template are stored per invocation (SEC-43) |
@@ -123,7 +123,7 @@ These are items to check against the providers' current terms and documentation.
 | Residual risk | Why it remains | Mitigation |
 |---|---|---|
 | A cited statement can still be wrong | Validation checks citations, not truth | Advisory labelling; human action required; ratings and corrections; P5-AC-08 measures usefulness |
-| Injection through included free text | Possible whenever a tenant enables evidence or human text | Off by default; untrusted labelling; measured |
+| Injection through text in the context package | Possible by default through names, titles and descriptions of organisation records, and also whenever a tenant enables evidence or human text | Untrusted labelling, scrubbing and caps, no tools, strict validation, measured. Mitigated, not eliminated |
 | Provider-side retention outside CONTINUUM's control | Contractual, not technical | V1 to V6; free tiers only for synthetic data; local provider option |
 | Same database role for AI and the application | One JVM | Build-time rules and policy; stated as for ADR-012 |
 | Single-instance circuit state | As for the outbox | Documented; multi-instance is post-build |

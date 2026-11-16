@@ -4,12 +4,25 @@
 |---|---|
 | Phase | Phase 5: AI Enrichment and Complete Product Demonstration |
 | Branch | `phase5-ai-intelligence` (starting point: tag `phase4-complete`, `764cd45`) |
-| Verified code commit | {{PENDING_COMMIT}} |
+| Verified code commit | `78cdbdc` (every file under `src/`, `console/`, `pom.xml` and `ops/` is identical in the documentation commit that follows it) |
 | **Proposed disposition** | **PHASE 5 IMPLEMENTED. P5-AC-01, 03, 04, 05, 06 and 07 PASS with executed evidence; P5-AC-02 NOT RUN; P5-AC-08 HUMAN VERIFICATION PENDING. ACCEPTANCE AWAITS THE PRODUCT OWNER** |
 | **Status** | **Presented for decision.** Nothing has been merged, tagged or pushed. No live provider was called, no human rated an enrichment, no independent security review was held, and none of these is claimed |
 | Criteria | [PHASE5_ACCEPTANCE_MATRIX.md](PHASE5_ACCEPTANCE_MATRIX.md), copied verbatim from the roadmap. **No criterion or threshold was changed** |
 | Evidence | [PHASE5_TEST_REPORT.md](PHASE5_TEST_REPORT.md) (every executed run and its numbers), [PHASE5_EVALUATION_REPORT.md](PHASE5_EVALUATION_REPORT.md), [PHASE5_SECURITY_REVIEW.md](PHASE5_SECURITY_REVIEW.md), [PHASE5_RELEASE_NOTES.md](PHASE5_RELEASE_NOTES.md), [demo/SIGNATURE_DEMONSTRATION.md](demo/SIGNATURE_DEMONSTRATION.md) |
 | Not claimed | Production readiness. Any model's quality (no live run). Usefulness to analysts (no rating session). Independent usability validation (P4-AC-09 remains waived). An executed CI run (the workflow is written; the branch is not pushed) |
+
+## 0. What a person can do with it
+
+On one machine (nothing is publicly deployed; see [DEPLOYMENT_AND_DEMO.md](DEPLOYMENT_AND_DEMO.md)), a person signs in to a synthetic organisation and, through the console against the real backend:
+
+* sees findings the rule engine drew from the synthetic HRIS and identity provider, and why each exists (the rule's relationship path through the organisation's systems, controls, risks, policies and obligations), with what is not known;
+* explores organisational memory: any entity's facts now, as they were or as they were known at a chosen time, each with its source, basis, validity, supersessions and conflicts;
+* reads the four AI capabilities, each labelled advisory and produced by the deterministic **stub** provider: consequence analysis with cited claims, hypotheses and unknowns; similar earlier cases with their matched features; scope suggestions a person may add to the investigation; and a draft closing narrative a person edits;
+* runs the investigation: ownership, scope, actions, approvals against a fixed decision package, claims, independent read-back verification (a false claim fails; the real fix verifies), and closure only through the verification gate or a risk acceptance with expiry;
+* shows a recurrence: re-enabling the account at the demo provider raises a new finding linked to the earlier one, and conclusions that relied on the account being disabled are flagged as potentially outdated;
+* audits it: the hash-chained audit history verifies, the evidentiary export validates, and another tenant sees nothing.
+
+Added on 2026-11-16 to make this usable (all covered by the verification of section 6): the memory explorer, the finding's evidence path and recurrence link, the demo organisation's governance context, re-enabling at the demo provider, a fix for a finding page that crashed in the browser, a signed session cookie and a demo access code for access beyond this machine, and security headers.
 
 ## 1. Decisions for the product owner
 
@@ -29,7 +42,7 @@ Evidence is executed and reproducible on this tree. Backend tests run on real Po
 | P5-AC-03 | Enrichment never alters severity or state; attempts are impossible by construction (no code path) and policy-denied (SEC-54) | **PASS** | Static: `ArchitectureTest` (13 new rules: `enrichment` reaches other modules only through read-only classes, nothing depends on it, no raw payloads, pure domain package), `NoRawPayloadAccessInAiTest`. Policy: `AiActorPolicyIT` (every one of the 59 actions except the five reads and `enrichment.system` is an explicit DENY for `ai_system`; the role cannot be granted to anyone else; no human may run the pipeline step). Behaviour: `EnrichmentNeverChangesStateIT` (under every hostile output mode, findings, severities, investigations, actions, approvals, verification, outcomes and facts are identical before and after; no row outside schema `enrichment` names the AI actor) |
 | P5-AC-04 | Finding-to-enrichment p95 < 10 min; finding creation is never blocked by provider outage | **PASS** | `EnrichmentLatencyFaultIT` profile F1 (primary fails 30% transiently and times out on 10%, latency 0.5 to 20 s, fallback healthy, test clock): 200 findings, 200 enriched, p95 **30.2 s** (p50 14.3 s, max 37.6 s), evidence in `target/evidence/p5-ac-04-f1.json`. Profile F2 (every provider down for 30 minutes of test time): every finding committed with the same rule results, no AI work inside the finding transaction, enrichment requests failed or retrying, new findings enriched after recovery |
 | P5-AC-05 | Switching provider per tenant requires no code change and is audited | **PASS** | `ProviderSwitchIT`: two stub providers under two provider ids; each capability re-routed through `POST /api/v1/ai/policy` alone (no code, no restart); the next enrichment's provenance names the new provider; `ai.policy.update` in the audit chain with both versions, chain valid; another tenant unaffected; stale version refused; only a person may change the policy. Console: an administrator switches the provider, an analyst is refused |
-| P5-AC-06 | Context packages contain no raw payloads and respect tenant PII redaction policy | **PASS** | `ContextPackagePrivacyIT` with seeded canaries (a person's name and e-mail from HRIS events, raw-envelope-only values, a prompt-injection string, a second tenant's data): none reaches a package, a captured provider request, a stored output, a log line or the audit log; only the pseudonym token appears; free text cannot be switched on by the tenant while the operator forbids it; personal values are never sent whatever the policy says. `NoRawPayloadAccessInAiTest`; the harness's M7 (PII leakage) is 0 on the stub run (section 3) |
+| P5-AC-06 | Context packages contain no raw payloads and respect tenant PII redaction policy | **PASS** | `ContextPackagePrivacyIT` with seeded canaries (a person's name and e-mail from HRIS events, raw-envelope-only values, a second tenant's data): none reaches a package, a captured provider request, a stored output, a log line or the audit log; only the pseudonym token appears; a prompt-injection string on a control description reaches the package only inside an `UNTRUSTED` item and never a log line; free text cannot be switched on by the tenant while the operator forbids it; personal values are never sent whatever the policy says. `NoRawPayloadAccessInAiTest`; the harness's M7 (PII leakage) is 0 on the stub run (section 3) |
 | P5-AC-07 | Per-tenant AI budget exhaustion degrades gracefully with a visible notice | **PASS** | `BudgetIT`: a nearly used budget keeps only the priority capabilities; a used-up budget stops AI with a visible notice while findings continue; crash tests at four points settle every attempt once (`OUTCOME_UNKNOWN` when the outcome cannot be established, charged conservatively, never twice). Console: the used-up budget notice on the finding page |
 | P5-AC-08 | Internal reviewers rate ≥ 70% of consequence-analysis enrichments as "useful and correct" on a synthetic set | **HUMAN VERIFICATION PENDING** (not a pass, not a fail) | The blinded export exists (section 4). No reviewer has rated anything. Never simulated |
 
@@ -51,7 +64,7 @@ Evidence is executed and reproducible on this tree. Backend tests run on real Po
 
 | Correction | Where it is | Proof |
 |---|---|---|
-| A. Personal data: EXCLUDE by default, pseudonymised when included, never a raw value | `PersonalDataRules`, `TextScrubber`, `ContextPackager`; policy defaults in `AiPolicy` (free text off, operator permission required) | `EnrichmentDomainTest`, `AiPlatformUnitTest`, `ContextPackagePrivacyIT` |
+| A. Personal data: EXCLUDE by default, pseudonymised when included, never a raw value | `PersonalDataRules`, `TextScrubber`, `ContextPackager`; policy defaults in `AiPolicy` (human-entered and evidence text off, operator permission required; record names, titles and descriptions sent only as untrusted text) | `EnrichmentDomainTest`, `AiPlatformUnitTest`, `ContextPackagePrivacyIT` |
 | B. Budget: reservation before every call, `OUTCOME_UNKNOWN`, idempotent settlement, nothing charged twice | `BudgetLedger`, `InvokeHandler`, `CrashPoints` | `BudgetIT` (four crash points), `EnrichmentFailureHandlingIT` |
 | C. Two-phase outbox: prepare and complete in short tenant transactions, the model call outside any transaction, leases and fencing, kill switch re-checked before persisting | `TwoPhaseOutboxHandler`, `OutboxCheckpoints`, `InvokeHandler` | `EnrichmentFailureHandlingIT` (`DISCARDED_KILLED`), `BudgetIT`, `EnrichmentLatencyFaultIT`, `EnrichmentNeverChangesStateIT` |
 | D. AI boundary: the actor `system:continuum-ai` with the reserved role `ai_system`, explicit denials, read-only access, enrichment-only persistence, build-time enforcement | V023 (75 rules: 6 ALLOW and 53 explicit DENY for `ai_system`, `enrichment.system` denied to every human role, 15 human reads), `ArchitectureTest`, `platform.guard_ai_system_role` | `AiActorPolicyIT`, `EnrichmentNeverChangesStateIT`, `ProvisioningIT` (three actors, 184 template rules), `SignatureUseCaseIT` (AC-10, AC-12) |
@@ -59,7 +72,20 @@ Evidence is executed and reproducible on this tree. Backend tests run on real Po
 
 ## 6. Verification on the final tree
 
-{{PENDING_VERIFICATION_TABLE}}
+Executed for this report on 2026-11-16, on commit `78cdbdc`, sequentially on one developer machine (7.5 GB RAM, Docker Desktop). Full commands and logs: [PHASE5_TEST_REPORT.md](PHASE5_TEST_REPORT.md), sections 2, 5 and 6.
+
+| Check | Result |
+|---|---|
+| Backend: `mvn -B -o clean verify` | **BUILD SUCCESS**, exit code 0, 20:01 min. 229 unit and architecture tests + 293 integration tests = **522 tests, 0 failures, 0 errors, 0 skipped** |
+| SpotBugs | `BugInstance size is 0` |
+| Spotless | 318 files clean, 0 need changes |
+| Architecture tests | `ArchitectureTest`: 44 rules (13 new), all passing; `NoRawPayloadAccessInAiTest` passing |
+| Migrations | V001 to V023 applied to an empty PostgreSQL 16 by every integration test class; `MigrationAndPrivilegeIT` passing |
+| REST contract | `OpenApiContractIT` and `TenantIsolationApiIT` passing (72 of 72 operations, each with a cross-tenant case) |
+| Signature use case with AI | `SignatureUseCaseIT` passed (AC-01 to AC-12 in order); `DeterministicDemonstrationIT` passed (two tenants identical, equal to the committed transcript) |
+| Stub evaluation harness | `EvaluationHarnessIT` passed, run `20261116T014800-stub-a`: 200 findings, 483 invocations, compliance 1.000, canary leaks 0 |
+| Console | typecheck and lint clean; Vitest 17 passed; `next build` succeeded |
+| Browser end-to-end | Playwright (Chromium) against a freshly started backend: **48 passed, 0 failed, 1 skipped** (screenshot helper, by design), exit code 0 |
 
 ## 7. Known limitations
 
@@ -77,9 +103,9 @@ Evidence is executed and reproducible on this tree. Backend tests run on real Po
 
 | Check | Result |
 |---|---|
-| `main` (`764cd45`, tag `phase4-complete`) is an ancestor of `phase5-ai-intelligence` | {{PENDING_ANCESTOR}} |
+| `main` (`764cd45`, tag `phase4-complete`) is an ancestor of `phase5-ai-intelligence` | Yes; a fast-forward merge is possible |
 | Phase 4 history and tags | Unchanged; no historical acceptance report was altered |
-| Working tree | {{PENDING_TREE}} |
+| Working tree | Clean after the documentation commit, except untracked local logs that are not committed. `console-session/` (tokens) is gitignored and is removed when the environment stops. No token, credential or environment file is tracked |
 | Secrets | No key, token or credential is tracked (`NoHardcodedSecretsTest`); `console-session/` is gitignored and was removed after the browser runs |
 | Release tag proposed | `phase5-complete` (annotated). **Not created** |
 
