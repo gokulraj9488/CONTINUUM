@@ -9,13 +9,14 @@ type Persona = { key: string; name: string; title: string; role: string; tenant:
 
 const TENANT_NAME: Record<string, string> = { A: "Northwind Assurance (working tenant)", B: "Another organisation (separate tenant)" };
 
-export function LoginForm({ personas, expired }: { personas: Persona[]; expired: boolean }) {
+export function LoginForm({ personas, expired, accessCode }: { personas: Persona[]; expired: boolean; accessCode: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [token, setToken] = useState("");
+  const [code, setCode] = useState("");
 
-  async function signIn(body: { persona?: string; token?: string }, id: string) {
+  async function signIn(body: { persona?: string; token?: string; accessCode?: string }, id: string) {
     setBusy(id);
     setError(null);
     try {
@@ -71,6 +72,13 @@ export function LoginForm({ personas, expired }: { personas: Persona[]; expired:
             <p className="mb-4 text-sm text-slate-500">
               Choose who you are. Each person holds one role and the system enforces what that role may do; try an action that role should not be allowed and the system will refuse it.
             </p>
+            {accessCode && (
+              <div className="mb-4 max-w-xs">
+                <Field label="Access code" hint="Given to you with the link to this demonstration.">
+                  <Input data-testid="access-code" type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+                </Field>
+              </div>
+            )}
             {tenants.map((t) => (
               <div key={t} className="mb-4">
                 <div className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase">{TENANT_NAME[t] ?? t}</div>
@@ -82,7 +90,7 @@ export function LoginForm({ personas, expired }: { personas: Persona[]; expired:
                         key={p.key}
                         data-testid={`persona-${p.key}`}
                         disabled={busy !== null}
-                        onClick={() => signIn({ persona: p.key }, p.key)}
+                        onClick={() => signIn(accessCode ? { persona: p.key, accessCode: code } : { persona: p.key }, p.key)}
                         className="rounded-lg border border-slate-200 p-3 text-left transition hover:border-indigo-400 hover:bg-indigo-50/40 disabled:opacity-60"
                       >
                         <div className="text-sm font-medium text-slate-900">{busy === p.key ? "Signing in…" : p.name}</div>

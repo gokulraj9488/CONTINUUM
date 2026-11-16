@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { SessionInfo } from "@/lib/types";
@@ -14,6 +15,12 @@ import type { SessionInfo } from "@/lib/types";
  *
  * This is a stand-in for an OpenID Connect sign-in, which is outside the scope of the console.
  * Authorisation is never decided here: every call carries the token and the backend decides.
+ *
+ * For any access beyond the developer's own machine, two settings close the demo sign-in:
+ *  - CONSOLE_SESSION_SECRET (at least 32 characters): the cookie is signed (HMAC-SHA256) and an
+ *    unsigned or altered cookie is refused, so a visitor cannot simply claim to be a demo person.
+ *  - CONSOLE_DEMO_ACCESS_CODE: the demo sign-in asks for this code (shared out of band). It is
+ *    refused unless the session secret is also set.
  */
 
 export const COOKIE = "ct_session";
@@ -72,14 +79,52 @@ export function harnessBase(): string | null {
 
 export type CookieValue = { p?: string; t?: string };
 
+/** The cookie-signing key, or null when signing is off (local use only). Too short counts as off. */
+export function sessionSecret(): string | null {
+  const s = process.env.CONSOLE_SESSION_SECRET;
+  return s && s.length >= 32 ? s : null;
+}
+
+/** True when the demo sign-in needs the shared access code. */
+export function accessCodeRequired(): boolean {
+  return !!process.env.CONSOLE_DEMO_ACCESS_CODE;
+}
+
+function digest(s: string): Buffer {
+  return crypto.createHash("sha256").update(s, "utf8").digest();
+}
+
+/** Constant-time comparison with the configured access code. False when none is configured. */
+export function accessCodeMatches(given: unknown): boolean {
+  const expected = process.env.CONSOLE_DEMO_ACCESS_CODE;
+  if (!expected || typeof given !== "string") return false;
+  return crypto.timingSafeEqual(digest(given), digest(expected));
+}
+
+function sign(payload: string, secret: string): string {
+  return crypto.createHmac("sha256", secret).update(payload, "utf8").digest("base64url");
+}
+
 export function encodeCookie(v: CookieValue): string {
-  return Buffer.from(JSON.stringify(v), "utf8").toString("base64url");
+  const payload = Buffer.from(JSON.stringify(v), "utf8").toString("base64url");
+  const secret = sessionSecret();
+  return secret ? payload + "." + sign(payload, secret) : payload;
 }
 
 export function decodeCookie(raw?: string | null): CookieValue | null {
   if (!raw) return null;
+  let payload = raw;
+  const secret = sessionSecret();
+  if (secret) {
+    const dot = raw.lastIndexOf(".");
+    if (dot <= 0) return null;
+    payload = raw.slice(0, dot);
+    const given = Buffer.from(raw.slice(dot + 1), "utf8");
+    const expected = Buffer.from(sign(payload, secret), "utf8");
+    if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
+  }
   try {
-    const v = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as CookieValue;
+    const v = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as CookieValue;
     return typeof v === "object" && v !== null ? v : null;
   } catch {
     return null;
