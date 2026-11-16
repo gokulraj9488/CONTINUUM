@@ -8,8 +8,9 @@ import { BudgetNotice } from "@/components/ai/budget-notice";
 import { EntityLabel, EntityLink } from "@/components/entities";
 import { Badge, Card, CardHeader, ErrorPanel, KeyValue, Loading, PriorityBadge } from "@/components/ui";
 import { fmtDateTime, label } from "@/lib/format";
-import { useApi } from "@/lib/hooks";
-import type { FindingDetail, Investigation } from "@/lib/types";
+import { useApi, useLoader } from "@/lib/hooks";
+import type { FindingDetail } from "@/lib/types";
+import { loadWork } from "@/lib/workqueue";
 
 type Freshness = { predicate: string; stale: boolean; statement: string };
 type PathStep = { step?: string; from: string; predicate: string; direction?: string; to: string; factId?: string };
@@ -22,8 +23,9 @@ type PathStep = { step?: string; from: string; predicate: string; direction?: st
 export default function FindingPage() {
   const { id } = useParams<{ id: string }>();
   const f = useApi<FindingDetail>(`/intelligence/findings/${id}`);
-  const invs = useApi<Investigation[]>("/investigations?limit=200");
-  const inv = invs.data?.find((i) => i.findingIds.includes(id));
+  // The investigation list carries no finding ids; the work queue reads each investigation's detail.
+  const work = useLoader("work", (signal) => loadWork(signal));
+  const inv = work.data?.details.find((i) => i.findingIds?.includes(id));
   if (f.error) {
     return (
       <Card>

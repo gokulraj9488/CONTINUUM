@@ -19,6 +19,9 @@ export function persona(key: string): Persona {
 
 /** Signs in through the console's own sign-in page, as a person would. */
 export async function signIn(page: Page, key: string): Promise<void> {
+  // Leave the current page first: once the cookie is gone, its background polling would get a 401
+  // and redirect to the sign-in page itself, racing this navigation (net::ERR_ABORTED).
+  await page.goto("about:blank");
   await page.context().clearCookies();
   await page.goto("/login");
   await page.getByTestId(`persona-${key}`).click();

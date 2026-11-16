@@ -79,7 +79,10 @@ public final class TestDatabase {
         new PostgreSQLContainer(IMAGE)
             .withDatabaseName(DATABASE)
             .withUsername("postgres")
-            .withPassword(SUPERUSER_PASSWORD);
+            .withPassword(SUPERUSER_PASSWORD)
+            // The default 60 s is too short on a loaded developer machine, where the first start
+            // of the database alone can take longer; waiting longer changes no check.
+            .withStartupTimeout(java.time.Duration.ofMinutes(5));
     if (Boolean.getBoolean("bench.profile")) {
       // Benchmark profiling only: statement statistics for the performance investigation.
       postgres.withCommand("postgres", "-c", "shared_preload_libraries=pg_stat_statements");

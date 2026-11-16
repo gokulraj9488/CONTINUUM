@@ -11,6 +11,7 @@ import com.continuum.investigation.app.InvestigationViews.ActionView;
 import com.continuum.investigation.app.InvestigationViews.InvestigationView;
 import com.continuum.investigation.app.OutcomeService;
 import com.continuum.investigation.app.VerificationService;
+import com.continuum.memory.domain.Basis;
 import com.continuum.platform.actor.ActorAdminService;
 import com.continuum.platform.actor.ActorType;
 import com.continuum.platform.actor.CommandContext;
@@ -152,6 +153,18 @@ class ConsoleEnvironmentIT extends IntegrationFlowTest {
       hris.hire(p.employee(), p.name(), p.login() + "@northwind.test", hired);
       idp.createAccount(p.ref(), p.login(), p.employee(), true, p.privileged(), hired);
     }
+    // The organisation's context, recorded before anyone leaves, so that the findings are drawn
+    // with it: the systems the accounts reach (reported by the identity provider), and what a GRC
+    // analyst recorded about them (controls, risks, policies, obligations, ownership, units).
+    idp.grant("acct-alex", "asset-payroll", hired);
+    idp.grant("acct-dana", "asset-claims", hired);
+    idp.grant("acct-jordan", "asset-claims", hired);
+    idp.grant("acct-kim", "asset-claims", hired);
+    connectors.pollNow(a.id(), "hris");
+    connectors.pollNow(a.id(), "idp");
+    drain();
+    seedOrganisationalContext(a, hired);
+
     // Dana, Alex, Jordan and Kim have left. Kim's account was disabled at the provider (and the
     // provider told us); Robin is still employed.
     for (Seeded p : people) {
@@ -354,7 +367,9 @@ class ConsoleEnvironmentIT extends IntegrationFlowTest {
               // it, and a leaver's enabled account is a recurrence (a new finding, linked).
               String ref = path.substring("/harness/idp/accounts/".length(), path.length() - 7);
               idp.enable(ref, Instant.now());
-              connectors.pollNow(a.id(), "idp");
+              // Delivered in the background, as a webhook would be: the person at the provider
+              // does not wait for CONTINUUM to ingest it.
+              Thread.ofVirtual().start(() -> connectors.pollNow(a.id(), "idp"));
               json = "{\"accountRef\":\"" + ref + "\",\"enabled\":true}";
             } else {
               status = 405;
@@ -410,6 +425,107 @@ class ConsoleEnvironmentIT extends IntegrationFlowTest {
     m.put("actorId", actorId.toString());
     m.put("token", TestTokens.longLived(t.issuer(), t.claim(), subject, Duration.ofHours(6)));
     return m;
+  }
+
+  /**
+   * What a GRC analyst of Northwind Assurance recorded before anyone left (synthetic): the two
+   * systems the identity provider reports access to, the controls that protect them, the risks they
+   * mitigate, the policy they implement and the obligations it satisfies; and, for Alex Rivera, a
+   * system Alex owns and the unit Alex belongs to (context a person may want in scope). Recorded
+   * through the real fact command by a named person, so every fact is attributed and audited.
+   */
+  private void seedOrganisationalContext(TenantFixture a, Instant at) {
+    actorAdmin.create(
+        admin(a),
+        new ActorAdminService.CreateActor(
+            ActorType.HUMAN,
+            "grc@northwind.test",
+            "Grace Holloway",
+            List.of("analyst"),
+            List.of()));
+    CommandContext grc = contextFor(a, "grc@northwind.test");
+    UUID payroll = assetReachedBy(a, "arivera");
+    UUID claims = assetReachedBy(a, "jlee");
+    asserted(grc, payroll, "name", "Payroll and treasury system", at, null);
+    asserted(grc, payroll, "criticality", "HIGH", at, null);
+    asserted(grc, payroll, "data_classification", "CONFIDENTIAL", at, null);
+    asserted(grc, claims, "name", "Customer claims database", at, null);
+    asserted(grc, claims, "criticality", "HIGH", at, null);
+    asserted(grc, claims, "data_classification", "PERSONAL_DATA", at, null);
+
+    UUID policy = entity(grc, "POLICY");
+    asserted(grc, policy, "title", "Access management policy", at, null);
+    asserted(grc, policy, "version", "4.2", at, null);
+    UUID sox = entity(grc, "OBLIGATION");
+    asserted(grc, sox, "identifier", "SOX-ITGC-AC-04", at, null);
+    asserted(grc, sox, "source_type", "REGULATION", at, null);
+    UUID gdpr = entity(grc, "OBLIGATION");
+    asserted(grc, gdpr, "identifier", "GDPR-ART-32", at, null);
+    asserted(grc, gdpr, "source_type", "REGULATION", at, null);
+    facts.record(grc, relationship(policy, "satisfies", sox, at, null, Basis.ASSERTED, null));
+    facts.record(grc, relationship(policy, "satisfies", gdpr, at, null, Basis.ASSERTED, null));
+
+    UUID leaverControl = entity(grc, "CONTROL");
+    asserted(grc, leaverControl, "identifier", "AC-07 Leaver access removal", at, null);
+    asserted(grc, leaverControl, "control_type", "PREVENTIVE", at, null);
+    asserted(grc, leaverControl, "frequency", "EVENT_DRIVEN", at, null);
+    UUID reviewControl = entity(grc, "CONTROL");
+    asserted(
+        grc, reviewControl, "identifier", "AC-12 Quarterly privileged access review", at, null);
+    asserted(grc, reviewControl, "control_type", "DETECTIVE", at, null);
+    asserted(grc, reviewControl, "frequency", "QUARTERLY", at, null);
+    UUID fraud = entity(grc, "RISK");
+    asserted(grc, fraud, "title", "Unauthorised payments through retained access", at, null);
+    asserted(grc, fraud, "inherent_rating", "HIGH", at, null);
+    UUID breach = entity(grc, "RISK");
+    asserted(grc, breach, "title", "Disclosure of customer personal data", at, null);
+    asserted(grc, breach, "inherent_rating", "HIGH", at, null);
+    for (UUID c : List.of(leaverControl, reviewControl)) {
+      facts.record(grc, relationship(c, "protects", payroll, at, null, Basis.ASSERTED, null));
+      facts.record(grc, relationship(c, "implements", policy, at, null, Basis.ASSERTED, null));
+      facts.record(grc, relationship(c, "mitigates", fraud, at, null, Basis.ASSERTED, null));
+    }
+    facts.record(
+        grc, relationship(leaverControl, "protects", claims, at, null, Basis.ASSERTED, null));
+    facts.record(
+        grc, relationship(leaverControl, "mitigates", breach, at, null, Basis.ASSERTED, null));
+
+    // Alex's own context, not reached through the account: what a person may add to the scope.
+    UUID alex = personWithSourceRef(a, "E2002");
+    UUID treasury = entity(grc, "ASSET");
+    asserted(grc, treasury, "name", "Treasury reconciliation service", at, null);
+    asserted(grc, treasury, "criticality", "HIGH", at, null);
+    facts.record(grc, relationship(treasury, "owned_by", alex, at, null, Basis.ASSERTED, null));
+    UUID finance = entity(grc, "ORGANISATIONAL_UNIT");
+    asserted(grc, finance, "name", "Group Finance", at, null);
+    asserted(grc, finance, "unit_type", "DEPARTMENT", at, null);
+    facts.record(grc, relationship(alex, "member_of", finance, at, null, Basis.ASSERTED, null));
+  }
+
+  /** The system the identity provider reports an account (by login) can reach. */
+  private UUID assetReachedBy(TenantFixture a, String login) {
+    return superuser()
+        .sql(
+            "select g.object_entity_id from memory.fact l join memory.fact g"
+                + " on g.tenant_id = l.tenant_id and g.subject_entity_id = l.subject_entity_id"
+                + " and g.predicate = 'grants_access_to'"
+                + " where l.tenant_id = :t and l.predicate = 'account_identifier'"
+                + " and l.value #>> '{}' = :login limit 1")
+        .param("t", a.id())
+        .param("login", login)
+        .query(UUID.class)
+        .single();
+  }
+
+  private UUID personWithSourceRef(TenantFixture a, String employeeId) {
+    return superuser()
+        .sql(
+            "select subject_entity_id from memory.fact where tenant_id = :t"
+                + " and predicate = 'source_identifier' and value #>> '{}' = :ref limit 1")
+        .param("t", a.id())
+        .param("ref", employeeId)
+        .query(UUID.class)
+        .single();
   }
 
   /**
