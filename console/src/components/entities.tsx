@@ -19,7 +19,9 @@ function resolve(id: string): Promise<Resolved> {
     p = api<EntityFacts>(`/memory/entities/${id}/facts`)
       .then((f) => {
         const pick = (pred: string) => f.entries.find((e) => e.predicate === pred)?.effective;
-        const name = pick("display_name") ?? pick("account_identifier");
+        // A person's or account's name, or what governance records are known by (names, titles,
+        // identifiers). These are the entity's own recorded attributes, read with the person's rights.
+        const name = pick("display_name") ?? pick("account_identifier") ?? pick("name") ?? pick("title") ?? pick("identifier");
         const type = f.entries[0]?.effective?.subjectType;
         const text = name ? (JSON.parse(name.valueJson) as string) : undefined;
         return { label: text ?? `${type ?? "Entity"} ${shortId(id)}`, type };

@@ -28,7 +28,7 @@ export function shortId(id?: string | null): string {
 /** RESOLVED_VERIFIED becomes "Resolved verified". */
 export function label(code?: string | null): string {
   if (!code) return "—";
-  const s = code.replace(/_/g, " ").toLowerCase();
+  const s = code.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 

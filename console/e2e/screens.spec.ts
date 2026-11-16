@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import fs from "node:fs";
-import { investigationIdByTitle, openInvestigation, signIn } from "./helpers";
+import { backend, investigationIdByTitle, openInvestigation, signIn } from "./helpers";
 
 // Not an assertion test: renders the main screens to test-results/screens so that the look can be
 // reviewed. Skipped unless SCREENS=1.
@@ -30,6 +30,19 @@ test("render the main screens", async ({ page }) => {
   const alex = await investigationIdByTitle("analyst", "Alex");
   await openInvestigation(page, alex, "approvals");
   await shot("06-alex-approvals");
+  // Phase 5: the finding with its AI analysis, organisational memory, potentially outdated, AI settings
+  const inv = (await backend<{ findingIds: string[] }>("analyst", "GET", `/api/v1/investigations/${alex}`)).body;
+  await page.goto(`/findings/${inv.findingIds[0]}`);
+  await page.waitForTimeout(2500);
+  await shot("10-finding-ai-alex");
+  const f = (await backend<{ summary: { rootEntityId: string } }>("analyst", "GET", `/api/v1/intelligence/findings/${inv.findingIds[0]}`)).body;
+  await page.goto(`/memory/${f.summary.rootEntityId}`);
+  await shot("11-memory-person");
+  await page.goto("/outdated");
+  await shot("12-outdated");
+  await signIn(page, "admin");
+  await page.goto("/ai-settings");
+  await shot("13-ai-settings-admin");
   await signIn(page, "approver");
   await page.goto("/approvals");
   await shot("07-approvals-inbox-approver");
