@@ -175,6 +175,12 @@ public final class WebhookHandlers {
       return "intelligence.webhook.deliver";
     }
 
+    /** Waits on a subscriber's endpoint, so it must never delay deterministic processing. */
+    @Override
+    public com.continuum.platform.outbox.OutboxLane lane() {
+      return com.continuum.platform.outbox.OutboxLane.EXTERNAL;
+    }
+
     @Override
     public String commandType() {
       return "intelligence.webhook.deliver";

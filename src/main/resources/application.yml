@@ -69,6 +69,12 @@ continuum:
     lock-duration: 5m
     retry-backoff-base: 2s
     parallelism: 6
+    # The external lane (ADR-023): AI model calls and webhook deliveries run on their own threads so that a slow
+    # or failing remote service never delays deterministic processing. At most 'parallelism' calls run at once and
+    # at most 'per-tenant-limit' events of one tenant are claimed per poll; the rest wait in the outbox.
+    external:
+      parallelism: 4
+      per-tenant-limit: 2
   startup:
     verify-database-roles: true
   # Phase 5: AI enrichment (advisory, cited). Off unless the operator turns it on (kill switch K1); each tenant

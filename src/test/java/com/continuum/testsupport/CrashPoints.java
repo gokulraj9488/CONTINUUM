@@ -26,8 +26,28 @@ public final class CrashPoints implements OutboxCheckpoints {
     }
   }
 
+  /** An ordinary delivery failure (not a crash): the worker records it and retries the event. */
+  public static final class DeliveryFailure extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    public DeliveryFailure(Point p) {
+      super("simulated delivery failure " + p, null, false, false);
+    }
+  }
+
   private final AtomicReference<Point> armed = new AtomicReference<>();
+  private final AtomicReference<Point> failing = new AtomicReference<>();
   private volatile String eventType;
+  private volatile String failingType;
+
+  /**
+   * Fails every delivery of {@code eventType} at {@code point} with a {@link DeliveryFailure} until
+   * disarmed, so the worker retries the event and finally parks it as DEAD.
+   */
+  public void failEveryDelivery(Point point, String eventType) {
+    this.failingType = eventType;
+    failing.set(point);
+  }
 
   /** Crashes once at {@code point} for the next event of {@code eventType}. */
   public void arm(Point point, String eventType) {
@@ -37,11 +57,15 @@ public final class CrashPoints implements OutboxCheckpoints {
 
   public void disarm() {
     armed.set(null);
+    failing.set(null);
   }
 
   private void maybe(Point p, OutboxEvent event) {
     if (event.eventType().equals(eventType) && armed.compareAndSet(p, null)) {
       throw new Crash(p);
+    }
+    if (event.eventType().equals(failingType) && failing.get() == p) {
+      throw new DeliveryFailure(p);
     }
   }
 

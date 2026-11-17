@@ -35,6 +35,12 @@ public interface TwoPhaseOutboxHandler<P, R> extends OutboxHandler {
   /** Audit command type of the completion step. */
   String completeCommandType();
 
+  /** A two-phase handler waits on a remote service, so it runs on the external lane. */
+  @Override
+  default OutboxLane lane() {
+    return OutboxLane.EXTERNAL;
+  }
+
   /** Not used: the worker calls the three steps instead. */
   @Override
   default void handle(OutboxEvent event, CommandScope scope) {

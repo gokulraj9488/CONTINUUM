@@ -3,6 +3,7 @@ package com.continuum.platform.outbox.internal;
 import com.continuum.platform.outbox.OutboxEvent;
 import com.continuum.platform.time.TimeSupport;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -25,37 +26,60 @@ public class OutboxWorkerRepository {
   }
 
   /**
-   * Claims up to {@code batch} events: PENDING and due, or PROCESSING with an expired lease (a
-   * crashed worker). An event is not claimable while an earlier event with the same partition key
-   * is still pending or processing, which preserves per-partition order for a single worker
-   * instance.
+   * Claims up to {@code batch} events of one lane: PENDING and due, or PROCESSING with an expired
+   * lease (a crashed worker). The lane is the set {@code laneTypes} of event types when {@code
+   * inLane} is true, and every other event type when it is false. An event is not claimable while
+   * an earlier event of the same lane with the same partition key is still pending or processing,
+   * which preserves per-partition order within a lane for a single worker instance. At most {@code
+   * perTenant} events of one tenant are claimed (a fair share for the external lane; the core lane
+   * passes {@code batch}).
    */
-  public List<OutboxEvent> claim(int batch, Instant now, Instant lockedUntil) {
+  public List<OutboxEvent> claim(
+      int batch,
+      Instant now,
+      Instant lockedUntil,
+      Collection<String> laneTypes,
+      boolean inLane,
+      int perTenant) {
+    String typeFilter = inLane ? "IN (:types)" : "NOT IN (:types)";
     return jdbc
         .sql(
             """
             UPDATE platform.outbox o
                SET status = 'PROCESSING', attempts = o.attempts + 1, locked_until = :lockedUntil
              WHERE (o.tenant_id, o.id) IN (
-               SELECT c.tenant_id, c.id
-                 FROM platform.outbox c
-                WHERE ((c.status = 'PENDING' AND c.available_at <= :now)
-                       OR (c.status = 'PROCESSING' AND c.locked_until < :now))
-                  AND NOT EXISTS (
-                        SELECT 1 FROM platform.outbox p
-                         WHERE p.tenant_id = c.tenant_id
-                           AND p.partition_key = c.partition_key
-                           AND p.seq < c.seq
-                           AND p.status IN ('PENDING', 'PROCESSING'))
-                ORDER BY c.seq
-                LIMIT :batch
-                FOR UPDATE SKIP LOCKED)
+               SELECT r.tenant_id, r.id FROM (
+                 SELECT l.tenant_id, l.id, l.seq,
+                        row_number() OVER (PARTITION BY l.tenant_id ORDER BY l.seq) AS rn
+                   FROM (
+                     SELECT c.tenant_id, c.id, c.seq
+                       FROM platform.outbox c
+                      WHERE ((c.status = 'PENDING' AND c.available_at <= :now)
+                             OR (c.status = 'PROCESSING' AND c.locked_until < :now))
+                        AND c.event_type %1$s
+                        AND NOT EXISTS (
+                              SELECT 1 FROM platform.outbox p
+                               WHERE p.tenant_id = c.tenant_id
+                                 AND p.partition_key = c.partition_key
+                                 AND p.event_type %1$s
+                                 AND p.seq < c.seq
+                                 AND p.status IN ('PENDING', 'PROCESSING'))
+                      ORDER BY c.seq
+                      LIMIT :scan
+                      FOR UPDATE SKIP LOCKED) l) r
+              WHERE r.rn <= :perTenant
+              ORDER BY r.seq
+              LIMIT :batch)
             RETURNING o.tenant_id, o.id, o.seq, o.aggregate_type, o.aggregate_id, o.event_type,
                       o.partition_key, o.payload::text AS payload, o.correlation_id, o.attempts
-            """)
+            """
+                .formatted(typeFilter))
         .param("now", TimeSupport.toDb(now))
         .param("lockedUntil", TimeSupport.toDb(lockedUntil))
+        .param("types", laneTypes.isEmpty() ? List.of("") : List.copyOf(laneTypes))
         .param("batch", batch)
+        .param("perTenant", perTenant)
+        .param("scan", perTenant >= batch ? batch : batch * 8)
         .query(
             (rs, i) ->
                 new OutboxEvent(
@@ -73,6 +97,18 @@ public class OutboxWorkerRepository {
         .stream()
         .sorted(Comparator.comparingLong(OutboxEvent::seq))
         .toList();
+  }
+
+  /** Events of the given types waiting to be delivered (the external lane's backlog). */
+  public long pendingOf(Collection<String> types) {
+    if (types.isEmpty()) {
+      return 0;
+    }
+    return jdbc.sql(
+            "SELECT count(*) FROM platform.outbox WHERE status = 'PENDING' AND event_type IN (:types)")
+        .param("types", List.copyOf(types))
+        .query(Long.class)
+        .single();
   }
 
   /**

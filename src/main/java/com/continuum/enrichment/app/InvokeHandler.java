@@ -387,6 +387,41 @@ public class InvokeHandler
             subjectRecordedAt));
   }
 
+  /**
+   * The invoke event was parked as DEAD (every delivery failed, for example on a database error in
+   * prepare or complete). Without this the request would stay QUEUED or RUNNING forever, block a
+   * new request for the same subject and capability, and keep its budget reservation open.
+   * Unfinished attempts are closed as OUTCOME_UNKNOWN (charged in full, as the provider may have
+   * billed them) and the request becomes FAILED with reason DELIVERY_FAILED. Idempotent.
+   */
+  @Override
+  public void onDead(OutboxEvent event, CommandScope scope, CommandContext ctx) {
+    JsonNode p = json.readTree(event.payloadJson());
+    if (!p.hasNonNull("requestId")) {
+      return;
+    }
+    UUID requestId = UUID.fromString(p.path("requestId").asString());
+    scope.detail("requestId", requestId);
+    repository.lockRequest(requestId);
+    if (repository.findRequest(requestId).isEmpty()) {
+      scope.detail("skipped", "REQUEST_NOT_FOUND");
+      return;
+    }
+    String current =
+        repository.latestState(requestId).map(EnrichmentRepository.StateRow::state).orElse("");
+    if (EnrichmentStates.terminal(current)) {
+      scope.detail("skipped", "ALREADY_FINISHED");
+      return;
+    }
+    Instant now = TimeSupport.now(clock);
+    for (EnrichmentRepository.InvocationRow inv : repository.invocations(requestId)) {
+      if (repository.result(inv.invocationId()).isEmpty()) {
+        closeUnknown(inv, now, scope);
+      }
+    }
+    finish(requestId, EnrichmentStates.FAILED, "DELIVERY_FAILED", null, now, scope);
+  }
+
   private void closeUnknown(
       EnrichmentRepository.InvocationRow inv, Instant now, CommandScope scope) {
     ModelGateway.Settlement s = gateway.settleUnknown(inv.invocationId(), now, scope.commandId());

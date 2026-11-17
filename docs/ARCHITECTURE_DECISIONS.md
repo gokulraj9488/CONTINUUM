@@ -464,6 +464,23 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 ---
 
+## ADR-023 — Outbox lanes: remote calls never share a lane with deterministic processing
+
+**Status:** Proposed (post-audit engineering, 2026-11-17); implemented; awaiting product-owner review.
+
+**Context.** The Phase 5 release-readiness audit confirmed that model-provider calls ran on the same outbox worker as rule evaluation. Each tenant's events were processed one after the other, and the worker waited for every tenant before claiming the next batch, so a provider that answered slowly (up to the 30-second request timeout, per call, in batches of up to 100 events) delayed normalisation, rule evaluation and finding creation. That contradicts P5-AC-04 ("finding creation is never blocked by provider outage") and NFR-05. Outbound webhook delivery had the same shape (a synchronous HTTP call on the core worker).
+
+**Decision.** Each outbox handler declares a lane (`OutboxLane`). Handlers that wait on a remote service (every `TwoPhaseOutboxHandler`, which is the AI invoke handler, and webhook delivery) declare `EXTERNAL`; everything else is `CORE`.
+
+* The core lane claims only core event types and keeps the Phase 3 behaviour (tenant affinity, per-tenant order).
+* The external lane claims only external event types, on its own scheduler thread and its own bounded pool (`continuum.outbox.external.parallelism`, default 4). It claims only as many events as it has free slots, at most `continuum.outbox.external.per-tenant-limit` (default 2) per tenant per claim, and does not wait for running calls before claiming again. Events beyond that capacity stay PENDING in the outbox: the outbox table is the lane's durable queue, so backpressure loses nothing.
+* Ordering per partition key holds within a lane. AI invoke events are partitioned per request (`enrichment:<requestId>`) and webhook deliveries per subscription; no core event uses those keys.
+* Delivery guarantees are unchanged: claim leases, fencing by attempt number, `processed_event` idempotency, two-phase prepare/call/complete, and redelivery after a crash.
+* A handler can close the state it owns when its event is parked as DEAD (`OutboxHandler.onDead`, run in its own audited command `<commandType>.dead`). The AI invoke handler uses it so that a request whose deliveries all failed becomes FAILED (`DELIVERY_FAILED`), with unfinished attempts charged as OUTCOME_UNKNOWN, instead of staying in progress forever.
+* Metrics: `continuum.outbox.external.in_flight`, `continuum.outbox.external.pending`, `continuum.outbox.external.processed`.
+
+**Consequences.** A slow or failing provider can delay only other external work. Evidence: `OutboxLaneIsolationIT` (a stub that really sleeps 12 s per call; findings are created in about 1.4 s while every external slot waits; one model call and one enrichment per finding). Limits: lanes are per process (a single worker instance, as for ADR-005 ordering); fairness between tenants is per claim, not a weighted scheduler; a webhook endpoint and a model provider share the external lane's slots.
+
 ## Completion-pass implementation records (Phase 3)
 
 - **ADR-012 and ADR-017 (tenancy, raw payload protection).** A third database role, `continuum_payload`, was added (migration V020, `ops/db/00-roles.sql`). The ciphertext of a raw event is stored in `integration.raw_payload`: the application role can insert it and cannot read it; only the payload role can read it, one tenant at a time under row-level security. This makes P3-4's "rule evaluation never reads raw payloads" a database rule for code on the application connection. Limit: one JVM; the payload pool is reachable from `integration` code only by build-time rules, not at runtime. No change to the decision itself.
@@ -497,3 +514,4 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 | 020 | AI enrichment runtime: `enrichment` module, two-phase model calls, AI system actor | **Accepted and implemented** (Phase 5, with the design-review corrections) |
 | 021 | Hybrid model providers: Gemini and Groq, optional Ollama, stub | **Accepted and implemented** (Phase 5; no live-provider run executed yet) |
 | 022 | Deterministic rules and AI enrichment stay separate | **Accepted and implemented** (Phase 5) |
+| 023 | Outbox lanes: remote calls (AI, webhooks) on their own lane | Proposed and implemented (post-audit, 2026-11-17); awaiting product-owner review |

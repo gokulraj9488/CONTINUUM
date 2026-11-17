@@ -42,4 +42,21 @@ public interface OutboxHandler {
   default String actorSubject() {
     return OutboxWorker.SYSTEM_SUBJECT;
   }
+
+  /**
+   * The lane that delivers this handler's events. A handler that waits on a remote service must
+   * declare {@link OutboxLane#EXTERNAL} so that it cannot delay deterministic processing.
+   */
+  default OutboxLane lane() {
+    return OutboxLane.CORE;
+  }
+
+  /**
+   * Called once, in a new tenant transaction, after the event has been parked as DEAD (all attempts
+   * used). A handler that owns user-visible state for the event (an enrichment request) closes that
+   * state here so that it never stays in progress forever. Must be idempotent and must not throw
+   * for an event it does not recognise. The default does nothing.
+   */
+  default void onDead(
+      OutboxEvent event, CommandScope scope, com.continuum.platform.actor.CommandContext ctx) {}
 }
