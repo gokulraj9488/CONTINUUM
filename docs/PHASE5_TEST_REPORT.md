@@ -171,3 +171,31 @@ Not run in this pass:
 - Any live provider.
 - A dependency vulnerability scan (offline machine).
 
+## 11. Reviewer demonstration and final local verification (2026-11-17)
+
+Run sequentially on one developer machine, on commit `2277226`. Documentation commits follow it; they change no code.
+
+| Check | Command | Exit | Result |
+|---|---|---|---|
+| Backend regression | `mvn -B -o clean verify` | 0 | 243 unit and architecture tests and 320 integration tests: 0 failed, 0 errors, 0 skipped. Spotless 338 files clean; SpotBugs 0. 19:11 min. The post-audit tests are included: outbox lanes, privacy, narrative integrity, verification independence, reviewer fixes D2 to D12. New: `DemoSandboxIT` (3), `DemoGuardAndLimitsTest` (2) |
+| Console | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` | 0 each | 5 files, 22 tests passed; production build compiled |
+| Browser suite, fresh environment | `CONSOLE_URL=http://localhost:3100 npx playwright test --reporter=line` (console started with `CONSOLE_DEMO_STARTS_PER_HOUR=200` so that the test run is not stopped by the per-address limit) | 0 | 54 passed, 2 skipped (`screens.spec.ts`, both by design), 5.0 min. Includes `09-public-demo.spec.ts` (6): introduction, demo introduction, a sandbox of one's own with the tour, persona permissions enforced by the server, refusals (unknown person, missing console header), start again and exit, and the guided path (approve, false claim fails verification, real fix verifies, closure) |
+| Demo-profile rehearsal (not a deployment) | Jar with `SPRING_PROFILES_ACTIVE=demo`; fresh PostgreSQL 16.4 container with `ops/db/00-roles.sql`; keys from `ops/demo/generate-demo-keys.sh` | n/a | Started in 10.5 s; readiness 200. Sandbox handed out in 108 ms (warm pool); background seeding about 20 s each. Without a token: API, API docs and identity-provider controls 401. Wrong sandbox secret 404 |
+| Rehearsal browser run | Production console against the rehearsal (no sign-in file, session secret set): `npx playwright test e2e/09-public-demo.spec.ts` | 0 | 6 passed |
+| Compose file | `docker compose -f ops/demo/docker-compose.demo.yml config` | 0 | Valid with values; refuses to start when a secret is missing |
+| Dependency scan, console | `npm audit --omit=dev` / `npm audit` | n/a | Production dependencies: **0 vulnerabilities**. With development dependencies: 7 moderate findings, all from one advisory (GHSA-g3hv-75wg-m249, `minimatch` denial of service) inside the lint toolchain (`@typescript-eslint`), which is not shipped. Not changed in this pass |
+| Client bundle secrets | `grep` of `console/.next/static` for session secrets, private keys, JWTs; `NEXT_PUBLIC_` usage | n/a | 0 hits; no `NEXT_PUBLIC_` variables |
+
+Defects found and fixed while testing the demonstration:
+- An incomplete demonstration cookie fell back to the sign-in-file mode on a machine with a sign-in file (unit test).
+- Opening the guided tour from the start link did not keep it open across pages (browser test).
+- Exiting raced a background request's "session ended" redirect (browser test, and the rehearsal).
+
+Not run:
+- **CI.** The branch was pushed at `7b0ce8d` and again after this pass. The repository is private and no authenticated GitHub client is available on this machine, so the result has not been read here.
+- **A Java dependency vulnerability scan:** no OWASP or equivalent plugin is configured, and the machine is offline for Maven.
+- **The container image builds:** base images unavailable offline.
+- **The evaluation harness** (its last run predates the post-audit changes).
+- **Any live AI provider.**
+- **Any human rating session.**
+

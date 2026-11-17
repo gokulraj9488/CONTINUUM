@@ -5,11 +5,36 @@
 | Phase | Phase 5: AI Enrichment and Complete Product Demonstration |
 | Branch | `phase5-ai-intelligence` (starting point: tag `phase4-complete`, `764cd45`) |
 | Verified code commit | `78cdbdc` (every file under `src/`, `console/`, `pom.xml` and `ops/` is identical in the documentation commit that follows it) |
-| **Proposed disposition** | **Superseded by section A (post-audit, 2026-11-17).** P5-AC-03, 05, 06, 07 PASS locally; P5-AC-04 PASS locally (wall clock, after the outbox-lane fix); P5-AC-01 BLOCKED (no CI run); P5-AC-02 NOT RUN; P5-AC-08 NOT RUN. The exit gate is not met. Acceptance awaits the product owner |
+| **Proposed disposition** | **Superseded by sections B and A (2026-11-17).** P5-AC-03, 05, 06, 07 PASS locally; P5-AC-04 PASS locally (wall clock, after the outbox-lane fix); P5-AC-01 BLOCKED (no CI run); P5-AC-02 NOT RUN; P5-AC-08 NOT RUN. The exit gate is not met. Acceptance awaits the product owner |
 | **Status** | **Presented for decision.** Nothing has been merged, tagged or pushed. No live provider was called, no human rated an enrichment, no independent security review was held, and none of these is claimed |
 | Criteria | [PHASE5_ACCEPTANCE_MATRIX.md](PHASE5_ACCEPTANCE_MATRIX.md), copied verbatim from the roadmap. **No criterion or threshold was changed** |
 | Evidence | [PHASE5_TEST_REPORT.md](PHASE5_TEST_REPORT.md) (every executed run and its numbers), [PHASE5_EVALUATION_REPORT.md](PHASE5_EVALUATION_REPORT.md), [PHASE5_SECURITY_REVIEW.md](PHASE5_SECURITY_REVIEW.md), [PHASE5_RELEASE_NOTES.md](PHASE5_RELEASE_NOTES.md), [demo/SIGNATURE_DEMONSTRATION.md](demo/SIGNATURE_DEMONSTRATION.md) |
 | Not claimed | Production readiness. Any model's quality (no live run). Usefulness to analysts (no rating session). Independent usability validation (P4-AC-09 remains waived). An executed CI run (the workflow is written; the branch is not pushed) |
+
+## B. Reviewer demonstration and final status (2026-11-17)
+
+**Added (ADR-024).** A public product introduction and a self-service demonstration. Each visitor gets an isolated sandbox tenant seeded through the real pipeline, with predefined people whose roles the API enforces, a guided tour, a fresh start and exit. See [DEMO_GUIDE.md](DEMO_GUIDE.md). Deployment is prepared ([DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) section 9, [AWS_DEPLOYMENT_PLAN.md](AWS_DEPLOYMENT_PLAN.md)) and **not executed**.
+
+**Verification** (commands and counts in [PHASE5_TEST_REPORT.md](PHASE5_TEST_REPORT.md) section 11), all local, on commit `2277226`:
+- backend 243 + 320 tests passed, SpotBugs 0;
+- console 22 unit tests passed, build compiled;
+- browser 54 passed, 2 skipped by design;
+- a demo-profile rehearsal passed the 6 public-demonstration browser tests.
+
+**Criteria (thresholds unchanged):**
+
+| Criterion | Status | Note |
+|---|---|---|
+| P5-AC-01 | **BLOCKED (CI not read)** | Everything the criterion names passes locally. The branch has been pushed; the CI result could not be read from this machine (private repository, no authenticated GitHub client). It becomes PASS only when an actual CI run is confirmed green |
+| P5-AC-02 | **NOT RUN** | Needs a configured live provider, credentials supplied through a secret store, and an approved spend limit. Stub half: 66 of 66 non-compliant statements rejected |
+| P5-AC-03 | **PASS (local)** | |
+| P5-AC-04 | **PASS (local)** | Wall clock with a slow stub; not a live provider |
+| P5-AC-05 | **PASS (local)** | |
+| P5-AC-06 | **PASS (local)** | Documented limit: names never recorded in the organisation's data are not recognised |
+| P5-AC-07 | **PASS (local)** | |
+| P5-AC-08 | **NOT RUN** | No reviewers yet; instructions in [evaluation/P5-AC-08_REVIEWER_INSTRUCTIONS.md](evaluation/P5-AC-08_REVIEWER_INSTRUCTIONS.md); the pooled measurement still needs ratification |
+
+**Exit gate not met:** P5-AC-01 (CI), 02 and 08 are open; no recorded demonstration; no product-owner approval. Not production-ready.
 
 ## A. Post-audit engineering (2026-11-17): current status
 
