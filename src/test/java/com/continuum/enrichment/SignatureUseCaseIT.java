@@ -18,6 +18,7 @@ import com.continuum.investigation.app.VerificationService;
 import com.continuum.memory.domain.Basis;
 import com.continuum.platform.actor.ActorType;
 import com.continuum.platform.actor.CommandContext;
+import com.continuum.platform.audit.AuditOutcome;
 import com.continuum.platform.audit.AuditRecordView;
 import com.continuum.platform.error.AuthorisationDeniedException;
 import com.continuum.platform.error.ConflictException;
@@ -137,6 +138,10 @@ class SignatureUseCaseIT extends EnrichmentScenario {
     var trace = enrichments.trace(analyst, enrichment.enrichmentId());
     Set<String> aliases = new HashSet<>();
     trace.aliasMap().propertyNames().forEach(aliases::add);
+    // Not vacuous: there are statements, at least one is a cited claim, and the alias map is real.
+    assertThat(enrichment.content().path("statements").size()).isPositive();
+    assertThat(enrichment.content().path("statements").toString()).contains("\"CLAIM\"");
+    assertThat(aliases).isNotEmpty();
     for (JsonNode s : enrichment.content().path("statements")) {
       assertThat(IndependentCitationCheck.compliant("CONSEQUENCE_ANALYSIS", s, aliases)).isTrue();
     }
@@ -268,16 +273,39 @@ class SignatureUseCaseIT extends EnrichmentScenario {
     // ---------------------------------------------------------------- AC-10: every step
     // attributable
     List<AuditRecordView> full = auditRecords(admin);
+    // Every transition of AC-01 to AC-09 has its own audited command.
     assertThat(full.stream().map(AuditRecordView::commandType))
         .contains(
+            "integration.event.ingest",
+            "integration.event.normalise",
             "investigation.create",
+            "investigation.start",
+            "investigation.action.request",
+            "investigation.verification.define",
+            "investigation.action.start",
             "investigation.action.claim",
             "investigation.verification.run.system",
             "investigation.close",
             "enrichment.finding.trigger",
             "enrichment.invoke.prepare",
             "enrichment.invoke.complete");
+    // Both claims, both read-backs (the failed one and the verified one) and the refused early
+    // closure are each recorded.
+    assertThat(full.stream().filter(r -> r.commandType().equals("investigation.action.claim")))
+        .hasSize(2);
+    assertThat(
+            full.stream()
+                .filter(r -> r.commandType().equals("investigation.verification.run.system")))
+        .hasSizeGreaterThanOrEqualTo(2);
+    assertThat(
+            full.stream()
+                .filter(r -> r.commandType().equals("investigation.close"))
+                .map(AuditRecordView::outcome))
+        .contains(AuditOutcome.REJECTED, AuditOutcome.SUCCESS);
+    // Each is attributable to a person or a named system process.
     assertThat(full).allSatisfy(r -> assertThat(r.actorId()).isNotNull());
+    assertThat(full)
+        .allSatisfy(r -> assertThat(r.actorType()).isIn(ActorType.HUMAN, ActorType.SYSTEM));
     assertThat(
             full.stream()
                 .filter(r -> r.commandType().startsWith("enrichment.invoke"))

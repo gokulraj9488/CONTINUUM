@@ -16,7 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 /**
  * P5-AC-03, behaviour half: enrichment never alters severity or state. The model is made to return
  * every kind of output, including hostile ones (an injected instruction, schema-invalid output,
- * foreign and uncited citations), for a finding and for an investigation in progress. Afterwards
+ * foreign and uncited citations), for every capability (consequence analysis, similar cases and
+ * scope suggestions of a finding; the draft narrative of an investigation in progress). Afterwards
  * the finding versions and severities, the investigation, its actions, approvals, verification
  * results and outcomes, and every memory fact and entity are exactly as before, and no row outside
  * the enrichment schema names the AI actor as its author.
@@ -137,12 +138,16 @@ class EnrichmentNeverChangesStateIT extends EnrichmentScenario {
             Fault.MALFORMED_JSON,
             Fault.ONLY_INVALID_CLAIMS,
             Fault.NONE)) {
-      stubA().script(f);
-      stubB.script(f);
-      enrichments.request(
-          w.analyst(),
-          new EnrichmentService.RequestCommand("FINDING", w.findingId(), "CONSEQUENCE_ANALYSIS"));
-      drainAll();
+      // All four capabilities (post-audit: the test covered two).
+      for (String capability :
+          List.of("CONSEQUENCE_ANALYSIS", "SIMILAR_CASES", "SCOPE_SUGGESTION")) {
+        stubA().script(f);
+        stubB.script(f);
+        enrichments.request(
+            w.analyst(),
+            new EnrichmentService.RequestCommand("FINDING", w.findingId(), capability));
+        drainAll();
+      }
       stubA().script(f);
       stubB.script(f);
       enrichments.request(
@@ -152,7 +157,8 @@ class EnrichmentNeverChangesStateIT extends EnrichmentScenario {
       drainAll();
     }
 
-    assertThat(stubA().callCount() + stubB.callCount()).isGreaterThan(callsBefore + 9);
+    // Similar cases without a precedent completes without a model call, so three capabilities call.
+    assertThat(stubA().callCount() + stubB.callCount()).isGreaterThan(callsBefore + 3 * 9 - 1);
     assertThat(snapshot(w, inv.investigationId())).isEqualTo(before);
     assertThat(rowsAuthoredBy(w, aiActor(w.tenant()))).isEmpty();
     assertThat(audit.verify(w.admin()).valid()).isTrue();
