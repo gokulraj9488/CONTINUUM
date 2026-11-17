@@ -5,11 +5,56 @@
 | Phase | Phase 5: AI Enrichment and Complete Product Demonstration |
 | Branch | `phase5-ai-intelligence` (starting point: tag `phase4-complete`, `764cd45`) |
 | Verified code commit | `78cdbdc` (every file under `src/`, `console/`, `pom.xml` and `ops/` is identical in the documentation commit that follows it) |
-| **Proposed disposition** | **PHASE 5 IMPLEMENTED. P5-AC-01, 03, 04, 05, 06 and 07 PASS with executed evidence; P5-AC-02 NOT RUN; P5-AC-08 HUMAN VERIFICATION PENDING. ACCEPTANCE AWAITS THE PRODUCT OWNER** |
+| **Proposed disposition** | **Superseded by section A (post-audit, 2026-11-17).** P5-AC-03, 05, 06, 07 PASS locally; P5-AC-04 PASS locally (wall clock, after the outbox-lane fix); P5-AC-01 BLOCKED (no CI run); P5-AC-02 NOT RUN; P5-AC-08 NOT RUN. The exit gate is not met. Acceptance awaits the product owner |
 | **Status** | **Presented for decision.** Nothing has been merged, tagged or pushed. No live provider was called, no human rated an enrichment, no independent security review was held, and none of these is claimed |
 | Criteria | [PHASE5_ACCEPTANCE_MATRIX.md](PHASE5_ACCEPTANCE_MATRIX.md), copied verbatim from the roadmap. **No criterion or threshold was changed** |
 | Evidence | [PHASE5_TEST_REPORT.md](PHASE5_TEST_REPORT.md) (every executed run and its numbers), [PHASE5_EVALUATION_REPORT.md](PHASE5_EVALUATION_REPORT.md), [PHASE5_SECURITY_REVIEW.md](PHASE5_SECURITY_REVIEW.md), [PHASE5_RELEASE_NOTES.md](PHASE5_RELEASE_NOTES.md), [demo/SIGNATURE_DEMONSTRATION.md](demo/SIGNATURE_DEMONSTRATION.md) |
 | Not claimed | Production readiness. Any model's quality (no live run). Usefulness to analysts (no rating session). Independent usability validation (P4-AC-09 remains waived). An executed CI run (the workflow is written; the branch is not pushed) |
+
+## A. Post-audit engineering (2026-11-17): current status
+
+The release-readiness audit of 2026-11-17 (HEAD `0d1e486`) withdrew the PASS of P5-AC-04, judged P5-AC-01 BLOCKED, and confirmed four defects. This section records what was done on top of `0d1e486` and the status of every criterion now. **Sections 2 and 6 below are the original record of 2026-11-16 and are superseded where they differ.** No threshold was changed.
+
+### A.1 Confirmed defects fixed
+
+| Defect (audit) | Fix | Evidence |
+|---|---|---|
+| AI provider calls shared the outbox worker with rule evaluation; a slow provider delayed finding creation | Outbox lanes (ADR-023): AI and webhook calls on an external lane with its own threads, slots and per-tenant share | `OutboxLaneIsolationIT`: a provider that really sleeps 12 s per call; 5 findings created in 1.4 to 1.6 s with no enrichment finished; one model call and one enrichment per finding; wall-clock termination-to-enrichment p95 49.2 s (6 findings, stub) |
+| Stored independence rule never applied; the claimant check of a person-run read-back untested | SEC-50 is the floor under every rule; SOURCE_NOT_CLAIMANT refuses claimant-registered evidence; SOURCE_IS_SYSTEM_OF_RECORD accepts read-back only | `VerificationIndependenceIT` (6 tests) |
+| A draft narrative of hypotheses only was accepted; "Use as draft" dropped the labels | A narrative needs a valid cited claim; the draft keeps "[Supported] ... (cites ...)" and "[Hypothesis, not established]" and a provenance header | `DraftNarrativeIntegrityIT` (4), `narrative-draft.test.ts` (3), browser test 07 |
+| Other people's names in free-text titles reached the provider and were stored | Directory pass: every name, e-mail and identifier held in the tenant's memory is redacted from all text; every string value is scrubbed | `TextScrubberTest` (7), `FreeTextPrivacyIT` (2), `ContextPackagePrivacyIT` (2) |
+
+### A.2 Reviewer findings (each investigated before fixing)
+
+| Finding | Result | Fix and test |
+|---|---|---|
+| D2 request stuck after its outbox event is DEAD | Reproduced (no code closed it) | `OutboxHandler.onDead`; request FAILED (`DELIVERY_FAILED`); `OutboxLaneIsolationIT` |
+| D5 feedback correction text not erasable | Reproduced (append-only, untouched by erasure) | V024 and `FeedbackErasure`; `FreeTextPrivacyIT` |
+| D6 no deadline on the response body | Reproduced: a 4 s stall held a 1 s timeout for 4 s | Watchdog on the body read; `ProviderAdaptersTest` |
+| D7 one tenant's error opened the circuit for all; a budget refusal closed a half-open circuit | Confirmed in code | Only AUTH and MODEL_NOT_FOUND are provider-wide; `release` for budget refusals; `CircuitBreakersTest` |
+| D8 cost under-counted without reported usage | Confirmed (one output token charged) | Charged at the full reservation; `BudgetIT` with the new `NO_USAGE` stub fault |
+| D9 a comparison could present the subject as its own precedent | Confirmed in the validator | Subject alias excluded; `CitationValidatorTest` |
+| D11 precedents not time-bounded | Confirmed | Only findings recorded before the subject; code change |
+| D12 concurrent scope edits overwrote each other | Reproduced | Optional `expectedVersion`, `detailsVersion`; `DETAILS_VERSION_CONFLICT`; `SignatureCriteriaEvidenceIT` |
+
+### A.3 Acceptance criteria now
+
+| Criterion | Original threshold (unchanged) | Status | Evidence | Remaining |
+|---|---|---|---|---|
+| P5-AC-01 | All twelve signature-use-case criteria pass in CI with synthetic connectors and the stub provider | **BLOCKED** | Locally: `SignatureUseCaseIT` (AC-03 and AC-10 assertions strengthened) and `SignatureCriteriaEvidenceIT` (AC-02 wall-clock latency p95 338 ms over 30 events; AC-11 with the rule able to fire; AC-12 across 14 refused writes; recurrence; stale-pending) pass | A CI run (needs permission to push) |
+| P5-AC-02 | With a live provider, at least 95% of statements cite valid in-context IDs or are labelled hypothesis; uncited non-hypothesis statements rejected 100% of the time | **NOT RUN** | Stub only: `CitationRejectionCompletenessIT`, 66 of 66 non-compliant statements kept out of storage | A live-provider run over at least 200 findings: keys and a spend approval |
+| P5-AC-03 | Enrichment never alters severity or state; impossible by construction and policy-denied | **PASS (local)** | ArchUnit (44 rules), `AiActorPolicyIT`, `EnrichmentNeverChangesStateIT` now covering all four capabilities | Enforcement is in the application, not the database |
+| P5-AC-04 | Finding-to-enrichment p95 < 10 min; finding creation never blocked by provider outage | **PASS (local)** | Wall clock: `OutboxLaneIsolationIT` (p95 49.2 s, real 12 s provider delay, findings not blocked); simulated-clock profiles F1 and F2: `EnrichmentLatencyFaultIT` | Stub with a real delay, not a live provider; not run in CI |
+| P5-AC-05 | Switching provider per tenant needs no code change and is audited | **PASS (local)** | `ProviderSwitchIT`, browser test 07 | |
+| P5-AC-06 | No raw payloads; tenant PII redaction policy respected | **PASS (local)** | `ContextPackagePrivacyIT`, `FreeTextPrivacyIT`, `TextScrubberTest` | Names the tenant never recorded are not recognised (documented) |
+| P5-AC-07 | Budget exhaustion degrades gracefully with a visible notice | **PASS (local)** | `BudgetIT` (7), `BudgetConcurrencyIT` (12 concurrent reservations for 5 slots: exactly 5 granted), browser test 07 | |
+| P5-AC-08 | Internal reviewers rate at least 70% of consequence analyses "useful and correct" | **NOT RUN** | No ratings exist | At least two real reviewers; ratification of the pooled-score definition (D5-08) |
+
+**Exit gate:** "All P5-AC pass; demo of the full signature use case recorded; approval to proceed." **Not met:** P5-AC-01, 02 and 08 are open, no demonstration recording exists, and the product owner has not approved.
+
+### A.4 Verification of this pass
+
+Commands, exit codes and counts are in [PHASE5_TEST_REPORT.md](PHASE5_TEST_REPORT.md) section 10.
 
 ## 0. What a person can do with it
 

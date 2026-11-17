@@ -134,3 +134,40 @@ A cosmetic change followed run 3 (governance records shown by their recorded nam
 - The GitHub Actions workflow is written, not executed (the branch is not pushed).
 - Performance under many tenants, multi-instance circuit-breaker state and retention purge are out of scope (as recorded in the security review).
 - One machine, one tenant at a time in most tests; no penetration test of the new endpoints beyond the contract, authorisation and cross-tenant cases.
+
+## 10. Post-audit verification (2026-11-17)
+
+Run sequentially on the same developer machine, on the post-audit commits (`edf4f6a` to `b987989`). Final tree: `b987989`.
+
+| Check | Command | Exit | Result |
+|---|---|---|---|
+| Backend regression | `mvn -B -o clean verify` | 0 | 241 unit and architecture tests and 317 integration tests: 0 failed, 0 errors, 0 skipped. Spotless 330 files clean; SpotBugs 0. 22:15 min. The run before it (same tree minus the last commit) had 558 of 558 tests passing and stopped on one SpotBugs finding in the new claim query, fixed in `b987989` |
+| Console | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` | 0 each | 4 files, 20 tests passed; production build compiled |
+| Browser suite | `CONSOLE_URL=http://localhost:3100 npx playwright test --reporter=line`, against a freshly started environment and the refined console | 0 | 48 passed, 1 skipped (`screens.spec.ts`, by design), 2.9 min. A first run had 3 failures, caused by a renamed state label and one wrong test assumption; both were corrected before this run |
+| Screenshots | `SCREENS=1 npx playwright test e2e/screens.spec.ts` | 0 | 17 before and 17 after, in `docs/ui/screens/` |
+
+New tests in this pass:
+- `OutboxLaneIsolationIT` (3)
+- `VerificationIndependenceIT` (6)
+- `DraftNarrativeIntegrityIT` (4)
+- `FreeTextPrivacyIT` (2)
+- `TextScrubberTest` (7)
+- `SignatureCriteriaEvidenceIT` (6)
+- `BudgetConcurrencyIT` (1)
+- `CitationRejectionCompletenessIT` (1)
+- New cases in `BudgetIT`, `CircuitBreakersTest`, `CitationValidatorTest` and `ProviderAdaptersTest`
+- `narrative-draft.test.ts` (3)
+
+Evidence files written by the tests (under `target/evidence/`):
+- `p5-ac-04-wallclock.json`: 5 later findings created in about 1.6 s while every provider call slept 12 s; termination-to-enrichment p95 49.2 s over 6 findings.
+- `ac-02-event-to-finding.json`: p50 288 ms, p95 338 ms, max 386 ms over 30 events.
+- `p5-ac-02-rejection.json`: 290 statements, 66 non-compliant, 0 stored.
+
+These are single-machine, stub-provider measurements, not pilot-scale or live-provider measurements.
+
+Not run in this pass:
+- The evaluation harness (`-Pevaluation`, about 106 minutes on this machine). Its last run (`20261116T194304-stub-a`, on `0d1e486`) predates three behaviour changes that affect its metrics (draft narratives need a claim, free-text redaction, cost without usage), so its numbers must not be cited for the new commits until it is run again.
+- CI.
+- Any live provider.
+- A dependency vulnerability scan (offline machine).
+
