@@ -33,7 +33,7 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
     }
   }
   const session = await resolveSession(request.cookies.get(COOKIE)?.value);
-  if (!session) {
+  if (!session || !session.token) {
     return problem(401, "NOT_SIGNED_IN", "Sign in to continue");
   }
 
@@ -43,9 +43,9 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
     headers: {
       Authorization: `Bearer ${session.token}`,
       Accept: "application/json",
-      ...(method === "POST" ? { "Content-Type": "application/json" } : {}),
+      ...(method === "POST" || method === "PUT" ? { "Content-Type": "application/json" } : {}),
     },
-    body: method === "POST" ? await request.text() : undefined,
+    body: method === "POST" || method === "PUT" ? await request.text() : undefined,
     signal: AbortSignal.timeout(30_000),
     cache: "no-store",
   };
@@ -66,3 +66,4 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
 
 export const GET = forward;
 export const POST = forward;
+export const PUT = forward;

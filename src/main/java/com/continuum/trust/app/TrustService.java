@@ -87,10 +87,10 @@ public class TrustService {
       String subjectType,
       String subjectId,
       JsonNode recommendation,
-      JsonNode evidenceRefs,
+      List<JsonNode> evidenceRefs,
       JsonNode context,
       JsonNode model,
-      JsonNode rules,
+      List<JsonNode> rules,
       Integer policyVersion,
       UUID reviewerId,
       String disposition,
@@ -484,10 +484,10 @@ public class TrustService {
         d.subjectType(),
         d.subjectId(),
         json.readTree(d.recommendation()),
-        json.readTree(d.evidenceRefs()),
+        elements(d.evidenceRefs()),
         json.readTree(d.context()),
         d.model() == null ? null : json.readTree(d.model()),
-        json.readTree(d.rules()),
+        elements(d.rules()),
         d.policyVersion(),
         d.reviewerId(),
         d.disposition(),
@@ -498,6 +498,14 @@ public class TrustService {
   }
 
   // ------------------------------------------------------------------------------- helpers
+
+  private List<JsonNode> elements(String jsonArray) {
+    List<JsonNode> out = new ArrayList<>();
+    for (JsonNode n : json.readTree(jsonArray)) {
+      out.add(n);
+    }
+    return out;
+  }
 
   static boolean verifyEcdsa(byte[] spki, byte[] digest, byte[] der) {
     try {

@@ -56,6 +56,20 @@ class IdentityIT extends IntegrationFlowTest {
 
   @Autowired IdentityMail mail;
   @Autowired AccessTokenService accessTokens;
+  @Autowired AccountService accounts;
+  @Autowired com.continuum.platform.identity.internal.IdentityRepository identities;
+
+  /**
+   * The bootstrap creates the first administrator only in an empty database; integration tests
+   * share one database, so the administrator is created here when another test class ran first.
+   */
+  @org.junit.jupiter.api.BeforeEach
+  void administratorExists() {
+    if (identities.userByEmail(ADMIN_EMAIL).isEmpty()) {
+      var id = accounts.createVerifiedAccount(ADMIN_EMAIL, ADMIN_PASSWORD, "Platform Admin", true);
+      identities.setMfaRequired(id, true);
+    }
+  }
 
   // ------------------------------------------------------------------------------- helpers
 

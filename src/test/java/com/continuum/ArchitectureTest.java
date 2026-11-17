@@ -281,12 +281,15 @@ class ArchitectureTest {
           .haveNameNotMatching(".*WebhookHandlers[$]Deliver.*")
           .and()
           .doNotHaveFullyQualifiedName("com.continuum.platform.ai.provider.ModelHttpClient")
+          .and()
+          .doNotHaveFullyQualifiedName("com.continuum.platform.identity.OidcService")
           .should()
           .dependOnClassesThat()
           .resideInAPackage("java.net.http..")
           .because(
-              "SSRF protection: webhook delivery (validated destinations) and the model HTTP client (A6:"
-                  + " one configured host per provider, HTTPS, no redirects) are the only outbound HTTP");
+              "SSRF protection: webhook delivery (validated destinations), the model HTTP client (A6:"
+                  + " one configured host per provider, HTTPS, no redirects) and federated sign-in (issuers"
+                  + " configured by the operator only, HTTPS, no redirects) are the only outbound HTTP");
 
   @ArchTest
   static final ArchRule webhookDeliveryNeverFollowsAnythingButTheValidatedDestination =

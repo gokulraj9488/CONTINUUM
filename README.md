@@ -15,6 +15,14 @@ customer validation has taken place.
 
 **Reviewer demonstration (2026-11-17).** The console opens on a public product introduction, with a self-service interactive demonstration. Each visitor gets an isolated sandbox: a fictional organisation seeded through the real pipeline, predefined people with enforced roles, and a guided tour from the first warning to an independently verified fix and its recurrence. See [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md). Deployment preparation is in [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) section 9 and [docs/AWS_DEPLOYMENT_PLAN.md](docs/AWS_DEPLOYMENT_PLAN.md); **nothing is deployed**.
 
+**Product evolution (2026-11-18).** CONTINUUM now has its own accounts, authenticator MFA, single sign-on (OpenID
+Connect), organisations, invitations and product roles (docs/AUTHENTICATION_AND_IDENTITY.md); ECDSA signatures on every
+record that matters and replayable decision records (docs/CRYPTOGRAPHIC_TRUST_ARCHITECTURE.md); OpenAI and Anthropic
+alongside Gemini, Groq and Ollama with organisation-held keys (docs/AI_PROVIDER_ARCHITECTURE.md); and automated
+reviewer-demo delivery from `main` (docs/CICD_ARCHITECTURE.md). The authenticated product is tested in isolated
+environments and **not publicly hosted**; the public site remains the reviewer demonstration
+(docs/ENVIRONMENT_CONFIGURATION.md, docs/PRODUCTION_READINESS.md).
+
 ## Requirements
 
 | Tool | Version | Notes |

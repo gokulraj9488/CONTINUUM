@@ -63,6 +63,14 @@ public class EvidenceController {
             r.subjectEntityId()));
   }
 
+  @GetMapping
+  @Operation(operationId = "listEvidence", summary = "The organisation's evidence, newest first")
+  public java.util.List<EvidenceView> list(
+      CommandContext ctx,
+      @org.springframework.web.bind.annotation.RequestParam(defaultValue = "100") int limit) {
+    return evidence.list(ctx, limit);
+  }
+
   @GetMapping("/{id}")
   @Operation(operationId = "getEvidence", summary = "Read evidence metadata")
   public EvidenceView get(CommandContext ctx, @PathVariable UUID id) {

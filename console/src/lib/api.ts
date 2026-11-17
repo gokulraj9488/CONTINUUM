@@ -26,7 +26,7 @@ export function leave(to: string): void {
   window.location.assign(to);
 }
 
-type Options = { method?: "GET" | "POST"; body?: unknown; signal?: AbortSignal };
+type Options = { method?: "GET" | "POST" | "PUT"; body?: unknown; signal?: AbortSignal };
 
 /** One call to the CONTINUUM REST API through the console's proxy. `path` starts after /api/v1. */
 export async function api<T>(path: string, opts: Options = {}): Promise<T> {
@@ -37,11 +37,11 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
       method,
       headers: {
         Accept: "application/json",
-        ...(method === "POST"
+        ...(method === "POST" || method === "PUT"
           ? { "Content-Type": "application/json", "X-Continuum-Console": "1" }
           : {}),
       },
-      body: method === "POST" ? JSON.stringify(opts.body ?? {}) : undefined,
+      body: method === "POST" || method === "PUT" ? JSON.stringify(opts.body ?? {}) : undefined,
       signal: opts.signal,
       cache: "no-store",
     });

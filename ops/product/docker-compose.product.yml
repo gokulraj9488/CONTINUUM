@@ -1,0 +1,105 @@
+# CONTINUUM authenticated product: an ISOLATED, THROWAWAY environment (docs/ENVIRONMENT_CONFIGURATION.md).
+# Used by CI to exercise the product end to end. It is not the reviewer demo and is never deployed to the
+# reviewer-demo host: the product is not publicly hosted until its hosting is approved. Secrets come from
+# ops/product/.env (generated per run by generate-product-keys.sh; git-ignored). The console listens on the
+# runner's loopback only; PostgreSQL and the API have no published port.
+name: continuum-product
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_DB: continuum
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d continuum"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  db-roles:
+    image: postgres:16.4-alpine
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      OWNER: ${CONTINUUM_DB_OWNER_PASSWORD:?}
+      APP: ${CONTINUUM_DB_APP_PASSWORD:?}
+      WORKER: ${CONTINUUM_DB_WORKER_PASSWORD:?}
+      PROVISIONER: ${CONTINUUM_DB_PROVISIONER_PASSWORD:?}
+      PAYLOAD: ${CONTINUUM_DB_PAYLOAD_PASSWORD:?}
+      IDENTITY: ${CONTINUUM_DB_IDENTITY_PASSWORD:?}
+    volumes:
+      - ../db/00-roles.sql:/roles.sql:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        sed -e "s/__OWNER_PASSWORD__/$$OWNER/" -e "s/__APP_PASSWORD__/$$APP/" -e "s/__WORKER_PASSWORD__/$$WORKER/"
+        -e "s/__PROVISIONER_PASSWORD__/$$PROVISIONER/" -e "s/__PAYLOAD_PASSWORD__/$$PAYLOAD/"
+        -e "s/__IDENTITY_PASSWORD__/$$IDENTITY/" /roles.sql
+        | psql -h postgres -U postgres -d continuum -v ON_ERROR_STOP=1 -q
+    networks: [internal]
+    restart: "no"
+
+  api:
+    image: continuum-api:${CONTINUUM_VERSION:-local}
+    depends_on:
+      db-roles: { condition: service_completed_successfully }
+    environment:
+      SPRING_PROFILES_ACTIVE: product
+      CONTINUUM_DB_URL: jdbc:postgresql://postgres:5432/continuum
+      CONTINUUM_DB_OWNER_PASSWORD: ${CONTINUUM_DB_OWNER_PASSWORD:?}
+      CONTINUUM_DB_APP_PASSWORD: ${CONTINUUM_DB_APP_PASSWORD:?}
+      CONTINUUM_DB_WORKER_PASSWORD: ${CONTINUUM_DB_WORKER_PASSWORD:?}
+      CONTINUUM_DB_PAYLOAD_PASSWORD: ${CONTINUUM_DB_PAYLOAD_PASSWORD:?}
+      CONTINUUM_DB_PROVISIONER_PASSWORD: ${CONTINUUM_DB_PROVISIONER_PASSWORD:?}
+      CONTINUUM_DB_IDENTITY_PASSWORD: ${CONTINUUM_DB_IDENTITY_PASSWORD:?}
+      CONTINUUM_PUBLIC_BASE_URL: ${CONTINUUM_PUBLIC_BASE_URL:-http://127.0.0.1:3200}
+      CONTINUUM_IDENTITY_BOOTSTRAP_EMAIL: ${PRODUCT_ADMIN_EMAIL:?}
+      CONTINUUM_SECRETS_REFS_PAYLOADKEY_0_VERSION: "1"
+      CONTINUUM_SECRETS_REFS_PAYLOADKEY_0_VALUE: ${CONTINUUM_PAYLOAD_KEY:?}
+      CONTINUUM_SECRETS_REFS_TRUSTSIGNING_0_VERSION: "1"
+      CONTINUUM_SECRETS_REFS_TRUSTSIGNING_0_VALUE: ${CONTINUUM_TRUST_SIGNING_KEY:?}
+      CONTINUUM_SECRETS_REFS_IDENTITYTOKEN_0_VERSION: "1"
+      CONTINUUM_SECRETS_REFS_IDENTITYTOKEN_0_VALUE: ${CONTINUUM_IDENTITY_TOKEN_KEY:?}
+      CONTINUUM_SECRETS_REFS_IDENTITYMFA_0_VERSION: "1"
+      CONTINUUM_SECRETS_REFS_IDENTITYMFA_0_VALUE: ${CONTINUUM_IDENTITY_MFA_KEY:?}
+      CONTINUUM_SECRETS_REFS_IDENTITYCONSOLE_0_VERSION: "1"
+      CONTINUUM_SECRETS_REFS_IDENTITYCONSOLE_0_VALUE: ${CONTINUUM_IDENTITY_CONSOLE_KEY_B64:?}
+      CONTINUUM_SECRETS_REFS_BOOTSTRAPADMIN_0_VERSION: "1"
+      CONTINUUM_SECRETS_REFS_BOOTSTRAPADMIN_0_VALUE: ${PRODUCT_ADMIN_PASSWORD_B64:?}
+      CONTINUUM_SECRETS_REFS_AICREDENTIAL_0_VERSION: "1"
+      CONTINUUM_SECRETS_REFS_AICREDENTIAL_0_VALUE: ${CONTINUUM_AI_CREDENTIAL_KEY:?}
+      # The isolated test environment uses the deterministic test model only (no provider key, no cost).
+      CONTINUUM_AI_STUB_ENABLED: "true"
+      CONTINUUM_AI_CATALOGUE_0_KEY: stub-a
+      CONTINUUM_AI_CATALOGUE_0_PROVIDER: stub
+      CONTINUUM_AI_CATALOGUE_0_MODEL_ID: stub-model-1
+      CONTINUUM_AI_CATALOGUE_0_STATUS: APPROVED
+      CONTINUUM_AI_CATALOGUE_0_APPROVED_BY_RUN: isolated-test-environment
+      JAVA_TOOL_OPTIONS: -Xmx768m
+    networks: [internal]
+
+  console:
+    image: continuum-console:${CONTINUUM_VERSION:-local}
+    depends_on: [api]
+    environment:
+      CONSOLE_API_BASE_URL: http://api:8080
+      CONSOLE_SESSION_SECRET: ${CONSOLE_SESSION_SECRET:?}
+      CONSOLE_PERSONAS_FILE: /nonexistent
+      CONSOLE_PUBLIC_DEMO: "off"
+      CONSOLE_PRODUCT: "on"
+      CONSOLE_IDENTITY_KEY: ${CONTINUUM_IDENTITY_CONSOLE_KEY:?}
+    ports:
+      - "127.0.0.1:3200:3100"
+    networks: [internal]
+
+networks:
+  internal: {}
+
+volumes:
+  pgdata: {}

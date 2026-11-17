@@ -74,7 +74,7 @@ final class GeminiModelProvider implements ModelProvider {
       throw new ProviderFailure(
           ProviderFailure.Kind.PERMANENT, "MODEL_ID_INVALID", ProviderFailure.Billing.NOT_BILLED);
     }
-    String key = ProviderKeys.key(secrets, keyRef);
+    String key = ProviderKeys.key(secrets, keyRef, id());
     ObjectNode body = json.createObjectNode();
     body.putObject("systemInstruction")
         .putArray("parts")

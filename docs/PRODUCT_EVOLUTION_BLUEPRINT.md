@@ -1,5 +1,14 @@
 # CONTINUUM: product evolution blueprint (Prompt 1 of 2)
 
+> **Implementation status (Prompt 2, 2026-11-18).** Owner decisions: hosting of the authenticated product deferred
+> (Q1: not hosted); the reviewer demo deploys automatically from `main`. Implemented as designed: D1 (fast-forward of
+> `main`), D2, D3, D4, D5, D6, D7, D8, D10, D11 (workflows and host scripts; deployment pending external AWS setup),
+> D12, D14. Changed during implementation: the AI model catalogue stays operator configuration (not a database table);
+> AI credentials are append-only events (V028) instead of a mutable table; signing is requested by database triggers;
+> connector credentials (V029) and the three new AI capabilities of D9 were **not** implemented. Actual behaviour is
+> described in AUTHENTICATION_AND_IDENTITY.md, CRYPTOGRAPHIC_TRUST_ARCHITECTURE.md, AI_PROVIDER_ARCHITECTURE.md,
+> CICD_ARCHITECTURE.md and PRODUCTION_READINESS.md; this document remains the plan of record.
+
 | Item | Value |
 |---|---|
 | Date | 2026-11-18 |

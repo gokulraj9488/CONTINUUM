@@ -29,13 +29,20 @@ public record AiProperties(
     @DefaultValue("20s") Duration leaseMargin,
     @DefaultValue Circuit circuit,
     @DefaultValue("false") boolean allowCandidateModels,
-    @DefaultValue("false") boolean freeTextInclusionPermitted) {
+    @DefaultValue("false") boolean freeTextInclusionPermitted,
+    /**
+     * Whether organisations may store their own provider API keys (sealed at rest). Off in the
+     * public demonstration; on in the product.
+     */
+    @DefaultValue("false") boolean tenantCredentials) {
 
   public record Providers(
       @DefaultValue Gemini gemini,
       @DefaultValue Hosted groq,
       @DefaultValue Local ollama,
-      @DefaultValue Stub stub) {}
+      @DefaultValue Stub stub,
+      @DefaultValue Hosted openai,
+      @DefaultValue Hosted anthropic) {}
 
   /**
    * Gemini through the Developer API. {@code disableRequestLogging} sends {@code store: false} so

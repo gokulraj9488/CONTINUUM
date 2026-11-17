@@ -40,6 +40,19 @@ public final class ModelProviders {
           new GroqModelProvider(
               ModelHttpClient.hosted(p.groq().baseUrl()), secrets, p.groq().keyRef(), json));
     }
+    if (p.openai().configured()) {
+      register(
+          new OpenAiModelProvider(
+              ModelHttpClient.hosted(p.openai().baseUrl()), secrets, p.openai().keyRef(), json));
+    }
+    if (p.anthropic().configured()) {
+      register(
+          new AnthropicModelProvider(
+              ModelHttpClient.hosted(p.anthropic().baseUrl()),
+              secrets,
+              p.anthropic().keyRef(),
+              json));
+    }
     if (p.ollama().configured()) {
       register(new OllamaModelProvider(ModelHttpClient.local(p.ollama().baseUrl()), json));
     }

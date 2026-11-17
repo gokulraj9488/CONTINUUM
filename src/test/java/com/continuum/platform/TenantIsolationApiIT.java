@@ -1405,6 +1405,157 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
           assertThat(r.body()).doesNotContain(aInvestigationId);
           return null;
         });
+    // ---- Product evolution: trust, AI providers, evidence and recommendation lists. Organisation
+    // B
+    // never sees, verifies or replays organisation A's records.
+    c.put(
+        "GET /api/v1/trust/signatures",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/trust/signatures?limit=500");
+          assertThat(r.status()).isEqualTo(200);
+          for (var s : api.get(aAdmin, "/api/v1/trust/signatures?limit=500").list()) {
+            assertThat(r.body()).doesNotContain((String) s.get("recordId"));
+          }
+          return null;
+        });
+    c.put(
+        "GET /api/v1/trust/summary",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/trust/summary");
+          assertThat(r.status()).isEqualTo(200);
+          long total =
+              MAPPER.readTree(r.body()).get("signedRecords").properties().stream()
+                  .mapToLong(e -> e.getValue().asLong())
+                  .sum();
+          assertThat(total)
+              .as("B's counts are B's own signatures only")
+              .isEqualTo(api.get(bAdmin, "/api/v1/trust/signatures?limit=500").list().size());
+          return null;
+        });
+    c.put(
+        "POST /api/v1/trust/verify",
+        () -> {
+          var aSigs = api.get(aAdmin, "/api/v1/trust/signatures?limit=1").list();
+          String type =
+              aSigs.isEmpty() ? "investigation.outcome" : (String) aSigs.get(0).get("recordType");
+          String id = aSigs.isEmpty() ? aInvestigationId : (String) aSigs.get(0).get("recordId");
+          Response r =
+              api.post(bAdmin, "/api/v1/trust/verify", Map.of("recordType", type, "recordId", id));
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.map().get("status")).isEqualTo("RECORD_MISSING");
+          return null;
+        });
+    c.put(
+        "GET /api/v1/trust/decisions",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/trust/decisions?limit=500");
+          assertThat(r.status()).isEqualTo(200);
+          for (var d : api.get(aAdmin, "/api/v1/trust/decisions?limit=500").list()) {
+            assertThat(r.body()).doesNotContain((String) d.get("decisionId"));
+          }
+          return null;
+        });
+    c.put(
+        "GET /api/v1/trust/decisions/{id}",
+        () -> {
+          var aDecisions = api.get(aAdmin, "/api/v1/trust/decisions?limit=1").list();
+          String id =
+              aDecisions.isEmpty()
+                  ? java.util.UUID.randomUUID().toString()
+                  : (String) aDecisions.get(0).get("decisionId");
+          assertThat(api.get(bAdmin, "/api/v1/trust/decisions/" + id).status()).isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/trust/decisions/{id}/replay",
+        () -> {
+          var aDecisions = api.get(aAdmin, "/api/v1/trust/decisions?limit=1").list();
+          String id =
+              aDecisions.isEmpty()
+                  ? java.util.UUID.randomUUID().toString()
+                  : (String) aDecisions.get(0).get("decisionId");
+          assertThat(
+                  api.post(bAdmin, "/api/v1/trust/decisions/" + id + "/replay", Map.of()).status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/trust/public-keys",
+        () -> {
+          // Platform-wide public keys by design: identical for every organisation, and secret-free.
+          assertThat(api.get(bAdmin, "/api/v1/trust/public-keys").body())
+              .isEqualTo(api.get(aAdmin, "/api/v1/trust/public-keys").body())
+              .doesNotContain("PRIVATE");
+          return null;
+        });
+    c.put(
+        "GET /api/v1/ai/providers",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/ai/providers");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.list())
+              .allSatisfy(p -> assertThat(p.get("tenantCredential")).isEqualTo(false));
+          return null;
+        });
+    c.put(
+        "GET /api/v1/ai/providers/usage",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/ai/providers/usage");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.list()).as("B made no model calls; A's are not shown").isEmpty();
+          return null;
+        });
+    c.put(
+        "PUT /api/v1/ai/providers/{provider}/credential",
+        () -> {
+          assertThat(
+                  api.put(
+                          bAdmin,
+                          "/api/v1/ai/providers/stub/credential",
+                          Map.of("apiKey", "x".repeat(20)))
+                      .status())
+              .isEqualTo(400);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/ai/providers/{provider}/credential/revoke",
+        () -> {
+          assertThat(
+                  api.post(bAdmin, "/api/v1/ai/providers/stub/credential/revoke", Map.of())
+                      .status())
+              .isEqualTo(400);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/ai/providers/{provider}/test",
+        () -> {
+          Response r = api.post(bAdmin, "/api/v1/ai/providers/stub/test", Map.of());
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.map().get("deterministicTestModel")).isEqualTo(true);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/memory/evidence",
+        () -> {
+          Response r = api.get(bAnalyst, "/api/v1/memory/evidence?limit=500");
+          assertThat(r.status()).isEqualTo(200);
+          for (var e : api.get(aAdmin, "/api/v1/memory/evidence?limit=500").list()) {
+            assertThat(r.body()).doesNotContain((String) e.get("evidenceId"));
+          }
+          return null;
+        });
+    c.put(
+        "GET /api/v1/enrichment/recent",
+        () -> {
+          Response r = api.get(bAdmin, "/api/v1/enrichment/recent?limit=500");
+          assertThat(r.status()).isEqualTo(200);
+          var aRecent = api.get(aAdmin, "/api/v1/enrichment/recent?limit=500").list();
+          assertThat(aRecent).as("control: A has AI recommendations").isNotEmpty();
+          for (var e : aRecent) {
+            assertThat(r.body()).doesNotContain((String) e.get("enrichmentId"));
+          }
+          return null;
+        });
     return c;
   }
 

@@ -54,15 +54,20 @@ class TrustIT extends IntegrationFlowTest {
    * The approver decides the sandbox's pending approval (the critical action awaiting approval).
    */
   private void approvePending(Map<String, Object> s) throws Exception {
+    @SuppressWarnings("unchecked")
+    String actorId = (String) ((List<Map<String, Object>>) s.get("personas")).get(0).get("actorId");
     String requestId;
     try (Connection c = TestDatabase.superuserConnection();
         Statement st = c.createStatement()) {
       var rs =
           st.executeQuery(
-              "SELECT r.request_id FROM investigation.approval_request r WHERE NOT EXISTS"
-                  + " (SELECT 1 FROM investigation.approval a WHERE a.tenant_id = r.tenant_id"
-                  + " AND a.request_id = r.request_id) ORDER BY r.requested_at DESC LIMIT 1");
-      assertThat(rs.next()).as("a pending approval request").isTrue();
+              "SELECT r.request_id FROM investigation.approval_request r WHERE r.tenant_id ="
+                  + " (SELECT tenant_id FROM platform.actor WHERE id = '"
+                  + actorId
+                  + "') AND NOT EXISTS (SELECT 1 FROM investigation.approval a"
+                  + " WHERE a.tenant_id = r.tenant_id AND a.request_id = r.request_id)"
+                  + " ORDER BY r.requested_at DESC LIMIT 1");
+      assertThat(rs.next()).as("a pending approval request of this sandbox").isTrue();
       requestId = rs.getString(1);
     }
     String approver = token(s, "approver");

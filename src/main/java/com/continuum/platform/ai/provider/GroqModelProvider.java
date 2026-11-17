@@ -49,7 +49,7 @@ final class GroqModelProvider implements ModelProvider {
 
   @Override
   public ProviderResponse generate(ProviderRequest request) throws ProviderFailure {
-    String key = ProviderKeys.key(secrets, keyRef);
+    String key = ProviderKeys.key(secrets, keyRef, id());
     ObjectNode body = json.createObjectNode();
     body.put("model", request.modelId());
     ArrayNode messages = body.putArray("messages");

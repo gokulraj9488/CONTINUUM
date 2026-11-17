@@ -214,6 +214,17 @@ public class EnrichmentService {
 
   // =================================================================== reads
 
+  /** The organisation's AI recommendations, newest first (at most 500). */
+  public java.util.List<com.continuum.enrichment.persistence.EnrichmentRepository.RecentRow> recent(
+      CommandContext ctx, int limit) {
+    return transactions.executeReadOnly(
+        ctx.tenantId(),
+        () -> {
+          authorisation.require(ctx, Action.ENRICHMENT_READ);
+          return repository.recent(Math.min(Math.max(limit, 1), 500));
+        });
+  }
+
   public EnrichmentList list(CommandContext ctx, String subjectKind, UUID subjectId) {
     String kind = subjectKind(subjectKind);
     return transactions.executeReadOnly(

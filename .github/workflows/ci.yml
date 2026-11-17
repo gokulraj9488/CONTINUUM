@@ -1,14 +1,17 @@
-# CONTINUUM continuous integration (Phase 5, decision D5-10).
+# CONTINUUM continuous integration and reviewer-demo delivery (docs/CICD_ARCHITECTURE.md).
 #
-# Everything here runs with the deterministic in-process stub model: no provider key, no secret of any
-# kind, no network call to a model provider. The backend job is the gate for P5-AC-01, 03, 04, 05, 06
-# and 07 and for the stub half of P5-AC-02 (see docs/PHASE5_ACCEPTANCE_MATRIX.md). Live-provider
-# evaluation (P5-AC-02) is a recorded manual run, never part of CI.
+# Every push and pull request: backend build with all unit, integration and architecture tests (PostgreSQL 16 in
+# Testcontainers, deterministic stub model, no provider key); console checks; both container images built; the
+# public reviewer demonstration started from those images and exercised in a browser; the authenticated product
+# started from the same images in an isolated, throwaway environment and exercised in a browser; the images scanned.
+#
+# Only a push to main whose every job above succeeded deploys, and it deploys exactly that commit (deploy.yml).
+# Pull requests and other branches never deploy.
 name: ci
 
 on:
   push:
-    branches: [main, phase5-ai-intelligence]
+    branches: ["**"]
   pull_request:
 
 permissions:
@@ -18,7 +21,7 @@ jobs:
   backend:
     name: Backend (Java 21, PostgreSQL 16 in Testcontainers, stub model)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,7 +29,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Build, unit tests, integration tests, architecture rules, SpotBugs
+      - name: Build, unit tests, integration tests, migration upgrade test, architecture rules, SpotBugs
         run: mvn -B clean verify
       - name: Keep the test reports and the P5-AC-04 evidence
         if: always()
@@ -58,3 +61,73 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  stacks:
+    name: Images, reviewer demo and isolated product environment (browser tests), image scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CONTINUUM_VERSION: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Build the API and console images (as on the host, one after the other)
+        run: |
+          docker build --build-arg CONTINUUM_REVISION="$GITHUB_SHA" -t continuum-api:ci .
+          docker build --build-arg CONTINUUM_REVISION="$GITHUB_SHA" -t continuum-console:ci console
+      - name: Scan the images (fail on fixable CRITICAL vulnerabilities)
+        run: |
+          for image in continuum-api:ci continuum-console:ci; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.57.0 image \
+              --quiet --exit-code 1 --severity CRITICAL --ignore-unfixed "$image"
+          done
+      - name: Throwaway secrets for this run only
+        run: |
+          sh ops/demo/generate-demo-keys.sh > ops/demo/.env
+          bash ops/deploy/ensure-env.sh ops/demo/.env
+          echo "CONTINUUM_HOST=localhost" >> ops/demo/.env
+          sh ops/product/generate-product-keys.sh > ops/product/.env
+      - name: Browser tooling
+        working-directory: console
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Reviewer demo from the images, and its browser tests
+        run: |
+          docker compose --env-file ops/demo/.env -f ops/demo/docker-compose.demo.yml -f ops/ci/docker-compose.demo-ci.yml up -d --no-build
+          bash ops/ci/wait-healthy.sh continuum-demo-api-1 300 continuum-demo-console-1 120
+          curl -fsS http://127.0.0.1:3100/api/health | grep -q "\"revision\":\"$GITHUB_SHA\""
+          cd console && CONSOLE_URL=http://127.0.0.1:3100 npx playwright test e2e/09-public-demo.spec.ts --reporter=line
+      - name: Reviewer demo logs
+        if: failure()
+        run: docker compose -f ops/demo/docker-compose.demo.yml logs --no-color --tail=200 api console
+      - name: Stop the reviewer demo
+        if: always()
+        run: docker compose --env-file ops/demo/.env -f ops/demo/docker-compose.demo.yml -f ops/ci/docker-compose.demo-ci.yml down -v
+      - name: Isolated product environment from the same images, and its browser tests
+        run: |
+          docker compose --env-file ops/product/.env -f ops/product/docker-compose.product.yml up -d --no-build
+          bash ops/ci/wait-healthy.sh continuum-product-api-1 300 continuum-product-console-1 120
+          cd console && set -a && . ../ops/product/.env && set +a && \
+            CONSOLE_URL=http://127.0.0.1:3200 npx playwright test e2e/20-product.spec.ts --reporter=line
+      - name: Product environment logs
+        if: failure()
+        run: docker compose --env-file ops/product/.env -f ops/product/docker-compose.product.yml logs --no-color --tail=200 api console
+      - name: Destroy the product environment
+        if: always()
+        run: docker compose --env-file ops/product/.env -f ops/product/docker-compose.product.yml down -v
+
+  deploy:
+    name: Deploy the reviewer demo (main only, after every check passed)
+    needs: [backend, console, stacks]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      sha: ${{ github.sha }}

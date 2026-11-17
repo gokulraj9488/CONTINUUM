@@ -71,7 +71,8 @@ public class ModelGateway {
       List<Candidate> candidates,
       int reservedInputTokens,
       int reservedOutputTokens,
-      long reservedCostMicroUsd)
+      long reservedCostMicroUsd,
+      UUID tenantId)
       implements Route {}
 
   public record Skipped(SkipReason reason, List<Candidate> candidates) implements Route {}
@@ -125,6 +126,7 @@ public class ModelGateway {
 
   private final AiProperties properties;
   private final ModelCatalogue catalogue;
+  private final com.continuum.platform.ai.gateway.AiCredentialService credentials;
   private final ModelProviders providers;
   private final BudgetLedger budget;
   private final CircuitBreakers circuits;
@@ -146,7 +148,11 @@ public class ModelGateway {
       ModelProviders providers,
       BudgetLedger budget,
       Clock clock,
-      MeterRegistry meters) {
+      MeterRegistry meters,
+      org.springframework.beans.factory.ObjectProvider<
+              com.continuum.platform.ai.gateway.AiCredentialService>
+          credentials) {
+    this.credentials = credentials.getIfAvailable();
     this.properties = properties;
     this.catalogue = catalogue;
     this.providers = providers;
@@ -242,7 +248,8 @@ public class ModelGateway {
           List.copyOf(candidates),
           inputTokens,
           outputTokens,
-          cost);
+          cost,
+          com.continuum.platform.tenancy.TenantContext.require());
     }
     SkipReason reason =
         residencyOnly && anyResidencyMismatch ? SkipReason.RESIDENCY : SkipReason.NO_ELIGIBLE_MODEL;
@@ -313,7 +320,18 @@ public class ModelGateway {
     Instant started = clock.instant();
     Timer.Sample sample = Timer.start(meters);
     try {
-      ProviderResponse r = provider.generate(request);
+      // The organisation's own key for this provider, if it holds one (decrypted for this call
+      // only).
+      var credential =
+          credentials == null
+              ? java.util.Optional
+                  .<com.continuum.platform.ai.provider.ProviderCallContext.Credential>empty()
+              : credentials.credentialFor(route.tenantId(), route.providerId());
+      ProviderResponse r;
+      try (var scope =
+          com.continuum.platform.ai.provider.ProviderCallContext.open(credential.orElse(null))) {
+        r = provider.generate(request);
+      }
       circuits.success(route.providerId(), clock.instant());
       sample.stop(
           meters.timer(

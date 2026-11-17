@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "2.2",
+  "description": "CONTINUUM reviewer demo: deploy one exact commit of origin/main (fixed commands; the only input is a 40-hex commit).",
+  "parameters": {
+    "commitSha": {
+      "type": "String",
+      "description": "The CI-approved commit to deploy",
+      "allowedPattern": "^[0-9a-f]{40}$"
+    }
+  },
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "deploy",
+      "inputs": {
+        "timeoutSeconds": "3000",
+        "workingDirectory": "/opt/continuum",
+        "runCommand": [
+          "set -euo pipefail",
+          "REPO=/opt/continuum",
+          "OWNER=$(stat -c %U \"$REPO\")",
+          "g() { runuser -u \"$OWNER\" -- git -C \"$REPO\" \"$@\"; }",
+          "g fetch --quiet origin main",
+          "g merge-base --is-ancestor '{{ commitSha }}' origin/main || { echo 'commit is not on origin/main'; exit 65; }",
+          "g checkout --quiet --detach '{{ commitSha }}'",
+          "test \"$(g rev-parse HEAD)\" = '{{ commitSha }}'",
+          "exec bash \"$REPO/ops/deploy/deploy.sh\" '{{ commitSha }}'"
+        ]
+      }
+    }
+  ]
+}

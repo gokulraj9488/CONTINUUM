@@ -75,6 +75,15 @@ public final class TestApi {
     return send(b.GET().build());
   }
 
+  public Response put(String token, String path, Object body) {
+    String json = body instanceof String s ? s : JSON.writeValueAsString(body);
+    return send(
+        request(token, path)
+            .header("Content-Type", "application/json")
+            .PUT(HttpRequest.BodyPublishers.ofString(json))
+            .build());
+  }
+
   public Response put(String token, String path) {
     return send(request(token, path).PUT(HttpRequest.BodyPublishers.noBody()).build());
   }

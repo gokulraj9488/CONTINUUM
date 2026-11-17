@@ -45,6 +45,15 @@ public class EnrichmentController {
     return enrichments.list(ctx, subjectKind, subjectId);
   }
 
+  @GetMapping("/recent")
+  @Operation(
+      operationId = "listRecentEnrichments",
+      summary = "The organisation's AI recommendations, newest first, with model identity")
+  public java.util.List<com.continuum.enrichment.persistence.EnrichmentRepository.RecentRow> recent(
+      CommandContext ctx, @RequestParam(defaultValue = "100") int limit) {
+    return enrichments.recent(ctx, limit);
+  }
+
   @GetMapping("/enrichments/{id}")
   @Operation(
       operationId = "getEnrichment",

@@ -11,6 +11,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const jar = await cookies();
   const session = await resolveSession(jar.get(COOKIE)?.value);
   if (!session) redirect("/login");
+  const stage = session.info.product?.stage;
+  if (stage === "mfa" || stage === "enrol") redirect("/login/mfa");
+  if (stage === "select") redirect("/select");
   return (
     <SessionProvider value={session.info}>
       <Shell>{children}</Shell>

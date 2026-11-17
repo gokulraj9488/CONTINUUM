@@ -37,6 +37,9 @@ public class SigningKeys implements ApplicationRunner {
   private final TrustRepository repository;
   private final RecordSigner signer;
 
+  /** The key ids this process holds private keys for, oldest first (set by register()). */
+  private volatile java.util.List<String> ownKids = java.util.List.of();
+
   @org.springframework.beans.factory.annotation.Autowired
   public SigningKeys(
       TrustProperties properties, TrustRepository repository, SecretProvider secrets) {
@@ -92,10 +95,13 @@ public class SigningKeys implements ApplicationRunner {
       throw new IllegalStateException(
           "No record signing key is configured (continuum.trust." + properties.backend() + ")");
     }
+    java.util.List<String> kids = new java.util.ArrayList<>();
     for (RecordSigner.KeyMaterial m : material) {
       repository.insertKey(kid(m), m.publicKey(), m.backend(), m.keyReference());
+      kids.add(kid(m));
     }
-    String newest = kid(material.get(material.size() - 1));
+    ownKids = java.util.List.copyOf(kids);
+    String newest = kids.get(kids.size() - 1);
     List<KeyRow> keys = repository.keys();
     KeyRow newestRow = keys.stream().filter(k -> k.kid().equals(newest)).findFirst().orElseThrow();
     if (newestRow.status() == null) {
@@ -110,11 +116,19 @@ public class SigningKeys implements ApplicationRunner {
     }
   }
 
-  /** The key to sign with: ACTIVE, of this backend. */
+  /**
+   * The key to sign with: the newest key whose private half this process holds, unless it was
+   * revoked (signing then stops until a new key is configured).
+   */
   public Optional<ActiveKey> active() {
-    return repository.keys().stream()
-        .filter(k -> "ACTIVE".equals(k.status()) && k.backend().equals(signer.backend()))
-        .reduce((a, b) -> b)
+    java.util.List<String> own = ownKids;
+    if (own.isEmpty()) {
+      return Optional.empty();
+    }
+    String newest = own.get(own.size() - 1);
+    return repository
+        .key(newest)
+        .filter(k -> !"REVOKED".equals(k.status()))
         .map(k -> new ActiveKey(k.kid(), k.keyReference()));
   }
 
@@ -136,11 +150,20 @@ public class SigningKeys implements ApplicationRunner {
     log.warn("Signing key {} revoked ({})", kid, reason);
   }
 
+  /**
+   * A key id that identifies the key itself: the reference plus a fingerprint of the public key, so
+   * two different keys can never share an id (a replaced key under the same reference, or several
+   * environments writing one registry).
+   */
   static String kid(RecordSigner.KeyMaterial m) {
     String base =
         m.backend().equals("LOCAL")
             ? "local-" + m.keyReference().substring("secret:".length()).replace('#', '-')
             : "kms-" + m.keyReference().substring(m.keyReference().lastIndexOf('/') + 1);
-    return base.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._:-]", "-");
+    String fingerprint =
+        java.util.HexFormat.of()
+            .formatHex(com.continuum.trust.domain.CanonicalJson.sha256(m.publicKey()))
+            .substring(0, 12);
+    return (base + "-" + fingerprint).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._:-]", "-");
   }
 }

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { DemoBar } from "@/components/demo/demo-bar";
 import { GuidedTour } from "@/components/demo/guided-tour";
-import { Bell, ClipboardList, Clock, Database, FlaskConical, LayoutDashboard, LogOut, ScrollText, SearchCheck, ShieldCheck, Sparkles, Stamp } from "lucide-react";
+import { BadgeCheck, Bell, Building2, ClipboardList, Clock, Database, FileCheck2, FlaskConical, GitBranch, KeyRound, LayoutDashboard, LogOut, Plug, ScrollText, SearchCheck, Settings2, ShieldCheck, Sparkles, Stamp, Users, Waypoints } from "lucide-react";
 import { useSession } from "@/components/session";
 import { Badge, cn } from "@/components/ui";
 import { leave } from "@/lib/api";
@@ -14,21 +14,38 @@ import { useApi } from "@/lib/hooks";
 import { fmtDateTime, label } from "@/lib/format";
 import type { NotificationView } from "@/lib/types";
 
-const NAV = [
+type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; exact?: boolean; testId?: string };
+
+const WORKSPACE: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/memory", label: "Memory", icon: Database },
+  { href: "/evidence", label: "Evidence", icon: FileCheck2 },
+  { href: "/change-intelligence", label: "Change intelligence", icon: GitBranch, testId: "nav-change" },
   { href: "/findings", label: "Findings", icon: SearchCheck },
   { href: "/investigations", label: "Investigations", icon: ClipboardList },
   { href: "/approvals", label: "Approvals", icon: Stamp },
+  { href: "/recommendations", label: "AI recommendations", icon: Sparkles, testId: "nav-recommendations" },
+  { href: "/decisions", label: "Decision records", icon: Waypoints, testId: "nav-decisions" },
+  { href: "/verification", label: "Verification", icon: BadgeCheck },
+  { href: "/integrations", label: "Integrations", icon: Plug },
   { href: "/audit", label: "Audit", icon: ScrollText },
   { href: "/outdated", label: "Outdated", icon: Clock },
-  { href: "/ai-settings", label: "AI settings", icon: Sparkles },
+  { href: "/ai-settings", label: "AI settings", icon: Settings2 },
+];
+
+/** Organisation administration exists for product sign-ins only (never in the public demonstration). */
+const SETTINGS: NavItem[] = [
+  { href: "/settings/organisation", label: "Organisation", icon: Building2, testId: "nav-settings-organisation" },
+  { href: "/settings/members", label: "Users and roles", icon: Users, testId: "nav-settings-members" },
+  { href: "/settings/ai-providers", label: "AI providers", icon: Sparkles, testId: "nav-settings-ai-providers" },
+  { href: "/settings/security", label: "Security and signing", icon: KeyRound, testId: "nav-settings-security" },
 ];
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const s = useSession();
+  const NAV = s.product ? [...WORKSPACE, ...SETTINGS] : WORKSPACE;
   const [open, setOpen] = useState(false);
   const notes = useApi<NotificationView[]>("/investigations/notifications?limit=20");
   const search = useSearchParams();
@@ -66,6 +83,11 @@ export function Shell({ children }: { children: ReactNode }) {
       leave("/demo/exit");
       return;
     }
+    if (s.product) {
+      await fetch("/api/auth/logout", { method: "POST", headers: { "X-Continuum-Console": "1", "Content-Type": "application/json" }, body: "{}" });
+      leave("/login");
+      return;
+    }
     await fetch("/api/session", { method: "DELETE", headers: { "X-Continuum-Console": "1" } });
     router.replace("/login");
     router.refresh();
@@ -80,15 +102,19 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <div className="text-sm font-semibold tracking-wide text-white">CONTINUUM</div>
         </div>
-        <nav className="flex-1 space-y-0.5 px-3" aria-label="Main">
-          {NAV.map((n) => {
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Main">
+          {NAV.map((n, i) => {
             const active = n.exact ? pathname === n.href : pathname.startsWith(n.href);
             return (
               <Link
                 key={n.href}
                 href={n.href}
-                data-testid={`nav-${n.label.toLowerCase()}`}
-                className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm", active ? "bg-slate-800 text-white" : "hover:bg-slate-800/60 hover:text-white")}
+                data-testid={n.testId ?? `nav-${n.label.toLowerCase()}`}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm",
+                  i === WORKSPACE.length && "mt-4",
+                  active ? "bg-slate-800 text-white" : "hover:bg-slate-800/60 hover:text-white",
+                )}
               >
                 <n.icon className="h-4 w-4" />
                 {n.label}
@@ -107,7 +133,7 @@ export function Shell({ children }: { children: ReactNode }) {
           )}
         </nav>
         <div className="border-t border-slate-800 px-5 py-4 text-xs text-slate-500">
-          Synthetic data{s.demo ? " · demonstration environment" : ""}
+          {s.product ? "CONTINUUM workspace" : <>Synthetic data{s.demo ? " · demonstration environment" : ""}</>}
           {s.sandbox && (
             <Link href="/demo" className="mt-2 block text-slate-400 underline-offset-2 hover:text-white hover:underline">
               About this demonstration
@@ -134,7 +160,12 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="hidden text-sm text-slate-500 md:block">
             {s.tenant ? (
               <>
-                Organisation <span className="font-medium text-slate-800">{s.tenant === "A" ? "Northwind Assurance" : s.tenant === "B" ? "Another organisation" : s.tenant}</span>
+                Organisation <span className="font-medium text-slate-800" data-testid="current-organisation">{s.tenant === "A" ? "Northwind Assurance" : s.tenant === "B" ? "Another organisation" : s.tenant}</span>
+                {s.product && s.product.memberships.filter((m) => m.status === "ACTIVE").length > 1 && (
+                  <Link href="/select" className="ml-2 text-xs text-indigo-700 hover:underline" data-testid="switch-organisation">
+                    Switch
+                  </Link>
+                )}
               </>
             ) : (
               "Signed in with a token"

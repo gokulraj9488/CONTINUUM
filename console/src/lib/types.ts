@@ -237,6 +237,30 @@ export type SessionInfo = {
   harness: boolean;
   /** Present in a self-service demonstration sandbox (one per visitor, fictional data). */
   sandbox?: SandboxInfo;
+  /** Present for a product sign-in (CONTINUUM accounts). */
+  product?: ProductInfo;
+};
+
+export type ProductMembership = {
+  membershipId: string;
+  tenantId: string;
+  slug: string;
+  organisationName: string;
+  productRole: string;
+  status: string;
+};
+
+export type ProductInfo = {
+  userId: string;
+  email: string;
+  platformAdmin: boolean;
+  mfaEnabled: boolean;
+  /** ready: in an organisation; mfa: second factor due; enrol: authenticator required; select: choose an organisation */
+  stage: "ready" | "mfa" | "enrol" | "select";
+  memberships: ProductMembership[];
+  current?: ProductMembership;
+  /** The actions the person's roles allow (for showing controls only; the API decides). */
+  allowedActions: string[];
 };
 
 export type SandboxPersona = { key: string; name: string; title: string; role: string; actorId: string };

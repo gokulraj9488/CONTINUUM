@@ -83,7 +83,8 @@ public class OrganisationService {
       String productRoleLabel,
       String status,
       List<String> policyRoles,
-      boolean you) {}
+      boolean you,
+      UUID actorId) {}
 
   private final IdentityProperties properties;
   private final IdentityRepository repository;
@@ -249,7 +250,8 @@ public class OrganisationService {
               role.label(),
               m.status(),
               List.copyOf(members.effectiveRoles(ctx.tenantId(), m.actorId())),
-              m.actorId().equals(ctx.actor().id())));
+              m.actorId().equals(ctx.actor().id()),
+              m.actorId()));
     }
     return out;
   }

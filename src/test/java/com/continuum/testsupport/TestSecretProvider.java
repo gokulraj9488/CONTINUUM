@@ -29,6 +29,7 @@ public final class TestSecretProvider implements SecretProvider {
         1,
         com.continuum.platform.secret.EcKeys.generate().getPrivate().getEncoded());
     put("identitymfa", 1, randomKey());
+    put("aicredential", 1, randomKey());
     put("identityconsole", 1, CONSOLE_KEY.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     put(
         "bootstrapadmin",

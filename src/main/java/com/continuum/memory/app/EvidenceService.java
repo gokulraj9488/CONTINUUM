@@ -134,6 +134,16 @@ public class EvidenceService {
         });
   }
 
+  /** The organisation's evidence, newest first (at most 500). */
+  public java.util.List<EvidenceView> list(CommandContext ctx, int limit) {
+    return transactions.executeReadOnly(
+        ctx.tenantId(),
+        () -> {
+          authorisation.require(ctx, Action.EVIDENCE_READ);
+          return evidence.list(Math.min(Math.max(limit, 1), 500));
+        });
+  }
+
   public EvidenceView get(CommandContext ctx, UUID id) {
     return transactions.executeReadOnly(ctx.tenantId(), () -> getWithinCommand(ctx, id));
   }

@@ -7,7 +7,7 @@
 
 const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 
-type Rule = { method: "GET" | "POST"; pattern: RegExp };
+type Rule = { method: "GET" | "POST" | "PUT"; pattern: RegExp };
 
 const RULES: Rule[] = [
   // Phase 4: investigations, actions, claims, approvals, verification, outcomes, export, notifications
@@ -33,6 +33,31 @@ const RULES: Rule[] = [
   { method: "POST", pattern: /^\/api\/v1\/ai\/policy$/ },
   { method: "GET", pattern: new RegExp(`^/api/v1/memory/facts/${UUID}$`) },
   { method: "GET", pattern: /^\/api\/v1\/memory\/conclusions\/stale$/ },
+  // Product evolution: evidence register, change intelligence (rules, runs), integrations (read)
+  { method: "GET", pattern: /^\/api\/v1\/memory\/evidence$/ },
+  { method: "GET", pattern: /^\/api\/v1\/enrichment\/recent$/ },
+  { method: "GET", pattern: /^\/api\/v1\/intelligence\/rules$/ },
+  { method: "GET", pattern: /^\/api\/v1\/intelligence\/rules\/[A-Za-z0-9_-]+\/versions\/[0-9]+$/ },
+  { method: "GET", pattern: new RegExp(`^/api/v1/intelligence/runs/${UUID}$`) },
+  { method: "POST", pattern: /^\/api\/v1\/intelligence\/runs\/(dry-run|replay)$/ },
+  { method: "GET", pattern: /^\/api\/v1\/intelligence\/webhooks$/ },
+  { method: "GET", pattern: /^\/api\/v1\/integration(\/(sources|events|rejections))?$/ },
+  { method: "GET", pattern: new RegExp(`^/api/v1/integration/events/${UUID}$`) },
+  // Cryptographic trust: signatures, verification, decision records and replay
+  { method: "GET", pattern: /^\/api\/v1\/trust\/(summary|signatures|public-keys|decisions)$/ },
+  { method: "GET", pattern: new RegExp(`^/api/v1/trust/decisions/${UUID}$`) },
+  { method: "POST", pattern: /^\/api\/v1\/trust\/verify$/ },
+  { method: "POST", pattern: new RegExp(`^/api/v1/trust/decisions/${UUID}/replay$`) },
+  // Organisation administration (product sign-in; the backend decides who may)
+  { method: "GET", pattern: /^\/api\/v1\/organisation(\/(me|members|invitations|events))?$/ },
+  { method: "PUT", pattern: /^\/api\/v1\/organisation$/ },
+  { method: "POST", pattern: /^\/api\/v1\/organisation\/invitations$/ },
+  { method: "POST", pattern: new RegExp(`^/api/v1/organisation/invitations/${UUID}/revoke$`) },
+  { method: "POST", pattern: new RegExp(`^/api/v1/organisation/members/${UUID}/(role|suspend|reactivate|remove)$`) },
+  // AI providers: organisation-held keys (write-only), connectivity test, usage
+  { method: "GET", pattern: /^\/api\/v1\/ai\/providers(\/usage)?$/ },
+  { method: "PUT", pattern: /^\/api\/v1\/ai\/providers\/[a-z][a-z0-9-]{1,30}\/credential$/ },
+  { method: "POST", pattern: /^\/api\/v1\/ai\/providers\/[a-z][a-z0-9-]{1,30}\/(credential\/revoke|test)$/ },
 ];
 
 /** True when the proxy may forward this call. `path` has no query string. */

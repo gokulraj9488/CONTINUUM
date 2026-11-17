@@ -103,6 +103,7 @@ class OpenApiContractIT extends MemoryIntegrationTest {
               headers.length > 0
                   ? api.postWithHeaders(token, path, body, headers)
                   : api.post(token, path, body);
+          case "PUT" -> api.put(token, path, body);
           default -> throw new IllegalArgumentException(method);
         };
     assertThat(r.status())
@@ -112,6 +113,10 @@ class OpenApiContractIT extends MemoryIntegrationTest {
     var request =
         switch (method) {
           case "GET" -> SimpleRequest.Builder.get(path.split("\\?")[0]);
+          case "PUT" ->
+              SimpleRequest.Builder.put(path.split("\\?")[0])
+                  .withContentType("application/json")
+                  .withBody(JSON.writeValueAsString(body));
           default ->
               SimpleRequest.Builder.post(path.split("\\?")[0])
                   .withContentType("application/json")
@@ -499,6 +504,7 @@ class OpenApiContractIT extends MemoryIntegrationTest {
     phase3Operations();
     phase4Operations();
     phase5Operations();
+    productEvolutionOperations();
 
     TreeSet<String> missing = new TreeSet<>(operationIdsInSpec());
     missing.removeAll(covered);
@@ -1484,6 +1490,62 @@ class OpenApiContractIT extends MemoryIntegrationTest {
         Map.of(
             "statementId", "S1", "rating", "USEFUL_WITH_ERRORS", "correctionText", "Overstated."),
         201);
+  }
+
+  /** Product evolution: trust, AI providers, evidence and recommendation lists. */
+  private void productEvolutionOperations() {
+    worker();
+    call("trustSummary", "GET", "/api/v1/trust/summary", analyst, null, 200);
+    call("trustSummary", "GET", "/api/v1/trust/summary", hris, null, 403);
+    call("listSignatures", "GET", "/api/v1/trust/signatures?limit=20", analyst, null, 200);
+    call("listSignatures", "GET", "/api/v1/trust/signatures", hris, null, 403);
+    call("listSigningKeys", "GET", "/api/v1/trust/public-keys", null, null, 200, true);
+    call(
+        "verifyRecord",
+        "POST",
+        "/api/v1/trust/verify",
+        analyst,
+        Map.of("recordType", "investigation.outcome", "recordId", UUID.randomUUID().toString()),
+        200);
+    call("verifyRecord", "POST", "/api/v1/trust/verify", analyst, Map.of("recordType", ""), 400);
+    call("listDecisionRecords", "GET", "/api/v1/trust/decisions?limit=20", analyst, null, 200);
+    call(
+        "getDecisionRecord",
+        "GET",
+        "/api/v1/trust/decisions/" + UUID.randomUUID(),
+        analyst,
+        null,
+        404);
+    call(
+        "replayDecisionRecord",
+        "POST",
+        "/api/v1/trust/decisions/" + UUID.randomUUID() + "/replay",
+        analyst,
+        null,
+        404);
+    call("listAiProviders", "GET", "/api/v1/ai/providers", analyst, null, 200);
+    call("listAiProviders", "GET", "/api/v1/ai/providers", hris, null, 403);
+    call("aiProviderUsage", "GET", "/api/v1/ai/providers/usage", admin, null, 200);
+    call(
+        "setAiCredential",
+        "PUT",
+        "/api/v1/ai/providers/stub/credential",
+        admin,
+        Map.of("apiKey", "not-a-real-key-0123456789"),
+        400);
+    call(
+        "revokeAiCredential",
+        "POST",
+        "/api/v1/ai/providers/stub/credential/revoke",
+        admin,
+        null,
+        400);
+    call("testAiProvider", "POST", "/api/v1/ai/providers/stub/test", admin, Map.of(), 200);
+    call("testAiProvider", "POST", "/api/v1/ai/providers/stub/test", analyst, Map.of(), 403);
+    call("listEvidence", "GET", "/api/v1/memory/evidence?limit=20", analyst, null, 200);
+    call("listEvidence", "GET", "/api/v1/memory/evidence", hris, null, 403);
+    call("listRecentEnrichments", "GET", "/api/v1/enrichment/recent?limit=20", analyst, null, 200);
+    call("listRecentEnrichments", "GET", "/api/v1/enrichment/recent", hris, null, 403);
   }
 
   private void worker() {

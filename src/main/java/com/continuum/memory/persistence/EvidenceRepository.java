@@ -73,6 +73,23 @@ public class EvidenceRepository {
         .update();
   }
 
+  /** The tenant's evidence, newest registration first. */
+  public java.util.List<EvidenceView> list(int limit) {
+    return jdbc
+        .sql(
+            """
+            SELECT evidence_id FROM memory.evidence
+             WHERE tenant_id = :tenant ORDER BY registered_at DESC, evidence_id LIMIT :limit
+            """)
+        .param("tenant", TenantContext.require())
+        .param("limit", limit)
+        .query(UUID.class)
+        .list()
+        .stream()
+        .map(id -> find(id).orElseThrow())
+        .toList();
+  }
+
   public Optional<EvidenceView> find(UUID evidenceId) {
     return jdbc.sql(
             """

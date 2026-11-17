@@ -1,0 +1,88 @@
+# The authenticated CONTINUUM product (docs/ENVIRONMENT_CONFIGURATION.md). CONTINUUM issues its own access tokens
+# (product identity); organisations, members and roles are managed in the product. Never combined with the public
+# demonstration (IdentityGuard refuses it). For production, run with the profiles "product,prod" and take every secret
+# from a managed secret store. Every credential is required from the environment; there are no secret defaults.
+spring:
+  flyway:
+    url: ${CONTINUUM_DB_URL}
+    user: ${CONTINUUM_DB_OWNER_USER:continuum_owner}
+    password: ${CONTINUUM_DB_OWNER_PASSWORD}
+
+continuum:
+  database:
+    app:
+      url: ${CONTINUUM_DB_URL}
+      username: ${CONTINUUM_DB_APP_USER:continuum_app}
+      password: ${CONTINUUM_DB_APP_PASSWORD}
+    worker:
+      url: ${CONTINUUM_DB_URL}
+      username: ${CONTINUUM_DB_WORKER_USER:continuum_worker}
+      password: ${CONTINUUM_DB_WORKER_PASSWORD}
+    payload:
+      url: ${CONTINUUM_DB_URL}
+      username: ${CONTINUUM_DB_PAYLOAD_USER:continuum_payload}
+      password: ${CONTINUUM_DB_PAYLOAD_PASSWORD}
+  security:
+    public-api-docs: false
+  outbox:
+    worker-enabled: true
+  integration:
+    payload-key-ref: payloadkey
+  identity:
+    enabled: true
+    issuer: ${CONTINUUM_IDENTITY_ISSUER:continuum-product}
+    self-signup: ${CONTINUUM_IDENTITY_SELF_SIGNUP:false}
+    self-service-organisations: ${CONTINUUM_IDENTITY_SELF_SERVICE_ORGANISATIONS:false}
+    public-base-url: ${CONTINUUM_PUBLIC_BASE_URL}
+    database:
+      url: ${CONTINUUM_DB_URL}
+      username: ${CONTINUUM_DB_IDENTITY_USER:continuum_identity}
+      password: ${CONTINUUM_DB_IDENTITY_PASSWORD}
+    provisioner:
+      url: ${CONTINUUM_DB_URL}
+      username: ${CONTINUUM_DB_PROVISIONER_USER:continuum_provisioner}
+      password: ${CONTINUUM_DB_PROVISIONER_PASSWORD}
+    mail:
+      mode: ${CONTINUUM_MAIL_MODE:disabled}
+      from: ${CONTINUUM_MAIL_FROM:}
+      host: ${CONTINUUM_MAIL_HOST:}
+      port: ${CONTINUUM_MAIL_PORT:587}
+      username: ${CONTINUUM_MAIL_USERNAME:}
+      password-ref: smtppassword
+    bootstrap:
+      email: ${CONTINUUM_IDENTITY_BOOTSTRAP_EMAIL:}
+      display-name: ${CONTINUUM_IDENTITY_BOOTSTRAP_NAME:Platform administrator}
+      password-ref: bootstrapadmin
+    # Federated sign-in providers are added with environment variables, for example
+    #   CONTINUUM_IDENTITY_OIDC_0_ID=entra, ..._KIND=entra, ..._ISSUER=https://login.microsoftonline.com/<tenant>/v2.0,
+    #   ..._CLIENT_ID=<application id>, ..._CLIENT_SECRET_REF=entraclient, ..._TRUST_EMAIL=true
+    # and the client secret under CONTINUUM_SECRETS_REFS_ENTRACLIENT_0_VALUE (base64) and _VERSION.
+  trust:
+    backend: ${CONTINUUM_TRUST_BACKEND:LOCAL}
+    kms-key-id: ${CONTINUUM_TRUST_KMS_KEY_ID:}
+    kms-region: ${CONTINUUM_TRUST_KMS_REGION:ap-south-2}
+  ai:
+    enabled: ${CONTINUUM_AI_ENABLED:true}
+    tenant-credentials: true
+    providers:
+      gemini:
+        base-url: https://generativelanguage.googleapis.com
+        key-ref: gemini
+      groq:
+        base-url: https://api.groq.com
+        key-ref: groq
+      openai:
+        base-url: https://api.openai.com
+        key-ref: openai
+      anthropic:
+        base-url: https://api.anthropic.com
+        key-ref: anthropic
+      stub:
+        enabled: ${CONTINUUM_AI_STUB_ENABLED:false}
+    # The catalogue of models (APPROVED models only are routable) is set per environment with
+    # CONTINUUM_AI_CATALOGUE_<n>_KEY / _PROVIDER / _MODEL_ID / _STATUS / prices; see docs/AI_PROVIDER_ARCHITECTURE.md.
+
+logging:
+  structured:
+    format:
+      console: logstash

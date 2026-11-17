@@ -43,3 +43,4 @@ console-session.log
 console-session.log.err
 ops/demo/.env
 ops/demo/keys/
+ops/product/.env

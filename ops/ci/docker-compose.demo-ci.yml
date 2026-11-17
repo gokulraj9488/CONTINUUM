@@ -1,0 +1,8 @@
+# CI overlay for the reviewer-demo stack: no TLS proxy (no domain in CI); the console is reachable on the runner's
+# loopback only. Used by .github/workflows/ci.yml; never on the reviewer-demo host.
+services:
+  console:
+    ports:
+      - "127.0.0.1:3100:3100"
+  proxy:
+    profiles: ["never"]

@@ -4,6 +4,44 @@ All notable changes to CONTINUUM. Dates are in ISO format. This project has no r
 conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented product-owner waiver of P3-AC-09 (no independent usability session). Phase 4 is accepted (2026-11-15) with a documented product-owner waiver of P4-AC-09 and deferred additive backend improvements. Phase 5 is implemented (2026-11-16) and awaits acceptance. Section versions below are **specification** versions; the build version in
 `pom.xml` (0.1.0-SNAPSHOT) is separate.
 
+## [0.7.0] - 2026-11-18 - Product evolution: identity, cryptographic trust, AI providers, workspace, CI/CD
+
+### Added
+- **Product identity** (V025, V026; docs/AUTHENTICATION_AND_IDENTITY.md): built-in accounts (Argon2id), authenticator
+  MFA (TOTP) with recovery codes, lockout, server-side sessions (30 min idle, 12 h absolute, revocation effective within
+  15 s), CONTINUUM-issued five-minute ES256 access tokens per membership, OpenID Connect sign-in (Entra ID, Google,
+  generic; PKCE, state, nonce), organisations, invitations, organisation switching, six product roles as bundles of the
+  existing policy roles, role removal and member suspension without deleting history, first-administrator bootstrap,
+  e-mail (SMTP, or disabled with links shown to administrators). Identity data is reachable only by the new
+  `continuum_identity` login.
+- **Cryptographic trust** (V027; docs/CRYPTOGRAPHIC_TRUST_ARCHITECTURE.md): ECDSA P-256 signatures over a canonical
+  form of evidence, claims, verification results, approvals, outcomes, AI recommendations, human reviews and decision
+  records, requested by database triggers; local key store or AWS KMS; key registry with rotation and revocation;
+  verification with tamper and erasure detection; public keys published; replayable decision records with replay that
+  re-checks fingerprints and signatures and re-runs deterministic rules (never the AI model).
+- **AI providers** (V028; docs/AI_PROVIDER_ARCHITECTURE.md): OpenAI and Anthropic adapters; organisation-held,
+  write-only, sealed provider keys with rotation and revocation; connectivity test; usage view.
+- **Workspace** (console): product sign-in, MFA, organisation selection and switching, invitations, password reset,
+  registration (when enabled); new screens for evidence, change intelligence, AI recommendations, decision records,
+  cryptographic verification, integrations, organisation settings, users and roles, AI providers, security and signing.
+- **CI/CD** (docs/CICD_ARCHITECTURE.md): image builds, Trivy scan, browser tests of the reviewer demo and of an isolated
+  product environment on every push; automatic reviewer-demo deployment from `main` after green CI through GitHub OIDC
+  and a restricted SSM document; host deployment with locking, sequential builds, migration-downgrade refusal, health
+  and HTTPS checks, revision tracking and automatic application rollback.
+- Tests: IdentityIT, OidcIT, TrustIT, TrustCryptoTest, AiCredentialIT, NewProviderAdaptersTest, MigrationUpgradeIT,
+  console e2e `20-product.spec.ts`.
+
+### Changed
+- `main` fast-forwarded to the Phase 5 line (no rewritten history).
+- Authentication refuses suspended actors; role resolution honours revocations.
+- The reviewer demo signs its records with a local key (new variable `CONTINUUM_TRUST_SIGNING_KEY`).
+
+### Not done
+- The authenticated product is not hosted (hosting deferred); it runs only in isolated test environments.
+- No live AI provider call, no real SSO tenant, no SMTP, no KMS key (external credentials not supplied).
+- Three blueprint AI capabilities (investigation summary, evidence interpretation, next steps) not implemented.
+- Real vendor connectors (HRIS, IdP, cloud, ITSM, GRC, SIEM) not implemented.
+
 ## [0.6.2] - 2026-11-17 - Self-service reviewer demonstration (not deployed)
 
 ### Added

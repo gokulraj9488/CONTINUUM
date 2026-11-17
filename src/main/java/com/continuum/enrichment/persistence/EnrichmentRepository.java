@@ -123,6 +123,22 @@ public class EnrichmentRepository {
       Instant ratedAt,
       UUID blindSessionId) {}
 
+  /** One AI recommendation in the organisation-wide list. */
+  public record RecentRow(
+      UUID enrichmentId,
+      String subjectKind,
+      UUID subjectId,
+      String capability,
+      String providerId,
+      String modelId,
+      String templateId,
+      int templateVersion,
+      int statementsTotal,
+      int statementsValid,
+      int statementsRejected,
+      int feedbackCount,
+      java.time.Instant createdAt) {}
+
   private final JdbcClient jdbc;
 
   public EnrichmentRepository(JdbcClient jdbc) {
@@ -660,6 +676,41 @@ public class EnrichmentRepository {
                     rs.getObject("rater_id", UUID.class),
                     ts(rs, "rated_at"),
                     rs.getObject("blind_session_id", UUID.class)))
+        .list();
+  }
+
+  /** The organisation's AI recommendations, newest first, with model identity and review count. */
+  public java.util.List<RecentRow> recent(int limit) {
+    return jdbc.sql(
+            """
+            SELECT e.enrichment_id, e.subject_kind, e.subject_id, e.capability, i.provider_id, i.model_id,
+                   i.template_id, i.template_version, e.statements_total, e.statements_valid,
+                   e.statements_rejected, e.created_at,
+                   (SELECT count(*) FROM enrichment.feedback f
+                     WHERE f.tenant_id = e.tenant_id AND f.enrichment_id = e.enrichment_id) AS feedback_count
+              FROM enrichment.enrichment e
+              JOIN enrichment.invocation i ON i.tenant_id = e.tenant_id AND i.invocation_id = e.invocation_id
+             WHERE e.tenant_id = :tenant
+             ORDER BY e.created_at DESC, e.enrichment_id LIMIT :limit
+            """)
+        .param("tenant", com.continuum.platform.tenancy.TenantContext.require())
+        .param("limit", limit)
+        .query(
+            (rs, n) ->
+                new RecentRow(
+                    rs.getObject("enrichment_id", UUID.class),
+                    rs.getString("subject_kind"),
+                    rs.getObject("subject_id", UUID.class),
+                    rs.getString("capability"),
+                    rs.getString("provider_id"),
+                    rs.getString("model_id"),
+                    rs.getString("template_id"),
+                    rs.getInt("template_version"),
+                    rs.getInt("statements_total"),
+                    rs.getInt("statements_valid"),
+                    rs.getInt("statements_rejected"),
+                    rs.getInt("feedback_count"),
+                    rs.getTimestamp("created_at").toInstant()))
         .list();
   }
 }

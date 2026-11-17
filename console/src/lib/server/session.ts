@@ -77,8 +77,11 @@ export function harnessBase(): string | null {
   return process.env.CONSOLE_HARNESS_URL ?? loadPersonaFile()?.harnessUrl ?? null;
 }
 
-/** p: a sign-in-file person; t: a pasted token; s, k, p: a demonstration sandbox, its secret, its person. */
-export type CookieValue = { p?: string; t?: string; s?: string; k?: string };
+/**
+ * p: a sign-in-file person; t: a pasted token; s, k, p: a demonstration sandbox, its secret, its person;
+ * u, m: a product session token (opaque, server-side session) and the chosen membership.
+ */
+export type CookieValue = { p?: string; t?: string; s?: string; k?: string; u?: string; m?: string };
 
 /** The cookie-signing key, or null when signing is off (local use only). Too short counts as off. */
 export function sessionSecret(): string | null {
@@ -147,6 +150,11 @@ export type ResolvedSession = { token: string; info: SessionInfo };
 export async function resolveSession(raw?: string | null): Promise<ResolvedSession | null> {
   const c = decodeCookie(raw);
   if (!c) return null;
+  if (c.u !== undefined) {
+    // A product session is product or nothing; it never falls back to another mode.
+    const { resolveProductSession } = await import("@/lib/server/product-session");
+    return resolveProductSession(c.u, c.m);
+  }
   if (c.s !== undefined) {
     // A demonstration cookie is complete or it is nothing; it never falls back to another mode.
     if (!c.s || !c.k || !c.p) return null;

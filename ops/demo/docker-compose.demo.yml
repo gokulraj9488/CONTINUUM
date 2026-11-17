@@ -48,7 +48,7 @@ services:
 
   api:
     image: continuum-api:${CONTINUUM_VERSION:-local}
-    build: { context: ../.. }
+    build: { context: ../.., args: { CONTINUUM_REVISION: "${CONTINUUM_REVISION:-local}" } }
     depends_on:
       db-roles: { condition: service_completed_successfully }
     environment:
@@ -64,6 +64,9 @@ services:
       CONTINUUM_SECRETS_REFS_DEMOSIGNING_0_VALUE: ${CONTINUUM_DEMO_SIGNING_KEY:?}
       CONTINUUM_SECRETS_REFS_PAYLOADKEY_0_VERSION: "1"
       CONTINUUM_SECRETS_REFS_PAYLOADKEY_0_VALUE: ${CONTINUUM_PAYLOAD_KEY:?}
+      # Record signing (V027): the reviewer demo signs with a local key held only on this host.
+      CONTINUUM_SECRETS_REFS_TRUSTSIGNING_0_VERSION: "1"
+      CONTINUUM_SECRETS_REFS_TRUSTSIGNING_0_VALUE: ${CONTINUUM_TRUST_SIGNING_KEY:?}
       JAVA_TOOL_OPTIONS: -Xmx1g
     volumes:
       - ./keys/demo-signing-public.pem:/run/demo/demo-signing-public.pem:ro
@@ -72,7 +75,7 @@ services:
 
   console:
     image: continuum-console:${CONTINUUM_VERSION:-local}
-    build: { context: ../../console }
+    build: { context: ../../console, args: { CONTINUUM_REVISION: "${CONTINUUM_REVISION:-local}" } }
     depends_on: [api]
     environment:
       CONSOLE_API_BASE_URL: http://api:8080
