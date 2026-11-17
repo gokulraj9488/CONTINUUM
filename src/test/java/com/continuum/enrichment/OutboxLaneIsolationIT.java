@@ -203,9 +203,14 @@ class OutboxLaneIsolationIT extends EnrichmentScenario {
     w.hris().terminate("C1", clock.instant());
     connectors.pollNow(w.tenant().id(), "hris");
     drainCore();
-    UUID newest = findings.list(w.admin(), null, "R-ACCESS-001", 10).get(0).findingId();
+    List<UUID> others =
+        findings.list(w.admin(), null, "R-ACCESS-001", 10).stream()
+            .map(f -> f.findingId())
+            .filter(f -> !f.equals(w.findingId()))
+            .toList();
     // Driving only the core lane creates the finding and queues its enrichment, and calls nothing.
-    assertThat(newest).isNotEqualTo(w.findingId());
+    assertThat(others).hasSize(1);
+    UUID newest = others.get(0);
     assertThat(stubA().callCount()).isEqualTo(calls);
     assertThat(status(list(w.analyst(), newest), "CONSEQUENCE_ANALYSIS").latestRequest().state())
         .isEqualTo(EnrichmentStates.QUEUED);

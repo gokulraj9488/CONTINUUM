@@ -185,7 +185,33 @@ public final class OutboxWorker implements SmartLifecycle {
    * polls the two lanes independently instead.
    */
   public int pollOnce() {
-    return pollCore() + pollExternal();
+    return pollCore() + pollExternalInOrder();
+  }
+
+  /**
+   * One external-lane claim processed on the calling thread with tenant affinity, in claim order,
+   * as the core lane does: deterministic, for {@link #pollOnce()}. The running worker uses the
+   * concurrent dispatcher instead.
+   */
+  private int pollExternalInOrder() {
+    if (externalTypes.isEmpty() || !externalPolling.compareAndSet(false, true)) {
+      return 0;
+    }
+    try {
+      Instant now = TimeSupport.now(clock);
+      List<OutboxEvent> claimed =
+          repository.claim(
+              externalParallelism,
+              now,
+              now.plus(config.lockDuration()),
+              externalTypes,
+              true,
+              externalPerTenant);
+      processBatch(claimed);
+      return claimed.size();
+    } finally {
+      externalPolling.set(false);
+    }
   }
 
   /**

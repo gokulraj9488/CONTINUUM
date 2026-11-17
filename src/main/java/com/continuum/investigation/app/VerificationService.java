@@ -14,6 +14,7 @@ import com.continuum.investigation.persistence.InvestigationRepository.ClaimRow;
 import com.continuum.investigation.persistence.InvestigationRepository.RequirementRow;
 import com.continuum.investigation.persistence.InvestigationRepository.ResultRow;
 import com.continuum.memory.app.EvidenceService;
+import com.continuum.memory.domain.EvidenceView;
 import com.continuum.platform.actor.ActorType;
 import com.continuum.platform.actor.CommandContext;
 import com.continuum.platform.authz.Action;
@@ -31,6 +32,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -109,6 +111,12 @@ public class VerificationService {
       throw new ValidationException(
           "INDEPENDENCE_RULE_NOT_SUPPORTED",
           "The two-person rule is not available in this release");
+    }
+    if (rule == IndependenceRule.SOURCE_IS_SYSTEM_OF_RECORD
+        && method != VerificationMethod.CONNECTOR_READBACK) {
+      throw new ValidationException(
+          "INDEPENDENCE_RULE_INCOMPATIBLE",
+          "Evidence from the system of record needs the connector read-back method");
     }
     if (method == VerificationMethod.CONNECTOR_READBACK) {
       if (!cmd.predicate().hasNonNull("sourceKey")
@@ -195,13 +203,19 @@ public class VerificationService {
 
   // ------------------------------------------------------------------ connector read-back
 
-  /** A person asks for a read-back now. The caller must not be the claimant (SEC-50). */
+  /**
+   * A person asks for a read-back now. Both checks apply, in this order: the role must allow {@code
+   * verification.run}, and the person must not have claimed an action the requirement covers
+   * (SEC-50, under every independence rule). Both refusals are audited as DENIED and change
+   * nothing.
+   */
   public RequirementView runNow(CommandContext ctx, UUID requirementId) {
     return runner.execute(
         ctx,
         "investigation.verification.run",
         scope -> {
           authorisation.require(ctx, Action.VERIFICATION_RUN);
+          scope.detail("trigger", "PERSON");
           attempt(ctx, scope, requirementId);
           return support.requirementView(
               repository.findRequirement(requirementId).orElseThrow(), null);
@@ -222,6 +236,7 @@ public class VerificationService {
           "METHOD_NOT_READBACK", "This requirement is verified by attestation, not by read-back");
     }
     requireAwaitingVerification(investigationId);
+    scope.detail("independenceRule", req.independenceRule());
     requireNotClaimant(ctx, req);
     Optional<ResultRow> latest = repository.latestResult(requirementId);
     if (latest.isPresent()
@@ -329,11 +344,26 @@ public class VerificationService {
                 "This requirement is verified by read-back, not by attestation");
           }
           requireAwaitingVerification(investigationId);
+          IndependenceRule rule = IndependenceRule.valueOf(req.independenceRule());
+          scope.detail("independenceRule", rule.name());
           requireNotClaimant(ctx, req);
+          if (rule == IndependenceRule.SOURCE_IS_SYSTEM_OF_RECORD) {
+            throw new AuthorisationDeniedException(
+                Action.VERIFICATION_ATTEST.code(),
+                "The independence rule requires evidence from the system of record, not an attestation");
+          }
           requireNoReadbackOrException(ctx, req);
+          Set<UUID> claimants = claimantsOf(req);
           for (UUID evidenceId : cmd.evidenceIds()) {
-            evidenceService.getWithinCommand(
-                ctx, evidenceId); // the cited evidence must exist and be readable
+            // the cited evidence must exist and be readable
+            EvidenceView cited = evidenceService.getWithinCommand(ctx, evidenceId);
+            if (rule == IndependenceRule.SOURCE_NOT_CLAIMANT
+                && cited.registeredBy() != null
+                && claimants.contains(cited.registeredBy())) {
+              throw new AuthorisationDeniedException(
+                  Action.VERIFICATION_ATTEST.code(),
+                  "FR-I-06: under SOURCE_NOT_CLAIMANT the evidence cannot come from the claimant");
+            }
           }
           Instant now = support.now();
           int attemptNo = repository.nextAttempt(requirementId);
@@ -592,25 +622,36 @@ public class VerificationService {
     return false;
   }
 
-  /** SEC-50: the claimant of an action cannot record or trigger its verification. */
+  /**
+   * SEC-50, the floor under every independence rule (NONE included): a person who claimed an action
+   * the requirement covers cannot record or trigger its verification, whatever roles they hold. A
+   * system process (the scheduled read-back) is not a claimant and is not affected.
+   */
   private void requireNotClaimant(CommandContext ctx, RequirementRow req) {
     if (ctx.actor().type() != ActorType.HUMAN) {
       return;
     }
+    if (claimantsOf(req).contains(ctx.actor().id())) {
+      throw new AuthorisationDeniedException(
+          "verification.record", "SEC-50: the claimant of an action cannot verify it");
+    }
+  }
+
+  /** Everyone who claimed an action the requirement covers. */
+  private Set<UUID> claimantsOf(RequirementRow req) {
     List<UUID> actions =
         req.actionId() != null
             ? List.of(req.actionId())
             : repository.actionsOf(req.investigationId(), null).stream()
                 .map(ActionRow::actionId)
                 .toList();
+    Set<UUID> out = new java.util.HashSet<>();
     for (UUID action : actions) {
       for (ClaimRow c : repository.claimsOf(action)) {
-        if (c.claimantId().equals(ctx.actor().id())) {
-          throw new AuthorisationDeniedException(
-              "verification.record", "SEC-50: the claimant of an action cannot verify it");
-        }
+        out.add(c.claimantId());
       }
     }
+    return out;
   }
 
   private void requireAwaitingVerification(UUID investigationId) {
