@@ -1,0 +1,12 @@
+# Only the console is published. The API, the database and the demonstration endpoints are never reachable directly.
+{$CONTINUUM_HOST} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	reverse_proxy console:3100
+}

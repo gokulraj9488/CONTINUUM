@@ -235,6 +235,18 @@ export type SessionInfo = {
   /** actor id to display name, for the people the sign-in file lists in the same tenant (demo only) */
   directory: Record<string, string>;
   harness: boolean;
+  /** Present in a self-service demonstration sandbox (one per visitor, fictional data). */
+  sandbox?: SandboxInfo;
+};
+
+export type SandboxPersona = { key: string; name: string; title: string; role: string; actorId: string };
+
+export type SandboxInfo = {
+  id: string;
+  organisation: string;
+  expiresAt: string;
+  persona: string;
+  personas: SandboxPersona[];
 };
 
 /* ------------------------------------------------------------------ Phase 5: AI enrichment (advisory) */

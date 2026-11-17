@@ -32,7 +32,7 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
       return problem(403, "CROSS_ORIGIN", "Cross-origin calls are not accepted");
     }
   }
-  const session = resolveSession(request.cookies.get(COOKIE)?.value);
+  const session = await resolveSession(request.cookies.get(COOKIE)?.value);
   if (!session) {
     return problem(401, "NOT_SIGNED_IN", "Sign in to continue");
   }

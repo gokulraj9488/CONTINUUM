@@ -1,0 +1,12 @@
+target
+console
+docs
+console-session
+console-session*
+.git
+.idea
+.vscode
+*.log
+*.err
+.env
+secrets

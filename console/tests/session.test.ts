@@ -8,13 +8,18 @@ describe("the session cookie", () => {
     expect(decodeCookie(encodeCookie({ t: "a.b.c" }))).toEqual({ t: "a.b.c" });
   });
 
-  it("treats garbage as no session", () => {
+  it("treats garbage as no session", async () => {
     expect(decodeCookie(undefined)).toBeNull();
     expect(decodeCookie("")).toBeNull();
     expect(decodeCookie("not base64 json")).toBeNull();
-    expect(resolveSession(undefined)).toBeNull();
-    expect(resolveSession("%%%")).toBeNull();
-    expect(resolveSession(encodeCookie({}))).toBeNull();
+    expect(await resolveSession(undefined)).toBeNull();
+    expect(await resolveSession("%%%")).toBeNull();
+    expect(await resolveSession(encodeCookie({}))).toBeNull();
+  });
+
+  it("does not treat an incomplete demonstration cookie as a session", async () => {
+    expect(await resolveSession(encodeCookie({ s: "sandbox" }))).toBeNull();
+    expect(await resolveSession(encodeCookie({ s: "sandbox", p: "analyst" }))).toBeNull();
   });
 
   it("reads the subject of a pasted token for display only", () => {
@@ -23,9 +28,9 @@ describe("the session cookie", () => {
     expect(subjectOf("garbage")).toBe("Signed-in user");
   });
 
-  it("gives a pasted-token session no directory and no demonstration harness", () => {
+  it("gives a pasted-token session no directory and no demonstration harness", async () => {
     const payload = Buffer.from(JSON.stringify({ sub: "s" })).toString("base64url");
-    const s = resolveSession(encodeCookie({ t: `x.${payload}.y` }));
+    const s = await resolveSession(encodeCookie({ t: `x.${payload}.y` }));
     expect(s?.token).toBe(`x.${payload}.y`);
     expect(s?.info.demo).toBe(false);
     expect(s?.info.harness).toBe(false);

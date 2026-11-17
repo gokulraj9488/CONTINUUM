@@ -1,18 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { DemoBar } from "@/components/demo/demo-bar";
+import { GuidedTour } from "@/components/demo/guided-tour";
 import { Bell, ClipboardList, Clock, Database, FlaskConical, LayoutDashboard, LogOut, ScrollText, SearchCheck, ShieldCheck, Sparkles, Stamp } from "lucide-react";
 import { useSession } from "@/components/session";
 import { Badge, cn } from "@/components/ui";
+import { leave } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { fmtDateTime, label } from "@/lib/format";
 import type { NotificationView } from "@/lib/types";
 
 const NAV = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/memory", label: "Memory", icon: Database },
   { href: "/findings", label: "Findings", icon: SearchCheck },
   { href: "/investigations", label: "Investigations", icon: ClipboardList },
@@ -28,8 +31,41 @@ export function Shell({ children }: { children: ReactNode }) {
   const s = useSession();
   const [open, setOpen] = useState(false);
   const notes = useApi<NotificationView[]>("/investigations/notifications?limit=20");
+  const search = useSearchParams();
+  const [tour, setTour] = useState(false);
+  const tourKey = s.sandbox ? `continuum-tour-open-${s.sandbox.id}` : null;
+  useEffect(() => {
+    if (!tourKey) return;
+    let stored: string | null = null;
+    const fromLink = search.get("tour") === "1";
+    try {
+      stored = window.localStorage.getItem(tourKey);
+      // Opened by the demo's start link: it stays open across pages until the visitor closes it.
+      if (fromLink && stored === null) {
+        window.localStorage.setItem(tourKey, "1");
+        stored = "1";
+      }
+    } catch {
+      // convenience only
+    }
+    const show = fromLink || stored === "1";
+    const id = window.setTimeout(() => setTour(show), 0);
+    return () => window.clearTimeout(id);
+  }, [tourKey, search]);
+  function toggleTour(next: boolean) {
+    setTour(next);
+    try {
+      if (tourKey) window.localStorage.setItem(tourKey, next ? "1" : "0");
+    } catch {
+      // ignore
+    }
+  }
 
   async function signOut() {
+    if (s.sandbox) {
+      leave("/demo/exit");
+      return;
+    }
     await fetch("/api/session", { method: "DELETE", headers: { "X-Continuum-Console": "1" } });
     router.replace("/login");
     router.refresh();
@@ -72,22 +108,33 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
         <div className="border-t border-slate-800 px-5 py-4 text-xs text-slate-500">
           Synthetic data{s.demo ? " · demonstration environment" : ""}
+          {s.sandbox && (
+            <Link href="/demo" className="mt-2 block text-slate-400 underline-offset-2 hover:text-white hover:underline">
+              About this demonstration
+            </Link>
+          )}
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-3">
-          <nav className="flex gap-1 md:hidden" aria-label="Main (compact)">
+      <div className={cn("flex min-w-0 flex-1 flex-col", tour && s.sandbox && "pb-[46vh] 2xl:pr-[24rem] 2xl:pb-0")}>
+        {s.sandbox && <DemoBar tourOpen={tour} onToggleTour={() => toggleTour(!tour)} />}
+        <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+          <nav className="-mx-1 flex min-w-0 gap-1 overflow-x-auto md:hidden" aria-label="Main (compact)">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">
+              <Link key={n.href} href={n.href} className="shrink-0 rounded px-2 py-1.5 text-xs whitespace-nowrap text-slate-600 hover:bg-slate-100">
                 {n.label}
               </Link>
             ))}
+            {s.harness && (
+              <Link href="/harness" className="shrink-0 rounded px-2 py-1.5 text-xs whitespace-nowrap text-slate-600 hover:bg-slate-100">
+                Demo IdP
+              </Link>
+            )}
           </nav>
           <div className="hidden text-sm text-slate-500 md:block">
             {s.tenant ? (
               <>
-                Tenant <span className="font-medium text-slate-800">{s.tenant === "A" ? "Northwind Assurance" : s.tenant === "B" ? "Another organisation" : s.tenant}</span>
+                Organisation <span className="font-medium text-slate-800">{s.tenant === "A" ? "Northwind Assurance" : s.tenant === "B" ? "Another organisation" : s.tenant}</span>
               </>
             ) : (
               "Signed in with a token"
@@ -140,8 +187,9 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
       </div>
+      {s.sandbox && <GuidedTour open={tour} onClose={() => toggleTour(false)} />}
     </div>
   );
 }

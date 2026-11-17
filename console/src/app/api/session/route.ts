@@ -24,7 +24,7 @@ function publicPersonas(): Omit<FilePersona, "token">[] {
 }
 
 export async function GET(request: NextRequest) {
-  const s = resolveSession(request.cookies.get(COOKIE)?.value);
+  const s = await resolveSession(request.cookies.get(COOKIE)?.value);
   if (!s) {
     return NextResponse.json({ authenticated: false, demo: demoEnabled(), accessCodeRequired: accessCodeRequired(), personas: publicPersonas() });
   }

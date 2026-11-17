@@ -41,3 +41,5 @@ console-session/
 console-session.err
 console-session.log
 console-session.log.err
+ops/demo/.env
+ops/demo/keys/

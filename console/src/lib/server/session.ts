@@ -77,7 +77,8 @@ export function harnessBase(): string | null {
   return process.env.CONSOLE_HARNESS_URL ?? loadPersonaFile()?.harnessUrl ?? null;
 }
 
-export type CookieValue = { p?: string; t?: string };
+/** p: a sign-in-file person; t: a pasted token; s, k, p: a demonstration sandbox, its secret, its person. */
+export type CookieValue = { p?: string; t?: string; s?: string; k?: string };
 
 /** The cookie-signing key, or null when signing is off (local use only). Too short counts as off. */
 export function sessionSecret(): string | null {
@@ -143,9 +144,33 @@ export function subjectOf(token: string): string {
 
 export type ResolvedSession = { token: string; info: SessionInfo };
 
-export function resolveSession(raw?: string | null): ResolvedSession | null {
+export async function resolveSession(raw?: string | null): Promise<ResolvedSession | null> {
   const c = decodeCookie(raw);
   if (!c) return null;
+  if (c.s !== undefined) {
+    // A demonstration cookie is complete or it is nothing; it never falls back to another mode.
+    if (!c.s || !c.k || !c.p) return null;
+    const { sandboxSession } = await import("@/lib/server/sandbox");
+    const sb = await sandboxSession(c.s, c.k, c.p);
+    if (!sb) return null;
+    const me = sb.personas.find((x) => x.key === sb.persona);
+    if (!me) return null;
+    return {
+      token: sb.token,
+      info: {
+        authenticated: true,
+        name: me.name,
+        title: me.title,
+        role: me.role,
+        tenant: sb.organisation,
+        actorId: me.actorId,
+        demo: true,
+        directory: sb.directory,
+        harness: true,
+        sandbox: { id: c.s, organisation: sb.organisation, expiresAt: sb.expiresAt, persona: sb.persona, personas: sb.personas },
+      },
+    };
+  }
   if (c.p) {
     const file = loadPersonaFile();
     const me = file?.personas.find((x) => x.key === c.p);

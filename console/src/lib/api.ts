@@ -18,6 +18,14 @@ export class ApiError extends Error {
 
 export const V1 = "/api/backend/api/v1";
 
+/** Set when the person deliberately leaves (sign-out, exit demo): an ended session is then expected. */
+let leaving = false;
+export function leave(to: string): void {
+  leaving = true;
+  // A full page load on purpose: it drops every piece of client state held for the session.
+  window.location.assign(to);
+}
+
 type Options = { method?: "GET" | "POST"; body?: unknown; signal?: AbortSignal };
 
 /** One call to the CONTINUUM REST API through the console's proxy. `path` starts after /api/v1. */
@@ -55,7 +63,7 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
     }
   }
   if (!res.ok) {
-    if (res.status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+    if (res.status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/login") && !leaving) {
       // A full page load on purpose: it drops every piece of client state held for the ended session.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = "/login?expired=1";

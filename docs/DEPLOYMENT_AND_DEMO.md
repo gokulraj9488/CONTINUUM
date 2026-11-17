@@ -26,7 +26,7 @@ powershell -ExecutionPolicy Bypass -File ops/console/start-console-env.ps1   # w
 cd console
 npm ci
 npm run build
-npm start                                                                    # http://localhost:3100
+npm start                                                                    # http://localhost:3100 (introduction), /login, /demo
 ```
 
 Sign in by choosing a person. Each holds one role and the backend enforces it:
@@ -47,6 +47,7 @@ The sign-in file `console-session/personas.json` holds bearer tokens valid for s
 
 ## 3. The demonstration path (about 15 minutes)
 
+0. **The self-service path** (what a reviewer sees on the public deployment): `http://localhost:3100/` → **Explore the interactive demo** → **Start the demo** gives a sandbox of one's own with the guided tour ([DEMO_GUIDE.md](DEMO_GUIDE.md)). The steps below use the sign-in file instead (`/login`), where the dashboard is `/dashboard`.
 1. **Dashboard → Findings.** Jordan Lee has left (HRIS) but the identity provider still reports the account enabled: finding `R-ACCESS-001`, severity from the rule.
 2. **Finding page.** Left: what the rule found, deterministically (affected entities, the relationship path that explains *why*, unknowns, freshness). Right, labelled *AI-generated, advisory*: consequence analysis (claims citing facts, explicit hypotheses, unknowns), similar earlier cases, scope suggestions. Open a citation chip: it resolves to the real fact. Open the trace: the exact context package (pseudonymised), routing, validation report, tokens, cost.
 3. **Memory.** Open the person or the account: facts now, *as it was* and *as we knew it* at any time, each with source, basis, validity, supersessions.

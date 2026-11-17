@@ -4,6 +4,44 @@ All notable changes to CONTINUUM. Dates are in ISO format. This project has no r
 conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented product-owner waiver of P3-AC-09 (no independent usability session). Phase 4 is accepted (2026-11-15) with a documented product-owner waiver of P4-AC-09 and deferred additive backend improvements. Phase 5 is implemented (2026-11-16) and awaits acceptance. Section versions below are **specification** versions; the build version in
 `pom.xml` (0.1.0-SNAPSHOT) is separate.
 
+## [0.6.2] - 2026-11-17 - Self-service reviewer demonstration (not deployed)
+
+### Added
+- **Public product introduction** (`/`) and **demonstration introduction** (`/demo`), with no account needed. The dashboard moved to `/dashboard`.
+- **Demonstration sandboxes** (ADR-024, package `com.continuum.demo`): one isolated tenant per visitor, provisioned by the `continuum_provisioner` login and seeded by `DemoScenario` through the real services. The developer environment uses the same seeder.
+- **Access:** two anonymous endpoints, existing only with `continuum.demo.enabled`, with rate and capacity limits. A sandbox secret buys tokens for nine predefined personas only.
+- **Supporting pieces:**
+  - `DemoGuard` refuses the `prod` profile or a real identity provider;
+  - a warm pool;
+  - synthetic identity-provider controls per sandbox.
+- **Console:**
+  - the DEMO strip (persona switch, guided tour, start again, exit);
+  - a 14-step guided tour;
+  - sandbox sessions with server-side tokens;
+  - a per-address start limit;
+  - a single-step exit.
+- **Deployment preparation:**
+  - the `demo` profile;
+  - `Dockerfile` and `console/Dockerfile`;
+  - `ops/demo/` (compose, Caddy TLS, key generation, reset);
+  - `docs/DEMO_GUIDE.md` and `docs/AWS_DEPLOYMENT_PLAN.md`;
+  - P5-AC-08 reviewer instructions.
+- **Tests:**
+  - `DemoSandboxIT` (3);
+  - `DemoGuardAndLimitsTest` (2);
+  - `09-public-demo.spec.ts` (6, including the guided path from approval to verified closure);
+  - console unit tests for incomplete demonstration cookies and the start limit.
+
+### Changed
+- An incomplete demonstration cookie is never read as another kind of session.
+- The guided tour stays open across pages until the visitor closes it.
+
+### Not done
+- Not deployed.
+- Container images not built here (offline).
+- No live AI provider.
+- No console sign-in through an organisation's identity provider.
+
 ## [0.6.0] - 2026-11-16 - Phase 5: AI Enrichment and Complete Product Demonstration (implemented; acceptance awaits the product owner)
 
 ### Added

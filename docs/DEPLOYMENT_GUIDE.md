@@ -39,7 +39,7 @@ Row-level security is forced on every tenant table; tenant isolation does not de
 | `CONTINUUM_DB_PAYLOAD_USER`, `CONTINUUM_DB_PAYLOAD_PASSWORD` | Encrypted raw-payload role |
 | `CONTINUUM_OIDC_ISSUER_URI` | The organisation-managed OpenID Connect issuer whose tokens the API accepts (section 5) |
 | `CONTINUUM_OIDC_AUDIENCE` | The audience the tokens must carry. Tokens for another API from the same issuer are refused |
-| `CONTINUUM_SECRETS_REFS_<REF>_0_VERSION`, `CONTINUUM_SECRETS_REFS_<REF>_0_VALUE` | A secret by reference (base64 value): connector webhook secrets, payload-encryption keys and AI provider keys (section 4). Add `_1_` entries to rotate; the highest version is used |
+| `CONTINUUM_SECRETS_REFS_<REF>_0_VERSION`, `CONTINUUM_SECRETS_REFS_<REF>_0_VALUE` | A secret by reference (base64 value): connector webhook secrets, payload-encryption keys and AI provider keys (section 4). Add `_1_` entries to rotate; the highest version is used. **Use references without hyphens when they are set as environment variables:** Spring turns `_` into `.` in environment names, so a reference such as `payload-default` cannot be set this way. Point the setting at a hyphen-free reference instead (for example `continuum.integration.payload-key-ref=payloadkey`, as the `demo` profile does) |
 
 Optional tuning (defaults in `application.yml`):
 - `CONTINUUM_OUTBOX_PARALLELISM` (6).
@@ -55,7 +55,9 @@ Optional tuning (defaults in `application.yml`):
 | `CONSOLE_SESSION_SECRET` | At least 32 random characters. Signs the session cookie; required for any access beyond one machine |
 | `CONSOLE_DEMO=off` | **Required in production.** Turns the synthetic-person sign-in off completely |
 | `CONSOLE_DEMO_ACCESS_CODE` | Demonstrations only: the demo sign-in asks for this code |
-| `CONSOLE_PERSONAS_FILE`, `CONSOLE_HARNESS_URL` | Demonstration environment only. Never set them in production |
+| `CONSOLE_PERSONAS_FILE`, `CONSOLE_HARNESS_URL` | Developer demonstration environment only. Never set them in production or in a public demonstration |
+| `CONSOLE_PUBLIC_DEMO` | `on` (default) shows the demonstration entry on the product introduction and allows starting sandboxes when the API offers them; `off` hides it. A production deployment for an organisation sets `off` |
+| `CONSOLE_DEMO_STARTS_PER_HOUR` | Demonstrations one address may start per hour (default 6) |
 
 No secret is a `NEXT_PUBLIC_*` variable, and none is compiled into the browser bundle.
 
@@ -173,3 +175,31 @@ These are required and not yet done:
 - Real HRIS and identity-provider connectors (only synthetic connectors exist; see [TENANT_ONBOARDING.md](TENANT_ONBOARDING.md)).
 - A CI run.
 - An independent security review.
+
+## 9. The self-service demonstration deployment
+
+A separate deployment that serves only the reviewer demonstration ([DEMO_GUIDE.md](DEMO_GUIDE.md), ADR-024). It must never share a database or an identity provider with an organisation's deployment, and `DemoGuard` enforces the identity-provider part.
+
+- **API:**
+  - `SPRING_PROFILES_ACTIVE=demo` (`application-demo.yml`): the demonstration on, the AI stub, the warm pool, hyphen-free secret references.
+  - Required:
+    - `CONTINUUM_DB_URL` and the five role passwords;
+    - `CONTINUUM_DEMO_PUBLIC_KEY_LOCATION` (the public key file);
+    - `CONTINUUM_SECRETS_REFS_DEMOSIGNING_0_VALUE` (base64 PKCS#8 private key) and `..._VERSION=1`;
+    - `CONTINUUM_SECRETS_REFS_PAYLOADKEY_0_VALUE` (base64 of 32 random bytes) and `..._VERSION=1`.
+  - Optional: `CONTINUUM_DEMO_WARM_POOL_SIZE`, `CONTINUUM_DEMO_MAX_SANDBOXES`, `CONTINUUM_DEMO_MAX_CREATES_PER_HOUR`.
+- **Console:**
+  - `CONSOLE_API_BASE_URL`;
+  - `CONSOLE_SESSION_SECRET` (at least 32 characters);
+  - `CONSOLE_PUBLIC_DEMO=on`;
+  - no sign-in file.
+- **Generating values:** `ops/demo/generate-demo-keys.sh` prints every secret and writes only the public key.
+- **Composition:** `ops/demo/docker-compose.demo.yml` with `Dockerfile`, `console/Dockerfile` and `ops/demo/Caddyfile` (TLS). Only the reverse proxy publishes ports.
+- **Reset:** `ops/demo/reset-demo.sh`, which recreates the database volume.
+- **Rehearsal (2026-11-17, one developer machine, not a deployment):**
+  - The built jar ran with the `demo` profile, against a fresh PostgreSQL 16.4 container prepared with `ops/db/00-roles.sql`, with keys from the key script. It started in 10.5 s, passed readiness, and a sandbox was handed out in 108 ms from the warm pool.
+  - Anonymous API calls, the API documentation and the identity-provider endpoints answered 401 without a token, and a wrong sandbox secret answered 404.
+  - The console, built for production, with no sign-in file and a session secret set, passed all 6 public-demonstration browser tests against it.
+  - The container images were **not** built (the base images could not be pulled offline).
+- **Hosting:** see [AWS_DEPLOYMENT_PLAN.md](AWS_DEPLOYMENT_PLAN.md).
+

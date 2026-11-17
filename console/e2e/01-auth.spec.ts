@@ -14,7 +14,7 @@ test("a person signs in, sees who they are, and signing out ends the session", a
   await expect(page.getByTestId("whoami")).toContainText("Priya Raman");
   await expect(page.getByTestId("whoami")).toContainText("Security analyst");
   await signOut(page);
-  await page.goto("/");
+  await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login/);
 });
 
@@ -29,7 +29,7 @@ test("a pasted bearer token is checked by the backend before it is accepted", as
 
   await page.getByTestId("token-input").fill(persona("analyst").token);
   await page.getByTestId("token-submit").click();
-  await expect(page.getByTestId("whoami")).toContainText("analyst@northwind.test");
+  await expect(page.getByTestId("whoami")).toContainText("analyst@northwind.demo");
 });
 
 test("the bearer token never reaches page scripts", async ({ page, context }) => {

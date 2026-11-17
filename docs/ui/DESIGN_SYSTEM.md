@@ -84,3 +84,24 @@ Not done:
 - No tablet-width screenshots have been reviewed.
 
 The layouts use responsive grids (`xl:` breakpoints) and horizontally scrollable tables. Narrow widths have not been reviewed screen by screen.
+
+## 6. Public introduction and demonstration (2026-11-17)
+
+New screens, using the same tokens (indigo actions, slate text, amber for "demonstration", violet for AI). Screenshots are in `docs/ui/screens/demo/`, rendered against the `demo`-profile rehearsal:
+- `20-landing`, `21-demo-introduction`;
+- `22-demo-dashboard-with-tour`, `23-demo-finding-with-tour`;
+- `24-demo-approver-inbox`;
+- phone width (390 px): `25-landing-phone`, `26-demo-introduction-phone`.
+
+| Element | Design |
+|---|---|
+| Product introduction (`/`) | Plain-language hero with one primary action ("Explore the interactive demo") and one secondary; the problem; the three capabilities as cards with check icons; the leaver example as eight numbered steps; what can be explored; an amber "What is real and what is synthetic" box. No GRC jargon without explanation |
+| Demonstration introduction (`/demo`) | One card: four short points (fictional organisation, scenario, predefined people, isolation and restart), then **Start the demo** (busy state with what is happening) or **Continue my demonstration** and **Start again**; a way back to the introduction |
+| DEMO strip | Amber band above the application on every page: DEMO badge (text, not colour only), the organisation and its end time, an **Acting as** select, **Guided tour** (pressed state), **Start again** (confirmation dialog) and **Exit demo** |
+| Guided tour | A right-hand panel on wide screens (2xl and up) or a bottom sheet beside the sidebar. Each step has a done toggle (`aria-pressed`), the person to act as (one-click switch), **Go there** (primary) and a short "why it matters" line in italics |
+| Dashboard route | Moved to `/dashboard`; `/` is the public introduction |
+
+Not done:
+- No accessibility audit tool (axe or similar) has been run on the new pages.
+- The phone layout of the application pages beyond the introduction and `/demo` was not reviewed screen by screen. The compact navigation scrolls horizontally, and the tour is a bottom sheet.
+

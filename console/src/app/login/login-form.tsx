@@ -30,7 +30,7 @@ export function LoginForm({ personas, expired, accessCode }: { personas: Persona
         setError(`${p.detail ?? "Sign-in failed"} (${p.code ?? res.status})`);
         return;
       }
-      router.replace("/");
+      router.replace("/dashboard");
       router.refresh();
     } finally {
       setBusy(null);

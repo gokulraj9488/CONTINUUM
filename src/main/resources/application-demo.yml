@@ -1,0 +1,70 @@
+# Demonstration profile (docs/DEMO_GUIDE.md, docs/DEPLOYMENT_GUIDE.md section 9). For a dedicated deployment that
+# serves the self-service reviewer demonstration and nothing else. Every visitor gets a sandbox tenant with fictional
+# data; no organisation's real data and no organisation's identity provider is ever connected to it (DemoGuard refuses
+# to start otherwise). Every credential is required from the environment; there are no defaults.
+spring:
+  flyway:
+    url: ${CONTINUUM_DB_URL}
+    user: ${CONTINUUM_DB_OWNER_USER:continuum_owner}
+    password: ${CONTINUUM_DB_OWNER_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # The API trusts only the demonstration key: the public half of CONTINUUM_SECRETS_REFS_DEMOSIGNING_0_VALUE.
+          public-key-location: ${CONTINUUM_DEMO_PUBLIC_KEY_LOCATION}
+
+continuum:
+  database:
+    app:
+      url: ${CONTINUUM_DB_URL}
+      username: ${CONTINUUM_DB_APP_USER:continuum_app}
+      password: ${CONTINUUM_DB_APP_PASSWORD}
+    worker:
+      url: ${CONTINUUM_DB_URL}
+      username: ${CONTINUUM_DB_WORKER_USER:continuum_worker}
+      password: ${CONTINUUM_DB_WORKER_PASSWORD}
+    payload:
+      url: ${CONTINUUM_DB_URL}
+      username: ${CONTINUUM_DB_PAYLOAD_USER:continuum_payload}
+      password: ${CONTINUUM_DB_PAYLOAD_PASSWORD}
+  security:
+    public-api-docs: false
+  outbox:
+    worker-enabled: true
+  # Secret references without hyphens, so that they can be set as environment variables
+  # (CONTINUUM_SECRETS_REFS_DEMOSIGNING_0_VALUE, CONTINUUM_SECRETS_REFS_PAYLOADKEY_0_VALUE).
+  integration:
+    payload-key-ref: payloadkey
+  demo:
+    enabled: true
+    signing-key-ref: demosigning
+    issuer: continuum-demo
+    sandbox-ttl: 2h
+    max-sandboxes: ${CONTINUUM_DEMO_MAX_SANDBOXES:200}
+    max-creates-per-hour: ${CONTINUUM_DEMO_MAX_CREATES_PER_HOUR:60}
+    warm-pool-size: ${CONTINUUM_DEMO_WARM_POOL_SIZE:2}
+    provisioner:
+      url: ${CONTINUUM_DB_URL}
+      username: ${CONTINUUM_DB_PROVISIONER_USER:continuum_provisioner}
+      password: ${CONTINUUM_DB_PROVISIONER_PASSWORD}
+  # AI in the demonstration is the deterministic in-process stub: no provider, no key, no cost, no data leaves.
+  ai:
+    enabled: true
+    providers:
+      stub:
+        enabled: true
+    catalogue:
+      - key: stub-a
+        provider: stub
+        model-id: stub-model-1
+        status: APPROVED
+        approved-by-run: demonstration-stub
+        max-output-tokens: 2048
+        price-input-per-mtok-usd: 0
+        price-output-per-mtok-usd: 0
+
+logging:
+  structured:
+    format:
+      console: logstash

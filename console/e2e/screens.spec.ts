@@ -52,3 +52,39 @@ test("render the main screens", async ({ page }) => {
   await page.goto("/audit");
   await shot("09-audit-auditor");
 });
+
+test("render the public introduction and the demonstration", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  fs.mkdirSync("test-results/screens", { recursive: true });
+  const shot = async (name: string) => {
+    await page.waitForTimeout(1200);
+    // The guided tour is a fixed panel: render what the visitor sees in the window.
+    await page.screenshot({ path: `test-results/screens/${name}.png`, fullPage: !name.startsWith("2") || name.startsWith("20") || name.startsWith("21") });
+  };
+  await page.context().clearCookies();
+  await page.goto("/");
+  await shot("20-landing");
+  await page.goto("/demo");
+  await shot("21-demo-introduction");
+  await page.getByTestId("start-demo").click();
+  await page.getByTestId("demo-badge").waitFor({ timeout: 120_000 });
+  await shot("22-demo-dashboard-with-tour");
+  await page.getByTestId("tour-go-evidence").click();
+  await page.getByTestId("finding-investigation").waitFor();
+  await page.waitForTimeout(2500);
+  await shot("23-demo-finding-with-tour");
+  await page.getByTestId("persona-switch").selectOption("approver");
+  await page.getByTestId("whoami").getByText("Hannah Brooks").waitFor();
+  await page.goto("/approvals");
+  await shot("24-demo-approver-inbox");
+
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await phone.goto("/");
+  await phone.waitForTimeout(1200);
+  await phone.screenshot({ path: "test-results/screens/25-landing-phone.png", fullPage: true });
+  await phone.goto("/demo");
+  await phone.waitForTimeout(800);
+  await phone.screenshot({ path: "test-results/screens/26-demo-introduction-phone.png", fullPage: true });
+  await phone.close();
+});
+

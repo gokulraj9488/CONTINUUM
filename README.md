@@ -13,6 +13,8 @@ Continuous Change Intelligence** is implemented and every engineering criterion 
 This is a synthetic-data foundation. No real HRIS, identity provider or customer system is integrated, and no
 customer validation has taken place.
 
+**Reviewer demonstration (2026-11-17).** The console opens on a public product introduction, with a self-service interactive demonstration. Each visitor gets an isolated sandbox: a fictional organisation seeded through the real pipeline, predefined people with enforced roles, and a guided tour from the first warning to an independently verified fix and its recurrence. See [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md). Deployment preparation is in [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) section 9 and [docs/AWS_DEPLOYMENT_PLAN.md](docs/AWS_DEPLOYMENT_PLAN.md); **nothing is deployed**.
+
 ## Requirements
 
 | Tool | Version | Notes |

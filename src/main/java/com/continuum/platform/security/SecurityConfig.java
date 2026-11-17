@@ -26,8 +26,10 @@ public class SecurityConfig {
       HttpSecurity http,
       ContinuumAuthenticationConverter converter,
       ApiSecurityErrorHandlers errorHandlers,
-      ContinuumProperties properties)
+      ContinuumProperties properties,
+      org.springframework.core.env.Environment env)
       throws Exception {
+    boolean demo = env.getProperty("continuum.demo.enabled", Boolean.class, false);
     http.csrf(csrf -> csrf.disable())
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(
@@ -40,6 +42,14 @@ public class SecurityConfig {
               // verifies
               // it before anything is persisted.
               auth.requestMatchers(HttpMethod.POST, "/api/v1/integration/webhooks/*/*").permitAll();
+              // Demonstration deployments only (DemoGuard): starting a sandbox, and exchanging the
+              // sandbox secret for a token of one of its predefined personas. Everything else of
+              // the
+              // demonstration needs a token, like any other call.
+              if (demo) {
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/demo/sandboxes").permitAll();
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/demo/sandboxes/*/token").permitAll();
+              }
               auth.anyRequest().authenticated();
             })
         .oauth2ResourceServer(

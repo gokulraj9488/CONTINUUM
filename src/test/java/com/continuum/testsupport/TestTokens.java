@@ -46,6 +46,15 @@ public final class TestTokens {
         .toString();
   }
 
+  /**
+   * The private key, PKCS#8 encoded: the demonstration tests give it to the demonstration token
+   * issuer, whose tokens the test API must trust (as a demonstration deployment trusts its own
+   * key).
+   */
+  public static byte[] privateKeyPkcs8() {
+    return KEYS.getPrivate().getEncoded();
+  }
+
   public static JwtDecoder decoder() {
     return NimbusJwtDecoder.withPublicKey((RSAPublicKey) KEYS.getPublic()).build();
   }

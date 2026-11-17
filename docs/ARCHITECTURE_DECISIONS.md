@@ -481,6 +481,32 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Consequences.** A slow or failing provider can delay only other external work. Evidence: `OutboxLaneIsolationIT` (a stub that really sleeps 12 s per call; findings are created in about 1.4 s while every external slot waits; one model call and one enrichment per finding). Limits: lanes are per process (a single worker instance, as for ADR-005 ordering); fairness between tenants is per claim, not a weighted scheduler; a webhook endpoint and a model provider share the external lane's slots.
 
+## ADR-024: Self-service demonstration sandboxes
+
+**Status:** Proposed and implemented (2026-11-17); awaiting product-owner review. **Not deployed.**
+
+**Context.** Reviewers must be able to explore CONTINUUM at a public address without an account and without the owner guiding them. The existing demonstration was a test harness (`ConsoleEnvironmentIT`, a sign-in file of long-lived tokens) for one machine. The demonstration must not weaken authentication, authorisation, tenant isolation or separation of duties, must not expose credentials, and must not let visitors damage the baseline or each other.
+
+**Decision.**
+- **One sandbox tenant per visitor**, created by `DemoSandboxService` (package `com.continuum.demo`) and seeded by `DemoScenario` through the real services. The developer environment uses the same seeder, so there is one scenario implementation.
+- **Provisioning** uses the existing `continuum_provisioner` login, whose only privilege is `platform.provision_tenant`. Sandbox tenants are bound to the demonstration issuer only.
+- **Exactly two anonymous endpoints**, and they exist only with `continuum.demo.enabled=true`:
+  - creating a sandbox, rate-limited and capped;
+  - exchanging the sandbox's 256-bit secret (stored as a SHA-256 hash) for a token of one of its nine predefined personas.
+- **Tokens** are signed with the demonstration key, which the API trusts through `public-key-location`. They are ordinary bearer tokens: every other endpoint, role and rule is unchanged.
+- **The synthetic identity provider** of a sandbox is operated through `/api/v1/demo/idp/**`, with a token of that sandbox only.
+- **`DemoGuard`** refuses to start the demonstration with the `prod` profile or with an organisation's OpenID Connect issuer configured: a demonstration is always its own deployment, with its own database.
+- **The console** keeps the sandbox id and secret in its signed httpOnly cookie, and tokens on its server. It adds the public introduction (`/`), the demonstration introduction (`/demo`), the DEMO strip with persona switching, the guided tour, a fresh start, and exit.
+
+**Consequences.**
+- **Isolation, roles and audit are those of the product.** This is tested in `DemoSandboxIT` (isolation, secret, personas, roles, the identity provider), `DemoGuardAndLimitsTest`, and `09-public-demo.spec.ts` (including the guided path from approval to closure).
+- **Limits:**
+  - sandboxes live in one API process (an API restart ends them);
+  - a single API instance;
+  - capacity until the database is reset;
+  - the AI is the deterministic stub.
+- **New code path:** the provisioner login is used at run time by a demonstration deployment only.
+
 ## Completion-pass implementation records (Phase 3)
 
 - **ADR-012 and ADR-017 (tenancy, raw payload protection).** A third database role, `continuum_payload`, was added (migration V020, `ops/db/00-roles.sql`). The ciphertext of a raw event is stored in `integration.raw_payload`: the application role can insert it and cannot read it; only the payload role can read it, one tenant at a time under row-level security. This makes P3-4's "rule evaluation never reads raw payloads" a database rule for code on the application connection. Limit: one JVM; the payload pool is reachable from `integration` code only by build-time rules, not at runtime. No change to the decision itself.
@@ -515,3 +541,4 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 | 021 | Hybrid model providers: Gemini and Groq, optional Ollama, stub | **Accepted and implemented** (Phase 5; no live-provider run executed yet) |
 | 022 | Deterministic rules and AI enrichment stay separate | **Accepted and implemented** (Phase 5) |
 | 023 | Outbox lanes: remote calls (AI, webhooks) on their own lane | Proposed and implemented (post-audit, 2026-11-17); awaiting product-owner review |
+| 024 | Self-service demonstration sandboxes | Proposed and implemented (2026-11-17); not deployed; awaiting product-owner review |

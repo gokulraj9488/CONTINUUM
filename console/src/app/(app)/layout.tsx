@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const jar = await cookies();
-  const session = resolveSession(jar.get(COOKIE)?.value);
+  const session = await resolveSession(jar.get(COOKIE)?.value);
   if (!session) redirect("/login");
   return (
     <SessionProvider value={session.info}>

@@ -47,7 +47,7 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageHeader title="Dashboard" subtitle={`Welcome, ${s.name}. This is what needs attention in your tenant.`} />
+      <PageHeader title="Dashboard" subtitle={`Welcome, ${s.name}. This is what needs attention in your organisation.`} />
       <BudgetNotice />
 
       {work.error && (

@@ -1,0 +1,103 @@
+# CONTINUUM self-service demonstration: one isolated stack (docs/DEPLOYMENT_GUIDE.md section 9).
+# Not deployed by this repository. Every secret comes from ops/demo/.env (git-ignored; see .env.demo.example) or,
+# on AWS, from the platform's secret store. Only the reverse proxy publishes ports; PostgreSQL and the API are reachable
+# on the internal network only.
+name: continuum-demo
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_DB: continuum
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d continuum"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Creates the CONTINUUM roles once (idempotent), with the passwords substituted at run time.
+  db-roles:
+    image: postgres:16.4-alpine
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      OWNER: ${CONTINUUM_DB_OWNER_PASSWORD:?}
+      APP: ${CONTINUUM_DB_APP_PASSWORD:?}
+      WORKER: ${CONTINUUM_DB_WORKER_PASSWORD:?}
+      PROVISIONER: ${CONTINUUM_DB_PROVISIONER_PASSWORD:?}
+      PAYLOAD: ${CONTINUUM_DB_PAYLOAD_PASSWORD:?}
+    volumes:
+      - ../db/00-roles.sql:/roles.sql:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        sed -e "s/__OWNER_PASSWORD__/$$OWNER/" -e "s/__APP_PASSWORD__/$$APP/" -e "s/__WORKER_PASSWORD__/$$WORKER/"
+        -e "s/__PROVISIONER_PASSWORD__/$$PROVISIONER/" -e "s/__PAYLOAD_PASSWORD__/$$PAYLOAD/" /roles.sql
+        | psql -h postgres -U postgres -d continuum -v ON_ERROR_STOP=1 -q
+    networks: [internal]
+    restart: "no"
+
+  api:
+    image: continuum-api:${CONTINUUM_VERSION:-local}
+    build: { context: ../.. }
+    depends_on:
+      db-roles: { condition: service_completed_successfully }
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      CONTINUUM_DB_URL: jdbc:postgresql://postgres:5432/continuum
+      CONTINUUM_DB_OWNER_PASSWORD: ${CONTINUUM_DB_OWNER_PASSWORD:?}
+      CONTINUUM_DB_APP_PASSWORD: ${CONTINUUM_DB_APP_PASSWORD:?}
+      CONTINUUM_DB_WORKER_PASSWORD: ${CONTINUUM_DB_WORKER_PASSWORD:?}
+      CONTINUUM_DB_PROVISIONER_PASSWORD: ${CONTINUUM_DB_PROVISIONER_PASSWORD:?}
+      CONTINUUM_DB_PAYLOAD_PASSWORD: ${CONTINUUM_DB_PAYLOAD_PASSWORD:?}
+      CONTINUUM_DEMO_PUBLIC_KEY_LOCATION: file:/run/demo/demo-signing-public.pem
+      CONTINUUM_SECRETS_REFS_DEMOSIGNING_0_VERSION: "1"
+      CONTINUUM_SECRETS_REFS_DEMOSIGNING_0_VALUE: ${CONTINUUM_DEMO_SIGNING_KEY:?}
+      CONTINUUM_SECRETS_REFS_PAYLOADKEY_0_VERSION: "1"
+      CONTINUUM_SECRETS_REFS_PAYLOADKEY_0_VALUE: ${CONTINUUM_PAYLOAD_KEY:?}
+      JAVA_TOOL_OPTIONS: -Xmx1g
+    volumes:
+      - ./keys/demo-signing-public.pem:/run/demo/demo-signing-public.pem:ro
+    networks: [internal]
+    restart: unless-stopped
+
+  console:
+    image: continuum-console:${CONTINUUM_VERSION:-local}
+    build: { context: ../../console }
+    depends_on: [api]
+    environment:
+      CONSOLE_API_BASE_URL: http://api:8080
+      CONSOLE_SESSION_SECRET: ${CONSOLE_SESSION_SECRET:?}
+      CONSOLE_PERSONAS_FILE: /nonexistent
+      CONSOLE_PUBLIC_DEMO: "on"
+    networks: [internal]
+    restart: unless-stopped
+
+  # TLS termination with automatic certificates (EC2 option only; on Fargate the load balancer does this).
+  proxy:
+    image: caddy:2.8-alpine
+    depends_on: [console]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CONTINUUM_HOST: ${CONTINUUM_HOST:-continuum.gokul.quest}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks: [internal]
+    restart: unless-stopped
+
+networks:
+  internal: {}
+
+volumes:
+  pgdata: {}
+  caddy-data: {}

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { COOKIE, harnessBase, resolveSession } from "@/lib/server/session";
+import { COOKIE, apiBase, harnessBase, resolveSession } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
 
@@ -13,14 +13,17 @@ function problem(status: number, code: string, detail: string) {
  * list the synthetic provider's accounts, disable one (CONTINUUM is not told and learns the state
  * only by reading it back during verification) or enable one again (reported to CONTINUUM as the
  * provider's webhook would, so a recurrence can be shown). It exists only for demo
- * sign-ins and only when the environment publishes a harness URL.
+ * sign-ins: in a self-service demonstration sandbox it calls the API's demonstration endpoints with
+ * the visitor's token (which act on that sandbox's provider only); with the local sign-in file it
+ * calls the harness URL the environment publishes.
  */
 async function forward(request: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
   const rel = path.join("/");
   const method = request.method.toUpperCase();
-  const session = resolveSession(request.cookies.get(COOKIE)?.value);
-  const base = harnessBase();
+  const session = await resolveSession(request.cookies.get(COOKIE)?.value);
+  const sandbox = !!session?.info.sandbox;
+  const base = sandbox ? `${apiBase()}/api/v1/demo` : harnessBase();
   if (!session || !session.info.harness || !base) {
     return problem(404, "HARNESS_NOT_AVAILABLE", "No demonstration harness for this session");
   }
@@ -33,8 +36,9 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
     return problem(403, "CSRF_HEADER_MISSING", "Missing console header");
   }
   try {
-    const r = await fetch(`${base}/harness/${rel}`, {
+    const r = await fetch(sandbox ? `${base}/${rel}` : `${base}/harness/${rel}`, {
       method,
+      headers: sandbox ? { Authorization: `Bearer ${session.token}`, Accept: "application/json" } : undefined,
       signal: AbortSignal.timeout(10_000),
       cache: "no-store",
     });

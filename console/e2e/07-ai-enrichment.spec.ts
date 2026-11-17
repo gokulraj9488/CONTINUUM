@@ -170,7 +170,7 @@ test.describe.serial("AI enrichment through the console", () => {
     await page.getByTestId("budget-tokens").fill(String(used));
     await page.getByTestId("policy-save").click();
     await expect(page.getByText("AI policy saved")).toBeVisible();
-    await page.goto("/");
+    await page.goto("/dashboard");
     await expect(page.getByTestId("budget-notice")).toHaveAttribute("data-state", "EXHAUSTED");
     await expect(page.getByTestId("budget-notice")).toContainText("used up");
 
