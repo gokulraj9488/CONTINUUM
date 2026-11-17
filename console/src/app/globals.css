@@ -30,3 +30,29 @@ button,
 button:disabled {
   cursor: not-allowed;
 }
+
+/* Checkboxes and radios in the product colour; a visible focus ring for anything focusable that has
+   no ring of its own (links, summaries). */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #4f46e5;
+  width: 1rem;
+  height: 1rem;
+}
+
+a:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

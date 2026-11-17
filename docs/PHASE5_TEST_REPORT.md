@@ -33,7 +33,7 @@ All on commit `78cdbdc` (branch `phase5-ai-intelligence`). Only documentation ch
 | Stub evaluation harness | `mvn -B -o verify -Pevaluation -Dit.test=EvaluationHarnessIT -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false -Devaluation.route=stub-a` | 1 passed (run `20261116T014800-stub-a`, section 5); run on the tree before today's console and demo-environment changes, which do not touch the enrichment pipeline |
 | Console checks and browser suite | section 6 | typecheck, lint, 17 unit tests, build clean; browser suite 48 passed, 0 failed, 1 skipped |
 
-The CI workflow `.github/workflows/ci.yml` runs the same commands; it has not run, because the branch is not pushed.
+The CI workflow `.github/workflows/ci.yml` runs `mvn -B clean verify` and the console typecheck, lint, unit tests and build. It does **not** run the browser suite or the evaluation harness (corrected 2026-11-17). It has never run, because the branch is not pushed.
 
 The timing-sensitive Phase 3 test `WebhookIngestionIT` (rate limiting) passed in this run; it fails only under heavy machine load (section 8).
 

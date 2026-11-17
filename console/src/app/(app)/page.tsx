@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AlertTriangle, ClipboardList, SearchCheck, ShieldCheck, Stamp } from "lucide-react";
 import { BudgetNotice } from "@/components/ai/budget-notice";
 import { Person, useSession } from "@/components/session";
-import { Badge, Card, CardHeader, EmptyState, ErrorPanel, Loading, PageHeader, PriorityBadge, ResultBadge, StateBadge, Table, td, th } from "@/components/ui";
+import { Badge, Card, CardHeader, EmptyState, ErrorPanel, Loading, PageHeader, PriorityBadge, ResultBadge, StateBadge, Table, linkAction, td, th } from "@/components/ui";
 import { fmtDateTime, label } from "@/lib/format";
 import { useApi, useLoader } from "@/lib/hooks";
 import type { FindingSummary } from "@/lib/types";
@@ -80,7 +80,7 @@ export default function Dashboard() {
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
-            <CardHeader title="Pending approvals" subtitle="Decisions waiting for an approver or risk acceptor" actions={<Link href="/approvals" className="text-xs font-medium text-indigo-700 hover:underline">Open inbox</Link>} />
+            <CardHeader title="Pending approvals" subtitle="Decisions waiting for an approver or risk acceptor" actions={<Link href="/approvals" className={linkAction}>Open inbox</Link>} />
             {work.loading && !work.data ? (
               <Loading />
             ) : pending.length === 0 ? (
@@ -174,7 +174,7 @@ export default function Dashboard() {
           </Card>
 
           <Card>
-            <CardHeader title="Finding queue" subtitle="Findings waiting for someone to take them up" actions={<Link href="/findings" className="text-xs font-medium text-indigo-700 hover:underline">All findings</Link>} />
+            <CardHeader title="Finding queue" subtitle="Findings waiting for someone to take them up" actions={<Link href="/findings" className={linkAction}>All findings</Link>} />
             {findings.error ? (
               <ErrorPanel error={findings.error} onRetry={findings.reload} />
             ) : !waiting ? (

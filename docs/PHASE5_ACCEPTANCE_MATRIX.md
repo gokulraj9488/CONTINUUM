@@ -92,22 +92,22 @@
 |---|---|---|
 | FR-C-05 consequence analysis, cited or hypothesis | 8, 9, 10 | Capability ITs; P5-AC-02 |
 | FR-C-06 distinguishable; never alters severity | 16; ADR-022; P5-AC-03 | Console spec; `EnrichmentNeverChangesStateIT` |
-| FR-E-01 reasoning trace | 13, 17 | `EnrichmentTraceIT` (every field present) |
+| FR-E-01 reasoning trace | 13, 17 | `EnrichmentPipelineIT`, `SignatureUseCaseIT`, `EnrichmentFailureHandlingIT` (trace read and checked); console trace drawer (browser test 07). *Corrected 2026-11-17: `EnrichmentTraceIT` was cited but never existed* |
 | FR-E-02 uncertainty statement | 9.1 (required field) | Schema tests |
-| FR-E-03 rating and correction | 13, 15, 16 | `FeedbackIT`; console spec |
+| FR-E-03 rating and correction | 13, 15, 16 | `EnrichmentPipelineIT` (feedback recorded, correction hashed in the audit), `FreeTextPrivacyIT` (erasure of corrections); browser test 07. *Corrected: `FeedbackIT` never existed* |
 | FR-E-04, NFR-11 provider swappable per tenant and capability | 5.5, 6 | `ProviderSwitchIT` (also per capability) |
 | NFR-05 latency, non-blocking | 4.1, 19 | P5-AC-04 tests |
-| NFR-10 AI metrics | 18 | `AiMetricsIT` (meters registered and incremented) |
-| NFR-12 AI outputs recorded, not reproducible | 13 | `EnrichmentTraceIT` |
+| NFR-10 AI metrics | 18 | **No automated test (gap).** Meters exist in code (`continuum.ai.*`, `continuum.outbox.external.*`); `AiMetricsIT` was cited but never existed |
+| NFR-12 AI outputs recorded, not reproducible | 13 | `CitationRejectionCompletenessIT` (raw outputs read back from storage), `EnrichmentPipelineIT` |
 | SEC-14 tenant-partitioned packages | 7.1 | `ContextPackagePrivacyIT` (tenant B canary); `TenantIsolationApiIT` |
-| SEC-16 residency | 6.3 | `RoutingTest` (residency) |
+| SEC-16 residency | 6.3 | **No automated test (gap).** Routing code refuses a model outside the tenant's residency region (`ModelGateway.eligibility`); `RoutingTest` was cited but never existed |
 | SEC-24, SEC-40 no raw payloads | 7, A7, V020 | P5-AC-06 |
-| SEC-41 tenant AI policy | 6 | `AiPolicyIT` |
-| SEC-42 schema, discard and count | 10 | `CitationValidatorTest`; `AiMetricsIT` |
-| SEC-43 invocation recorded | 13 | `EnrichmentTraceIT` |
+| SEC-41 tenant AI policy | 6 | `ProviderSwitchIT`, `BudgetIT`, `EnrichmentPipelineIT`; browser test 07 (settings, kill switch, refusal for an analyst). *Corrected: `AiPolicyIT` never existed* |
+| SEC-42 schema, discard and count | 10 | `CitationValidatorTest`, `OutputSchemaValidatorTest`, `CitationRejectionCompletenessIT` (66 of 66 non-compliant statements kept out of storage, stub) |
+| SEC-43 invocation recorded | 13 | `EnrichmentFailureHandlingIT`, `BudgetIT` (invocation, usage basis and cost read from the trace) |
 | SEC-44 least privilege for AI | 15.2 | `AiActorPolicyIT` |
 | SEC-45 prompt-injection defence | 7.6, 9, 12 | Injection canaries (M6); schema tests |
-| SEC-46 corrections are human data | 13 | `FeedbackIT` |
+| SEC-46 corrections are human data | 13 | `EnrichmentPipelineIT`; `FreeTextPrivacyIT` (erasure, V024) |
 | SEC-54 AI cannot transition state | 15.2, A1 to A4 | P5-AC-03 |
 
 ## 7. Gate summary

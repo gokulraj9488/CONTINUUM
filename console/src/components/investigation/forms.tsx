@@ -26,15 +26,15 @@ function useSubmit(onClose: () => void, onDone: () => void) {
   return { ...m, submit };
 }
 
-function Actions({ busy, error, onClose, submitLabel, testId = "form-submit", disabled }: { busy: boolean; error: Parameters<typeof FormError>[0]["error"]; onClose: () => void; submitLabel: string; testId?: string; disabled?: boolean }) {
+function Actions({ busy, error, onClose, submitLabel, testId = "form-submit", disabled, destructive }: { busy: boolean; error: Parameters<typeof FormError>[0]["error"]; onClose: () => void; submitLabel: string; testId?: string; disabled?: boolean; destructive?: boolean }) {
   return (
     <div className="space-y-3">
       <FormError error={error} />
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" busy={busy} disabled={disabled} data-testid={testId}>
+        <Button type="submit" variant={destructive ? "danger" : "primary"} busy={busy} disabled={disabled} data-testid={testId}>
           {submitLabel}
         </Button>
       </div>
@@ -255,16 +255,16 @@ export function RequestActionDialog({ inv, open, onClose, onDone }: DialogProps 
   );
 }
 
-export function ReasonDialog({ open, onClose, onDone, title, path, success, submitLabel, hint, testId }: DialogProps & { title: string; path: string; success: string; submitLabel: string; hint?: string; testId: string }) {
+export function ReasonDialog({ open, onClose, onDone, title, path, success, submitLabel, hint, testId, destructive }: DialogProps & { title: string; path: string; success: string; submitLabel: string; hint?: string; testId: string; destructive?: boolean }) {
   const [reason, setReason] = useState("");
   const f = useSubmit(onClose, onDone);
   return (
     <Dialog open={open} onClose={onClose} title={title}>
       <Form onSubmit={() => f.submit(() => api(path, { method: "POST", body: { reason } }), success)}>
-        <Field label="Reason" hint={hint}>
-          <Textarea data-testid={`${testId}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Field label="Reason" hint={hint} required>
+          <Textarea data-testid={`${testId}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} required aria-required="true" />
         </Field>
-        <Actions busy={f.busy} error={f.error} onClose={onClose} submitLabel={submitLabel} testId={`${testId}-submit`} />
+        <Actions busy={f.busy} error={f.error} onClose={onClose} submitLabel={submitLabel} testId={`${testId}-submit`} destructive={destructive} />
       </Form>
     </Dialog>
   );

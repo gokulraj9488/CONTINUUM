@@ -6,7 +6,7 @@ import { AlertTriangle, Clock, FileSearch, RefreshCw, Sparkles } from "lucide-re
 import { EntityLabel } from "@/components/entities";
 import { EvidenceChip } from "@/components/investigation/panels";
 import { Person, useSession } from "@/components/session";
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorPanel, FormError, Loading, Select, Textarea, cn } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorPanel, Field, FormError, Loading, Select, Textarea, cn } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDateTime, label, shortId } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/hooks";
@@ -286,8 +286,10 @@ export function RatingControl({ e, onDone }: { e: Enrichment; onDone: () => void
         }
       }}
     >
-      <div className="grid gap-2 sm:grid-cols-3">
-        <Select data-testid="rating-statement" value={statementId} onChange={(ev) => setStatementId(ev.target.value)} aria-label="Statement">
+      <div className="text-xs font-semibold tracking-wide text-slate-600 uppercase">Rate this analysis</div>
+      <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        <Field label="What you are rating" htmlFor={`rating-statement-${e.enrichmentId}`}>
+        <Select id={`rating-statement-${e.enrichmentId}`} data-testid="rating-statement" value={statementId} onChange={(ev) => setStatementId(ev.target.value)}>
           <option value="">Whole analysis</option>
           {e.content.statements.map((st) => (
             <option key={st.id} value={st.id}>
@@ -295,18 +297,23 @@ export function RatingControl({ e, onDone }: { e: Enrichment; onDone: () => void
             </option>
           ))}
         </Select>
-        <Select data-testid="rating-value" value={rating} onChange={(ev) => setRating(ev.target.value)} aria-label="Rating">
+        </Field>
+        <Field label="Your rating" htmlFor={`rating-value-${e.enrichmentId}`}>
+        <Select id={`rating-value-${e.enrichmentId}`} data-testid="rating-value" value={rating} onChange={(ev) => setRating(ev.target.value)}>
           {RATINGS.map((r) => (
             <option key={r} value={r}>
               {label(r)}
             </option>
           ))}
         </Select>
-        <Button type="submit" small variant="primary" data-testid="rating-submit" busy={m.busy}>
+        </Field>
+        <Button type="submit" variant="secondary" data-testid="rating-submit" busy={m.busy}>
           Record rating
         </Button>
       </div>
-      <Textarea data-testid="rating-correction" rows={2} placeholder="Correction (optional): what is wrong or missing. This is your statement, kept as human-asserted; it never retrains anything." value={correction} onChange={(ev) => setCorrection(ev.target.value)} />
+      <Field label="Correction (optional)" htmlFor={`rating-correction-${e.enrichmentId}`} hint="What is wrong or missing. Kept as your own statement; it never retrains a model.">
+        <Textarea id={`rating-correction-${e.enrichmentId}`} data-testid="rating-correction" rows={2} value={correction} onChange={(ev) => setCorrection(ev.target.value)} />
+      </Field>
       <FormError error={m.error} />
       {e.feedback.length > 0 && (
         <ul className="text-xs text-slate-500" data-testid="feedback-list">
@@ -345,7 +352,7 @@ export function EnrichmentCard({
   const working = r && ["QUEUED", "RUNNING", "RETRY_SCHEDULED"].includes(r.state);
   const canRequest = s.role !== "auditor_readonly" && !working;
   return (
-    <Card>
+    <Card className="border-l-4 border-l-violet-400">
       <CardHeader
         title={
           <span className="inline-flex items-center gap-2">

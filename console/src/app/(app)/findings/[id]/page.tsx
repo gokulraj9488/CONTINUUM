@@ -74,14 +74,18 @@ export default function FindingPage() {
           </div>
         </div>
         {inv ? (
-          <Link href={`/investigations/${inv.investigationId}`} className="text-sm font-medium text-indigo-700 hover:underline" data-testid="finding-investigation">
+          <Link
+            href={`/investigations/${inv.investigationId}`}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:outline-none"
+            data-testid="finding-investigation"
+          >
             Open investigation
           </Link>
         ) : null}
       </div>
       <BudgetNotice />
-      <div className="grid gap-4 xl:grid-cols-3">
-        <div className="space-y-4 xl:col-span-1">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="space-y-4">
           <Card>
             <CardHeader title="What the rule found" subtitle="Deterministic: produced by the rule engine from recorded facts" />
             <dl className="px-5 py-3">
@@ -159,7 +163,7 @@ export default function FindingPage() {
             </dl>
           </Card>
         </div>
-        <div className="xl:col-span-2">
+        <div className="min-w-0">
           <FindingAiPanel findingId={id} />
         </div>
       </div>

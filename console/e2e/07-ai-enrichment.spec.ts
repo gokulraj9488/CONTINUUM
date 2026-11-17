@@ -132,10 +132,10 @@ test.describe.serial("AI enrichment through the console", () => {
     await expect(page.getByTestId("section-SUMMARY")).toBeVisible();
     await page.getByTestId("use-draft").click();
     await expect(page.getByTestId("close-summary")).toHaveValue(/Summary:/);
-    // The labels and the provenance survive into the draft: a hypothesis stays a hypothesis.
+    // The labels, citations and provenance survive into the draft (this investigation's narrative
+    // has only supported statements; the hypothesis label is covered by narrative-draft.test.ts).
     await expect(page.getByTestId("close-summary")).toHaveValue(/AI-generated draft, advisory/);
-    await expect(page.getByTestId("close-summary")).toHaveValue(/\[Supported\]/);
-    await expect(page.getByTestId("close-summary")).toHaveValue(/\[Hypothesis, not established\]/);
+    await expect(page.getByTestId("close-summary")).toHaveValue(/\[Supported\] .*\(cites /);
     await page.getByRole("button", { name: "Cancel" }).click();
   });
 

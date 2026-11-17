@@ -32,7 +32,7 @@ export function ScopeSuggestions({ inv, historical, onChange }: { inv: Investiga
   const canAct = !historical && inv.state !== "CLOSED" && s.role !== "auditor_readonly";
   const byId = (id: string) => e?.content.statements.find((x) => x.id === id);
   return (
-    <Card>
+    <Card className="border-l-4 border-l-violet-400">
       <CardHeader
         title={
           <span className="inline-flex items-center gap-2">
@@ -125,7 +125,7 @@ export function DraftNarrative({ inv, historical, onUseDraft }: { inv: Investiga
   const canAct = !historical && s.role !== "auditor_readonly";
   const refusal = e ? draftRefusal(e) : null;
   return (
-    <Card>
+    <Card className="border-l-4 border-l-violet-400">
       <CardHeader
         title={
           <span className="inline-flex items-center gap-2">

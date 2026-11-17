@@ -36,7 +36,7 @@ conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented pr
 - **Independent verification:** connector read-back (recorded as an observed fact), human attestation with cited evidence, method preference with an approved exception, independence rules, retry and escalation of inconclusive results through delayed outbox events.
 - **Outcomes and reopening:** closure as resolved is impossible unless every required verification is verified; risk acceptance needs a separate approver, a justification and an expiry and reopens the investigation when it expires; authorised people can reopen, and the earlier closure stays in the history.
 - Separation of duty enforced in the services (SEC-50, 51, 52), new roles `action_owner`, `verifier`, `approver`, `risk_acceptor`, 28 policy template rules (existing tenants receive them through the audited policy rollout), migration V022, 21 REST operations (63 in all).
-- `docs/demo/SIGNATURE_DEMONSTRATION.md`: a deterministic transcript of the signature scenario, checked by a test that runs it twice in two tenants. **No AI** is involved.
+- `docs/demo/SIGNATURE_DEMONSTRATION.md`: a deterministic transcript of the signature scenario, checked by a test that runs it twice in two tenants. No AI was involved in Phase 4. *(Note 2026-11-17: in Phase 5 the same file was regenerated and now includes the AI enrichment run on the deterministic stub.)*
 - 453 tests in the verified build (190 unit and architecture, 263 integration), 31 ArchUnit rules.
 
 ### Operator console (added to 0.5.0, 2026-11-15)

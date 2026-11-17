@@ -4,7 +4,7 @@
 |---|---|
 | Document | ARCHITECTURE_DECISIONS.md |
 | Status | Specification v0.6.0: **Phase 5 implemented on `phase5-ai-intelligence` (ADR-020 to ADR-022 accepted by the product owner's implementation mandate of 2026-11-15 and implemented, with the design-review corrections; acceptance: [PHASE5_ACCEPTANCE_REPORT.md](PHASE5_ACCEPTANCE_REPORT.md))**; Phase 4 ACCEPTED (2026-11-15) with a documented product-owner waiver of P4-AC-09 and released as `phase4-complete`; Phase 3 ACCEPTED WITH DOCUMENTED PRODUCT-OWNER WAIVER OF P3-AC-09 (2026-11-14); Phase 2 conditionally accepted; D-7 and ADR-019 accepted and connector contract v1 frozen by product-owner decision (2026-11-13) |
-| Version | 0.4.0 |
+| Version | 0.6.1 |
 | Date | 2026-11-12 |
 | Related | [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [DOMAIN_MODEL.md](DOMAIN_MODEL.md), [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) |
 
@@ -446,7 +446,7 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 ## ADR-022 — Deterministic rules and AI enrichment stay separate
 
-**Status:** Accepted and implemented (Phase 5, 2026-11-16). It makes explicit what driver D3, FR-C-06, ADR-014 and SEC-54 already require. Enforced by ArchUnit rules A1 to A9 in `ArchitectureTest`, the source scan `NoRawPayloadAccessInAiTest`, 59 explicit policy DENY rules for role `ai_system` (V023) checked by `AiActorPolicyIT`, and the behavioural test `EnrichmentNeverChangesStateIT`. SEC-44 was amended accordingly: AI writes Enrichment records only, no facts of any basis (D5-04).
+**Status:** Accepted and implemented (Phase 5, 2026-11-16). It makes explicit what driver D3, FR-C-06, ADR-014 and SEC-54 already require. Enforced by ArchUnit rules A1 to A9 in `ArchitectureTest`, the source scan `NoRawPayloadAccessInAiTest`, 53 explicit policy DENY rules for role `ai_system` plus one wildcard DENY of `enrichment.system` for people (V023; corrected 2026-11-17, the text said 59) checked by `AiActorPolicyIT`, and the behavioural test `EnrichmentNeverChangesStateIT`. SEC-44 was amended accordingly: AI writes Enrichment records only, no facts of any basis (D5-04).
 
 **Context.** Rule outputs must be reproducible (NFR-12) and severity rule-derived (FR-C-06). AI output is probabilistic and advisory.
 

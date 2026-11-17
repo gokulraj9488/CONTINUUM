@@ -265,7 +265,7 @@ export function ActionsPanel({ ctx }: { ctx: PanelCtx }) {
                     <Button small variant="primary" data-testid="claim-action" onClick={() => setClaiming(a)}>
                       Claim it is done
                     </Button>
-                    <Button small variant="danger" data-testid="withdraw-action" onClick={() => setWithdrawing(a)}>
+                    <Button small variant="danger-subtle" data-testid="withdraw-action" onClick={() => setWithdrawing(a)}>
                       Withdraw
                     </Button>
                   </div>
@@ -285,6 +285,7 @@ export function ActionsPanel({ ctx }: { ctx: PanelCtx }) {
           success="Action withdrawn"
           submitLabel="Withdraw"
           testId="withdraw"
+          destructive
           onClose={() => setWithdrawing(null)}
           onDone={ctx.refresh}
         />

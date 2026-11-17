@@ -3,8 +3,23 @@
 | Item | Value |
 |---|---|
 | Document | PHASE5_AI_SECURITY_MODEL.md |
-| Status | **IMPLEMENTED (2026-11-16).** The controls described here are built and tested; the review of the implementation against this model is [PHASE5_SECURITY_REVIEW.md](PHASE5_SECURITY_REVIEW.md). This document extends [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) (threats T4, T5, T6, T9; SEC-14, 16, 24, 40 to 46, 54) for Phase 5 and is the input to the Phase 5 security review gate (SEC-83) |
+| Status | **IMPLEMENTED (2026-11-16), with the exceptions in section 0.** The review of the implementation against this model is [PHASE5_SECURITY_REVIEW.md](PHASE5_SECURITY_REVIEW.md). This document extends [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md) (threats T4, T5, T6, T9; SEC-14, 16, 24, 40 to 46, 54) for Phase 5 and is the input to the Phase 5 security review gate (SEC-83) |
 | Related | [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md), [PHASE5_ACCEPTANCE_MATRIX.md](PHASE5_ACCEPTANCE_MATRIX.md), ADR-020 to ADR-022 (accepted and implemented) |
+
+## 0. Implemented, tested, not verified (post-audit, 2026-11-17)
+
+| Control | State |
+|---|---|
+| Pseudonymised context packages, no raw payloads, tenant-partitioned | Implemented and tested (`ContextPackagePrivacyIT`) |
+| Free text: names, e-mails and identifiers held anywhere in the tenant's memory are redacted (directory pass), plus contact-detail and identifier patterns | Implemented and tested (`TextScrubberTest`, `FreeTextPrivacyIT`), 2026-11-17. **Limit:** a name the tenant's memory does not hold (a contractor typed into a title) is not recognised. Pattern and dictionary redaction is not general personal-data detection; pseudonymisation is not anonymisation |
+| Erasure of feedback corrections | Implemented and tested (V024, `FreeTextPrivacyIT`), 2026-11-17 |
+| AI actor least privilege (6 ALLOW, 53 DENY, application-enforced) | Implemented and tested (`AiActorPolicyIT`); enforced by the application's authorisation service, not by PostgreSQL roles |
+| Citation validation | Implemented and tested; checks that citations exist in the package and have an allowed type, not that they are relevant |
+| Provider calls isolated from deterministic processing | Implemented and tested (ADR-023, `OutboxLaneIsolationIT`), 2026-11-17 |
+| Residency routing (SEC-16) | Implemented in routing; **not tested**; no residency-specific provider (for example Vertex AI in a region) is configured |
+| Prompt-template review (SEC-45 "templates are reviewed") | **Not done.** Templates are versioned and hashed; no human review has been recorded |
+| Live providers (Gemini, Groq, Ollama) | Adapters tested against a local fake server only; **no live call has been made** |
+| Independent security review | **Not done** |
 
 ## 1. Trust boundaries
 

@@ -133,9 +133,9 @@ export function ApprovalCard({ approval, onDecided }: { approval: ApprovalReques
           <div className="pt-2 text-xs font-medium text-slate-500 uppercase">Decision package fingerprint (SHA-256)</div>
           <Hash value={approval.packageHash} testId="package-hash" />
           <p className="text-xs text-slate-500">The package is fixed when the request is made and cannot be edited. Your decision is bound to this fingerprint.</p>
-          <button onClick={() => setShowJson((v) => !v)} className="text-xs font-medium text-indigo-700 hover:underline">
+          <Button type="button" small variant="tertiary" aria-expanded={showJson} onClick={() => setShowJson((v) => !v)}>
             {showJson ? "Hide" : "Show"} the package as recorded
-          </button>
+          </Button>
         </div>
       </div>
       {showJson && (

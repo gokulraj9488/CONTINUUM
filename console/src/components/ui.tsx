@@ -2,7 +2,31 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
-import { AlertTriangle, Ban, Inbox, Loader2, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Ban,
+  ChevronDown,
+  CircleCheck,
+  CircleDashed,
+  CircleDot,
+  CirclePlay,
+  CircleX,
+  Clock,
+  History,
+  Hourglass,
+  Inbox,
+  Loader2,
+  Minus,
+  OctagonAlert,
+  ShieldCheck,
+  ShieldQuestion,
+  SignalHigh,
+  SignalLow,
+  SignalMedium,
+  UserCheck,
+  X,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { ApiError } from "@/lib/api";
 import { label } from "@/lib/format";
 
@@ -40,111 +64,210 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
   );
 }
 
-/* ------------------------------------------------------------------ badges */
+/* ------------------------------------------------------------------ badges and the semantic palette */
 
+/*
+ * One palette for every status in the product (post-audit UI pass). Each status has a tone, an icon
+ * and a text label, so it never depends on colour alone. Severity uses warm tones (red, orange,
+ * amber, slate); workflow progress uses cool tones; outcomes use green (verified), red (failed) and
+ * slate (closed); "potentially outdated" uses amber with a history icon.
+ */
 type Tone = "slate" | "red" | "orange" | "amber" | "green" | "blue" | "indigo" | "violet" | "sky";
 
 const TONES: Record<Tone, string> = {
-  slate: "bg-slate-100 text-slate-700 ring-slate-200",
-  red: "bg-red-50 text-red-700 ring-red-200",
-  orange: "bg-orange-50 text-orange-700 ring-orange-200",
-  amber: "bg-amber-50 text-amber-800 ring-amber-200",
-  green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  blue: "bg-blue-50 text-blue-700 ring-blue-200",
-  indigo: "bg-indigo-50 text-indigo-700 ring-indigo-200",
-  violet: "bg-violet-50 text-violet-700 ring-violet-200",
-  sky: "bg-sky-50 text-sky-700 ring-sky-200",
+  slate: "bg-slate-100 text-slate-700 ring-slate-300",
+  red: "bg-red-50 text-red-800 ring-red-300",
+  orange: "bg-orange-50 text-orange-800 ring-orange-300",
+  amber: "bg-amber-50 text-amber-900 ring-amber-300",
+  green: "bg-emerald-50 text-emerald-800 ring-emerald-300",
+  blue: "bg-blue-50 text-blue-800 ring-blue-300",
+  indigo: "bg-indigo-50 text-indigo-800 ring-indigo-300",
+  violet: "bg-violet-50 text-violet-800 ring-violet-300",
+  sky: "bg-sky-50 text-sky-800 ring-sky-300",
 };
 
-export function Badge({ tone = "slate", children, title, testId }: { tone?: Tone; children: ReactNode; title?: string; testId?: string }) {
+export function Badge({ tone = "slate", children, title, testId, icon: Icon }: { tone?: Tone; children: ReactNode; title?: string; testId?: string; icon?: LucideIcon }) {
   return (
     <span
       title={title}
       data-testid={testId}
-      className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset", TONES[tone])}
+      className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset", TONES[tone])}
     >
+      {Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
       {children}
     </span>
   );
 }
 
-const PRIORITY_TONE: Record<string, Tone> = { CRITICAL: "red", HIGH: "orange", MEDIUM: "amber", LOW: "slate" };
-export function PriorityBadge({ value }: { value?: string }) {
-  return value ? <Badge tone={PRIORITY_TONE[value] ?? "slate"}>{label(value)}</Badge> : null;
-}
+type Semantic = { tone: Tone; icon: LucideIcon; text?: string };
 
-const STATE_TONE: Record<string, Tone> = {
-  PROPOSED: "slate",
-  OPEN: "sky",
-  INVESTIGATING: "blue",
-  AWAITING_APPROVAL: "violet",
-  AWAITING_ACTION: "amber",
-  ACTION_CLAIMED: "amber",
-  AWAITING_VERIFICATION: "indigo",
-  VERIFIED: "green",
-  CLOSED: "slate",
-  REQUESTED: "sky",
-  IN_PROGRESS: "blue",
-  COMPLETED_CLAIMED: "amber",
-  VERIFICATION_FAILED: "red",
-  WITHDRAWN: "slate",
+/** Finding severity and investigation priority. Critical is the only solid badge. */
+const SEVERITY: Record<string, Semantic> = {
+  CRITICAL: { tone: "red", icon: OctagonAlert },
+  HIGH: { tone: "orange", icon: SignalHigh },
+  MEDIUM: { tone: "amber", icon: SignalMedium },
+  LOW: { tone: "slate", icon: SignalLow },
 };
-export function StateBadge({ value, testId }: { value?: string; testId?: string }) {
-  return value ? (
-    <Badge tone={STATE_TONE[value] ?? "slate"} testId={testId}>
+
+export function SeverityBadge({ value, testId }: { value?: string; testId?: string }) {
+  if (!value) return null;
+  const s = SEVERITY[value] ?? { tone: "slate" as Tone, icon: Minus };
+  if (value === "CRITICAL") {
+    return (
+      <span
+        data-testid={testId}
+        className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-white"
+      >
+        <OctagonAlert aria-hidden="true" className="h-3.5 w-3.5" />
+        Critical
+      </span>
+    );
+  }
+  return (
+    <Badge tone={s.tone} icon={s.icon} testId={testId}>
       {label(value)}
     </Badge>
-  ) : null;
+  );
 }
 
-const RESULT_TONE: Record<string, Tone> = { VERIFIED: "green", FAILED: "red", INCONCLUSIVE: "amber", APPROVED: "green", REJECTED: "red" };
+/** Kept for existing callers: priority and severity share one scale. */
+export function PriorityBadge({ value }: { value?: string }) {
+  return <SeverityBadge value={value} />;
+}
+
+/**
+ * Workflow states of investigations, actions and findings. Labels are the product's own state names
+ * (as in the API and the documentation); only the stale state is shown in plain words.
+ */
+const STATE: Record<string, Semantic> = {
+  PROPOSED: { tone: "slate", icon: CircleDashed },
+  OPEN: { tone: "sky", icon: CircleDot },
+  OPEN_ASSESSED: { tone: "sky", icon: CircleDot },
+  INVESTIGATING: { tone: "blue", icon: CirclePlay },
+  IN_PROGRESS: { tone: "blue", icon: CirclePlay },
+  REQUESTED: { tone: "sky", icon: CircleDot },
+  AWAITING_APPROVAL: { tone: "violet", icon: UserCheck },
+  AWAITING_ACTION: { tone: "amber", icon: Clock },
+  ACTION_CLAIMED: { tone: "amber", icon: Hourglass },
+  COMPLETED_CLAIMED: { tone: "amber", icon: Hourglass, text: "Completed claimed" },
+  AWAITING_VERIFICATION: { tone: "indigo", icon: ShieldQuestion },
+  VERIFIED: { tone: "green", icon: ShieldCheck },
+  VERIFICATION_FAILED: { tone: "red", icon: CircleX },
+  CLOSED: { tone: "slate", icon: CircleCheck },
+  WITHDRAWN: { tone: "slate", icon: Minus },
+  NOT_OBSERVED: { tone: "slate", icon: CircleCheck },
+  STALE_PENDING_REASSESSMENT: { tone: "amber", icon: History, text: "Potentially outdated" },
+  OUTDATED: { tone: "amber", icon: History, text: "Potentially outdated" },
+};
+
+export function StateBadge({ value, testId }: { value?: string; testId?: string }) {
+  if (!value) return null;
+  const s = STATE[value] ?? { tone: "slate" as Tone, icon: CircleDot };
+  return (
+    <Badge tone={s.tone} icon={s.icon} testId={testId}>
+      {s.text ?? label(value)}
+    </Badge>
+  );
+}
+
+/** Verification and approval results. */
+const RESULT: Record<string, Semantic> = {
+  VERIFIED: { tone: "green", icon: ShieldCheck },
+  FAILED: { tone: "red", icon: CircleX },
+  INCONCLUSIVE: { tone: "amber", icon: ShieldQuestion },
+  APPROVED: { tone: "green", icon: CircleCheck },
+  REJECTED: { tone: "red", icon: CircleX },
+};
+
 export function ResultBadge({ value, testId }: { value?: string | null; testId?: string }) {
-  return value ? (
-    <Badge tone={RESULT_TONE[value] ?? "slate"} testId={testId}>
+  if (!value) {
+    return (
+      <Badge tone="slate" icon={CircleDashed} testId={testId}>
+        Not yet verified
+      </Badge>
+    );
+  }
+  const r = RESULT[value] ?? { tone: "slate" as Tone, icon: CircleDot };
+  return (
+    <Badge tone={r.tone} icon={r.icon} testId={testId}>
       {label(value)}
     </Badge>
-  ) : (
-    <Badge tone="slate" testId={testId}>
-      Not yet verified
+  );
+}
+
+/** "Potentially outdated": a conclusion or enrichment whose cited facts changed. */
+export function OutdatedBadge({ testId, title }: { testId?: string; title?: string }) {
+  return (
+    <Badge tone="amber" icon={History} testId={testId} title={title}>
+      Potentially outdated
     </Badge>
   );
 }
 
 /* ------------------------------------------------------------------ controls */
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" | "ghost"; busy?: boolean; small?: boolean };
+/*
+ * Buttons. Primary: the one main action of a view (solid indigo). Secondary: other actions (white,
+ * bordered). Tertiary: a light action inside text or a table (indigo text, no border, still a 36px
+ * target with a hover background). Danger: the confirming button of a destructive or irreversible
+ * action (solid red, inside a ConfirmDialog or a reason dialog); danger-subtle: the row-level button
+ * that opens that confirmation. Ghost: icon-only or toolbar actions. Every variant has a visible keyboard focus
+ * ring, a disabled look, and a busy state that keeps the label and adds a spinner.
+ */
+type ButtonVariant = "primary" | "secondary" | "tertiary" | "danger" | "danger-subtle" | "ghost";
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; busy?: boolean; small?: boolean };
+
+const BUTTON: Record<ButtonVariant, string> = {
+  primary: "bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 active:bg-indigo-800 focus-visible:ring-indigo-500",
+  secondary:
+    "bg-white text-slate-800 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 hover:ring-slate-400 active:bg-slate-100 focus-visible:ring-2 focus-visible:ring-indigo-500",
+  tertiary: "text-indigo-700 hover:bg-indigo-50 hover:text-indigo-900 active:bg-indigo-100 focus-visible:ring-indigo-500",
+  danger: "bg-red-600 text-white shadow-sm hover:bg-red-700 active:bg-red-800 focus-visible:ring-red-500",
+  "danger-subtle": "bg-white text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 active:bg-red-100 focus-visible:ring-2 focus-visible:ring-red-500",
+  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 focus-visible:ring-indigo-500",
+};
 
 export function Button({ variant = "secondary", busy, small, className, children, disabled, ...rest }: ButtonProps) {
-  const styles = {
-    primary: "bg-indigo-600 text-white hover:bg-indigo-500 focus-visible:outline-indigo-600 disabled:bg-indigo-300",
-    secondary: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 disabled:text-slate-400",
-    danger: "bg-white text-red-700 ring-1 ring-inset ring-red-300 hover:bg-red-50 disabled:text-red-300",
-    ghost: "text-slate-600 hover:bg-slate-100 disabled:text-slate-300",
-  }[variant];
   return (
     <button
       {...rest}
+      aria-busy={busy || undefined}
       disabled={disabled || busy}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed",
-        small ? "px-2.5 py-1 text-xs" : "px-3.5 py-2 text-sm",
-        styles,
+        "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors select-none",
+        "focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
+        "disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
+        small ? "min-h-8 px-2.5 py-1 text-xs" : "min-h-9 px-3.5 py-2 text-sm",
+        BUTTON[variant],
         className,
       )}
     >
-      {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+      {busy && <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />}
       {children}
     </button>
   );
 }
 
-const FIELD = "block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-600 disabled:bg-slate-50";
+/** A navigation link that reads as an action: tertiary-button look, 32px target. */
+export const linkAction =
+  "inline-flex min-h-8 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 hover:text-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none";
 
-export function Field({ label: text, hint, children, htmlFor }: { label: string; hint?: string; children: ReactNode; htmlFor?: string }) {
+const FIELD =
+  "block w-full min-h-9 rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 " +
+  "hover:ring-slate-400 focus:ring-2 focus:ring-indigo-600 focus:outline-none " +
+  "aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-500 " +
+  "disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
+
+export function Field({ label: text, hint, children, htmlFor, required }: { label: string; hint?: string; children: ReactNode; htmlFor?: string; required?: boolean }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-slate-700">
+      <label htmlFor={htmlFor} className="mb-1 block text-xs font-semibold text-slate-700">
         {text}
+        {required && (
+          <span aria-hidden="true" className="ml-0.5 text-red-600">
+            *
+          </span>
+        )}
       </label>
       {children}
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
@@ -155,11 +278,32 @@ export function Field({ label: text, hint, children, htmlFor }: { label: string;
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cn(FIELD, props.className)} />;
 }
-export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={cn(FIELD, props.className)} />;
+
+/** A native select (keyboard and screen-reader behaviour for free) with a visible chevron. */
+export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div className={cn("relative", className)}>
+      <select {...props} className={cn(FIELD, "cursor-pointer appearance-none pr-9")} />
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-slate-500" />
+    </div>
+  );
 }
+
 export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea rows={3} {...props} className={cn(FIELD, props.className)} />;
+}
+
+/** A labelled checkbox with a 36px row target. */
+export function Checkbox({ label: text, hint, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: string }) {
+  return (
+    <label className="flex min-h-9 cursor-pointer items-start gap-2.5 rounded-lg py-1.5 text-sm text-slate-800 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+      <input type="checkbox" {...props} className={cn("mt-0.5 h-4 w-4 shrink-0 rounded border-slate-400", props.className)} />
+      <span>
+        {text}
+        {hint && <span className="block text-xs text-slate-500">{hint}</span>}
+      </span>
+    </label>
+  );
 }
 
 /* ------------------------------------------------------------------ states */
@@ -213,9 +357,9 @@ export function ErrorPanel({ error, onRetry }: { error: ApiError; onRetry?: () =
           {error.problem.correlationId ? ` · ${error.problem.correlationId}` : ""}
         </div>
         {onRetry && !forbidden && (
-          <button onClick={onRetry} className="mt-2 text-xs font-medium underline">
+          <Button small className="mt-2" onClick={onRetry}>
             Try again
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -239,10 +383,30 @@ export function Dialog({ open, title, onClose, children, wide }: { open: boolean
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const opener = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      // Keep Tab inside the dialog.
+      if (e.key === "Tab" && ref.current) {
+        const items = ref.current.querySelectorAll<HTMLElement>("button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])");
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
     window.addEventListener("keydown", onKey);
     ref.current?.focus();
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      opener?.focus?.();
+    };
   }, [open, onClose]);
   if (!open) return null;
   return (
@@ -258,7 +422,12 @@ export function Dialog({ open, title, onClose, children, wide }: { open: boolean
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
           <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
-          <button aria-label="Close" onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -268,23 +437,71 @@ export function Dialog({ open, title, onClose, children, wide }: { open: boolean
   );
 }
 
+/** Asks before a destructive or irreversible action; the confirming button names the action. */
+export function ConfirmDialog({
+  open,
+  title,
+  children,
+  confirmLabel,
+  busy,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  children: ReactNode;
+  confirmLabel: string;
+  busy?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog open={open} title={title} onClose={onClose}>
+      <div className="flex gap-3 text-sm text-slate-700">
+        <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+        <div>{children}</div>
+      </div>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="danger" busy={busy} onClick={onConfirm} data-testid="confirm-action">
+          {confirmLabel}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (t: T) => void }) {
   return (
-    <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-slate-200">
+    <div
+      role="tablist"
+      className="flex gap-1 overflow-x-auto border-b border-slate-200"
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const i = tabs.findIndex((t) => t.id === value);
+        const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+        onChange(next.id);
+        (e.currentTarget.querySelector(`[data-testid="tab-${next.id}"]`) as HTMLElement | null)?.focus();
+      }}
+    >
       {tabs.map((t) => (
         <button
           key={t.id}
+          type="button"
           role="tab"
           aria-selected={value === t.id}
+          tabIndex={value === t.id ? 0 : -1}
           data-testid={`tab-${t.id}`}
           onClick={() => onChange(t.id)}
           className={cn(
-            "-mb-px border-b-2 px-3.5 py-2.5 text-sm font-medium whitespace-nowrap",
-            value === t.id ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-800",
+            "-mb-px min-h-10 rounded-t-lg border-b-2 px-3.5 py-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none focus-visible:ring-inset",
+            value === t.id ? "border-indigo-600 bg-indigo-50/60 text-indigo-800" : "border-transparent text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900",
           )}
         >
           {t.label}
-          {t.count !== undefined && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{t.count}</span>}
+          {t.count !== undefined && (
+            <span className={cn("ml-1.5 rounded-full px-1.5 py-0.5 text-xs", value === t.id ? "bg-indigo-100 text-indigo-800" : "bg-slate-100 text-slate-600")}>{t.count}</span>
+          )}
         </button>
       ))}
     </div>

@@ -40,3 +40,4 @@ scan-output/
 console-session/
 console-session.err
 console-session.log
+console-session.log.err

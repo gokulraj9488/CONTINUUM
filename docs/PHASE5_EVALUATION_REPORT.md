@@ -63,6 +63,8 @@ The stub answers from the package it receives, so its compliance is expected to 
 
 ## 5. Stub run 20261116T014800-stub-a (executed 2026-11-16)
 
+> **Attribution correction (2026-11-17).** This run was executed on 2026-11-16 at 01:48, before the Phase 5 code commit `a127aac` (13:04) and on an uncommitted working tree; it was attributed to `78cdbdc`. The release-readiness audit re-ran the same command on `0d1e486` (code identical to `78cdbdc`): run `20261116T194304-stub-a`, same dataset SHA-256, identical metrics. After the post-audit changes (draft narratives need a claim, free-text redaction, cost on missing usage) the run must be repeated on the new commit before its numbers are cited for it.
+
 | Item | Value |
 |---|---|
 | Command | `mvn -B -o verify -Pevaluation -Dit.test=EvaluationHarnessIT -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false -Devaluation.route=stub-a` |
