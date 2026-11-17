@@ -73,7 +73,8 @@ public final class InvestigationViews {
       List<OutcomeView> outcomes,
       Instant createdAt,
       Instant asOf,
-      boolean alreadyExisted) {}
+      boolean alreadyExisted,
+      int detailsVersion) {}
 
   public record SummaryView(
       UUID investigationId, String title, String priority, String state, UUID ownerId) {}

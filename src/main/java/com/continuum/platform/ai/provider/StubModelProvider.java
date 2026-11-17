@@ -44,7 +44,9 @@ public final class StubModelProvider implements ModelProvider {
     ALL_HYPOTHESES,
     ONLY_INVALID_CLAIMS,
     /** The provider accepted the request, then this process died (throws {@link Crash}). */
-    CRASH_AFTER_ACCEPT
+    CRASH_AFTER_ACCEPT,
+    /** A valid answer whose response reports no token usage (some providers omit it). */
+    NO_USAGE
   }
 
   /**
@@ -192,7 +194,7 @@ public final class StubModelProvider implements ModelProvider {
     return new ProviderResponse(
         text,
         "STOP",
-        new ProviderResponse.Usage(in, out, true),
+        fault == Fault.NO_USAGE ? null : new ProviderResponse.Usage(in, out, true),
         "stub-1",
         "stub-" + request.requestId(),
         latency);

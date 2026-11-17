@@ -105,6 +105,8 @@ export type Investigation = {
   createdAt: string;
   asOf?: string;
   alreadyExisted: boolean;
+  /** The version of owner, scope and hypothesis; sent back as expectedVersion with a change. */
+  detailsVersion: number;
 };
 
 export type EventView = {

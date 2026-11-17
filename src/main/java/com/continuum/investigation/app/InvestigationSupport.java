@@ -301,7 +301,8 @@ public class InvestigationSupport {
         outcomes,
         inv.createdAt(),
         asOf,
-        alreadyExisted);
+        alreadyExisted,
+        version.version());
   }
 
   public ApprovalRequestView requestView(RequestRow r) {

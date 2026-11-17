@@ -32,6 +32,15 @@ final class ModelHttpClient {
   static final int MAX_RESPONSE_BYTES = 1 << 20;
   static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
 
+  /** Ends response-body reads that outlive the request deadline (one daemon thread). */
+  private static final java.util.concurrent.ScheduledExecutorService WATCHDOG =
+      java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
+          r -> {
+            Thread t = new Thread(r, "continuum-model-http-deadline");
+            t.setDaemon(true);
+            return t;
+          });
+
   record HttpResult(int status, String body, String requestIdHeader, Duration latency) {
     @Override
     public String toString() {
@@ -143,12 +152,44 @@ final class ModelHttpClient {
       throw new ProviderFailure(
           ProviderFailure.Kind.TRANSIENT, "INTERRUPTED", ProviderFailure.Billing.POSSIBLY_BILLED);
     }
+    // The client's request timeout ends when the headers arrive; the body gets the rest of the
+    // same deadline. A watchdog closes the stream when it passes, which ends a stalled read
+    // (reviewer finding D6).
+    long remainingNanos = timeout.toNanos() - (System.nanoTime() - started);
     byte[] bytes;
+    java.util.concurrent.atomic.AtomicBoolean expired =
+        new java.util.concurrent.atomic.AtomicBoolean(false);
     try (InputStream in = response.body()) {
-      bytes = in.readNBytes(MAX_RESPONSE_BYTES + 1);
+      if (remainingNanos <= 0) {
+        throw new ProviderFailure(
+            ProviderFailure.Kind.TRANSIENT, "TIMEOUT", ProviderFailure.Billing.POSSIBLY_BILLED);
+      }
+      java.util.concurrent.ScheduledFuture<?> watchdog =
+          WATCHDOG.schedule(
+              () -> {
+                expired.set(true);
+                try {
+                  in.close();
+                } catch (IOException ignored) {
+                  // the read fails either way
+                }
+              },
+              remainingNanos,
+              java.util.concurrent.TimeUnit.NANOSECONDS);
+      try {
+        bytes = in.readNBytes(MAX_RESPONSE_BYTES + 1);
+      } finally {
+        watchdog.cancel(false);
+      }
+      if (expired.get()) {
+        throw new ProviderFailure(
+            ProviderFailure.Kind.TRANSIENT, "TIMEOUT", ProviderFailure.Billing.POSSIBLY_BILLED);
+      }
     } catch (IOException e) {
       throw new ProviderFailure(
-          ProviderFailure.Kind.TRANSIENT, "IO_ERROR", ProviderFailure.Billing.POSSIBLY_BILLED);
+          ProviderFailure.Kind.TRANSIENT,
+          expired.get() ? "TIMEOUT" : "IO_ERROR",
+          ProviderFailure.Billing.POSSIBLY_BILLED);
     }
     if (bytes.length > MAX_RESPONSE_BYTES) {
       throw new ProviderFailure(

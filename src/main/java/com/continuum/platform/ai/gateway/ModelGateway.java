@@ -128,6 +128,15 @@ public class ModelGateway {
   private final ModelProviders providers;
   private final BudgetLedger budget;
   private final CircuitBreakers circuits;
+
+  /**
+   * Permanent failures that concern the provider configuration shared by every tenant (the key, the
+   * model id), and therefore open the circuit for all. Any other permanent failure (a rejected
+   * request) concerns that request only.
+   */
+  static final java.util.Set<String> PROVIDER_WIDE_PERMANENT =
+      java.util.Set.of("AUTH", "MODEL_NOT_FOUND");
+
   private final Clock clock;
   private final MeterRegistry meters;
 
@@ -212,8 +221,9 @@ public class ModelGateway {
       long cost = e.costMicroUsd(inputTokens, outputTokens);
       if (!budget.reserveWithinCommand(
           invocationId, inputTokens, outputTokens, cost, policy.budget(), now, commandId)) {
-        // The budget is per tenant: another model would not change that.
-        circuits.neutral(e.providerId());
+        // The budget is per tenant: another model would not change that. No call was made, so the
+        // circuit learns nothing: a half-open circuit stays half-open.
+        circuits.release(e.providerId());
         candidates.add(new Candidate(key, e.providerId(), e.modelId(), "BUDGET"));
         skipped(SkipReason.BUDGET_EXHAUSTED);
         return new Skipped(SkipReason.BUDGET_EXHAUSTED, List.copyOf(candidates));
@@ -324,11 +334,18 @@ public class ModelGateway {
       switch (f.kind()) {
         case TRANSIENT -> circuits.failure(route.providerId(), now, false);
         case PERMANENT -> {
-          circuits.failure(route.providerId(), now, true);
-          log.error(
-              "Model provider {} failed permanently ({}); its circuit is open. Check its configuration and key.",
-              route.providerId(),
-              f.code());
+          if (PROVIDER_WIDE_PERMANENT.contains(f.code())) {
+            // The key or the model is shared by every tenant: open the circuit for all.
+            circuits.failure(route.providerId(), now, true);
+            log.error(
+                "Model provider {} failed permanently ({}); its circuit is open. Check its configuration and key.",
+                route.providerId(),
+                f.code());
+          } else {
+            // The provider answered and refused this one request (D7): that says nothing about its
+            // health for other requests or other tenants.
+            circuits.neutral(route.providerId());
+          }
         }
         default -> circuits.neutral(route.providerId());
       }
@@ -366,8 +383,11 @@ public class ModelGateway {
   public Settlement settle(Routed route, CallResult result, Instant now, UUID commandId) {
     ModelCatalogue.Entry e = catalogue.find(route.catalogueKey()).orElse(null);
     if (result instanceof Output o) {
+      // Without reported usage, both sides are charged at their reservation (the conservative
+      // input estimate and the model's maximum output): never less than the call could have cost
+      // (reviewer finding D8; it used to charge one output token).
       int in = o.usageReported() ? o.inputTokens() : route.reservedInputTokens();
-      int out = o.usageReported() ? o.outputTokens() : Math.max(o.outputTokens(), 1);
+      int out = o.usageReported() ? o.outputTokens() : route.reservedOutputTokens();
       long cost = e == null ? route.reservedCostMicroUsd() : e.costMicroUsd(in, out);
       BudgetLedger.SettleBasis basis =
           o.usageReported() ? BudgetLedger.SettleBasis.REPORTED : BudgetLedger.SettleBasis.ESTIMATE;

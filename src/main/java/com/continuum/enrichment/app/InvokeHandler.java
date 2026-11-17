@@ -646,7 +646,13 @@ public class InvokeHandler
     EnrichmentRepository.PackageRow pkg =
         repository.findPackage(prepared.packageId()).orElseThrow();
     AliasMap aliases = AliasMap.fromJson(json.readTree(pkg.aliasMapJson()));
-    CitationValidator.Result v = CitationValidator.validate(contract, parsed, aliases, json);
+    java.util.Set<String> subjectAliases = new java.util.HashSet<>();
+    repository
+        .findRequest(prepared.requestId())
+        .flatMap(r -> aliases.existing(AliasKind.N, r.subjectId()))
+        .ifPresent(subjectAliases::add);
+    CitationValidator.Result v =
+        CitationValidator.validate(contract, parsed, aliases, json, subjectAliases);
     report(report, v);
     for (CitationValidator.Verdict verdict : v.verdicts()) {
       meters
@@ -770,15 +776,14 @@ public class InvokeHandler
     String version = result instanceof ModelGateway.Output o ? o.reportedModelVersion() : null;
     String providerRequestId =
         result instanceof ModelGateway.Output o ? o.providerRequestId() : null;
+    // REPORTED: the provider's own count. NOT_BILLED: nothing was charged. Anything else (no usage
+    // reported, outcome unknown) was charged at the reservation, which is conservative.
     String basis =
         switch (settlement.basis()) {
-          case "REPORTED", "ESTIMATE" -> "REPORTED";
+          case "REPORTED" -> "REPORTED";
           case "NOT_BILLED" -> "NOT_BILLED";
           default -> "ESTIMATED_CONSERVATIVE";
         };
-    if ("ESTIMATE".equals(settlement.basis())) {
-      basis = "ESTIMATED_CONSERVATIVE";
-    }
     repository.insertResult(
         new EnrichmentRepository.ResultRow(
             prepared.invocationId(),

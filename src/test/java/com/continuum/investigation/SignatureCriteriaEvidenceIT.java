@@ -286,4 +286,45 @@ class SignatureCriteriaEvidenceIT extends InvestigationScenario {
         StandardCharsets.UTF_8);
     assertThat(p95).isLessThan(Duration.ofMinutes(5).toMillis());
   }
+
+  // ------------------------------------------------------------------ D12
+
+  /**
+   * Reviewer finding D12 (reproduced): two people changed the scope from the same loaded version
+   * and the second silently replaced the first. With the version the change was based on, the
+   * second is refused and nothing is lost.
+   */
+  @Test
+  void aScopeChangeBasedOnAnOutdatedVersionIsRefusedInsteadOfLosingTheOtherChange() {
+    World w = seed();
+    InvestigationView loaded = investigating(w);
+    int base = loaded.detailsVersion();
+    List<UUID> scope = new ArrayList<>(loaded.scopeEntityIds());
+    UUID extraA = entity(w.analyst(), "ASSET");
+    UUID extraB = entity(w.analyst(), "ASSET");
+
+    List<UUID> first = new ArrayList<>(scope);
+    first.add(extraA);
+    InvestigationView afterFirst =
+        investigations.updateDetails(
+            w.analyst(), loaded.investigationId(), new DetailsCommand(null, first, null, base));
+    assertThat(afterFirst.detailsVersion()).isEqualTo(base + 1);
+
+    List<UUID> second = new ArrayList<>(scope);
+    second.add(extraB);
+    assertThatThrownBy(
+            () ->
+                investigations.updateDetails(
+                    w.owner(),
+                    loaded.investigationId(),
+                    new DetailsCommand(null, second, null, base)))
+        .isInstanceOf(com.continuum.platform.error.ConflictException.class)
+        .satisfies(
+            e ->
+                assertThat(((com.continuum.platform.error.ConflictException) e).code())
+                    .isEqualTo("DETAILS_VERSION_CONFLICT"));
+    assertThat(investigations.get(w.analyst(), loaded.investigationId(), null).scopeEntityIds())
+        .contains(extraA)
+        .doesNotContain(extraB);
+  }
 }

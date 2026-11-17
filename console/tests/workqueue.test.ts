@@ -15,6 +15,7 @@ const base: Investigation = {
   outcomes: [],
   createdAt: "2026-01-01T00:00:00Z",
   alreadyExisted: false,
+  detailsVersion: 1,
 };
 
 const ev = (kind: string, payload: Record<string, unknown>): EventView => ({ seq: 1, kind, actorId: "a", at: "2026-01-01T00:00:00Z", payload });

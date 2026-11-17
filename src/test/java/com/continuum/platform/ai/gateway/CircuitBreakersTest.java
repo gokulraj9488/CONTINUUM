@@ -52,4 +52,25 @@ class CircuitBreakersTest {
     circuits.failure("r", t0.plusSeconds(4), false);
     assertThat(circuits.state("r", t0.plusSeconds(5))).isEqualTo(CircuitBreakers.State.OPEN);
   }
+
+  /** D7: a budget refusal frees the probe without closing a half-open circuit. */
+  @Test
+  void releasingAProbeLeavesAHalfOpenCircuitHalfOpen() {
+    circuits.failure("p", t0, true);
+    assertThat(circuits.tryAcquire("p", t0.plusSeconds(61))).isTrue();
+    circuits.release("p");
+    assertThat(circuits.state("p", t0.plusSeconds(61))).isEqualTo(CircuitBreakers.State.HALF_OPEN);
+    // The freed probe slot can be taken again, and only a real outcome changes the state.
+    assertThat(circuits.tryAcquire("p", t0.plusSeconds(62))).isTrue();
+    circuits.failure("p", t0.plusSeconds(62), false);
+    assertThat(circuits.state("p", t0.plusSeconds(62))).isEqualTo(CircuitBreakers.State.OPEN);
+  }
+
+  /** D7: only key and model failures are provider-wide. */
+  @Test
+  void onlyConfigurationFailuresArePermanentForEveryTenant() {
+    assertThat(ModelGateway.PROVIDER_WIDE_PERMANENT)
+        .containsExactlyInAnyOrder("AUTH", "MODEL_NOT_FOUND");
+    assertThat(ModelGateway.PROVIDER_WIDE_PERMANENT).doesNotContain("BAD_REQUEST");
+  }
 }

@@ -214,4 +214,27 @@ class BudgetIT extends EnrichmentScenario {
     assertThat(stubA().callCount()).isEqualTo(1);
     assertThat(List.of(s.conservativeCharges())).containsExactly(1);
   }
+
+  /** Reviewer finding D8: a response without usage is charged at its reservation, not one token. */
+  @Test
+  void aResponseWithoutReportedUsageIsChargedAtItsFullReservation() {
+    World w = seed(true, "stub-a");
+    long before = budget.get(w.admin()).tokensUsed();
+    clock.advance(java.time.Duration.ofMinutes(1)); // so that "latest" is unambiguous
+    stubA().script(StubModelProvider.Fault.NO_USAGE);
+    enrichments.request(
+        w.analyst(),
+        new com.continuum.enrichment.app.EnrichmentService.RequestCommand(
+            "FINDING", w.findingId(), "CONSEQUENCE_ANALYSIS"));
+    drainAll();
+    var done = status(list(w.analyst(), w.findingId()), "CONSEQUENCE_ANALYSIS");
+    assertThat(done.latestRequest().state()).isEqualTo("COMPLETED");
+    var inv = enrichments.trace(w.auditor(), done.latestEnrichment().enrichmentId()).invocations();
+    var last = inv.get(inv.size() - 1);
+    assertThat(last.usageBasis()).isEqualTo("ESTIMATED_CONSERVATIVE");
+    // The model's maximum output (2048 for the stub catalogue entry or more), never a single token.
+    assertThat(last.outputTokens()).isGreaterThan(100);
+    assertThat(budget.get(w.admin()).tokensUsed() - before)
+        .isEqualTo((long) last.inputTokens() + last.outputTokens());
+  }
 }

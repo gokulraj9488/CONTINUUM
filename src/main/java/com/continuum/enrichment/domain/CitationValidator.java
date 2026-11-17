@@ -81,6 +81,20 @@ public final class CitationValidator {
   /** Validates a schema-valid output against the aliases of its own package. */
   public static Result validate(
       CapabilityContract contract, JsonNode output, AliasMap aliases, JsonMapper json) {
+    return validate(contract, output, aliases, json, Set.of());
+  }
+
+  /**
+   * As {@link #validate(CapabilityContract, JsonNode, AliasMap, JsonMapper)}, where {@code
+   * subjectAliases} are the aliases of the enrichment's own subject: a comparison may not present
+   * the subject as its own precedent (reviewer finding D9).
+   */
+  public static Result validate(
+      CapabilityContract contract,
+      JsonNode output,
+      AliasMap aliases,
+      JsonMapper json,
+      Set<String> subjectAliases) {
     List<Verdict> verdicts = new ArrayList<>();
     Map<String, Integer> rejected = new LinkedHashMap<>();
     int claims = 0;
@@ -155,7 +169,8 @@ public final class CitationValidator {
     if (contract.structureField() != null) {
       ArrayNode kept = json.createArrayNode();
       for (JsonNode e : output.path(contract.structureField())) {
-        ObjectNode filtered = filterEntry(contract, e, aliases, validIds, validClaimIds, json);
+        ObjectNode filtered =
+            filterEntry(contract, e, aliases, validIds, validClaimIds, json, subjectAliases);
         if (filtered == null) {
           dropped++;
         } else {
@@ -207,7 +222,8 @@ public final class CitationValidator {
       AliasMap aliases,
       Set<String> validIds,
       Set<String> validClaimIds,
-      JsonMapper json) {
+      JsonMapper json,
+      Set<String> subjectAliases) {
     ArrayNode ids = json.createArrayNode();
     boolean anyClaim = false;
     for (JsonNode id : e.path("statementIds")) {
@@ -224,7 +240,9 @@ public final class CitationValidator {
     switch (contract) {
       case SIMILAR_CASES -> {
         String c = e.path("case").asString("");
-        if (!aliases.contains(c) || AliasKind.ofAlias(c) != AliasKind.N) {
+        if (!aliases.contains(c)
+            || AliasKind.ofAlias(c) != AliasKind.N
+            || subjectAliases.contains(c)) {
           return null;
         }
         out.put("case", c);

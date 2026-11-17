@@ -48,8 +48,19 @@ public class InvestigationService {
       String hypothesis,
       String priority) {}
 
-  /** A change of owner, scope or hypothesis; null fields keep their current value. */
-  public record DetailsCommand(UUID ownerId, List<UUID> scopeEntityIds, String hypothesis) {}
+  /**
+   * A change of owner, scope or hypothesis; null fields keep their current value. {@code
+   * expectedVersion}, when given, is the {@code detailsVersion} the person's change was based on:
+   * if the details changed since, the command is refused (DETAILS_VERSION_CONFLICT) instead of
+   * silently replacing someone else's change (reviewer finding D12). It is optional so that
+   * existing clients keep working; the console always sends it.
+   */
+  public record DetailsCommand(
+      UUID ownerId, List<UUID> scopeEntityIds, String hypothesis, Integer expectedVersion) {
+    public DetailsCommand(UUID ownerId, List<UUID> scopeEntityIds, String hypothesis) {
+      this(ownerId, scopeEntityIds, hypothesis, null);
+    }
+  }
 
   private final InvestigationRepository repository;
   private final InvestigationSupport support;
@@ -157,19 +168,31 @@ public class InvestigationService {
                 "A closed investigation must be reopened before it is changed");
           }
           VersionRow current = support.currentVersion(id);
+          if (cmd.expectedVersion() != null && cmd.expectedVersion() != current.version()) {
+            throw new ConflictException(
+                "DETAILS_VERSION_CONFLICT",
+                "The investigation's details changed since you loaded them; reload and apply your change again");
+          }
           UUID owner = cmd.ownerId() != null ? cmd.ownerId() : current.ownerId();
           List<UUID> scopeIds =
               cmd.scopeEntityIds() != null ? cmd.scopeEntityIds() : current.scopeEntityIds();
           String hypothesis = cmd.hypothesis() != null ? cmd.hypothesis() : current.hypothesis();
-          repository.insertVersion(
-              id,
-              current.version() + 1,
-              owner,
-              scopeIds,
-              hypothesis,
-              ctx.actor().id(),
-              support.now(),
-              scope.commandId());
+          try {
+            repository.insertVersion(
+                id,
+                current.version() + 1,
+                owner,
+                scopeIds,
+                hypothesis,
+                ctx.actor().id(),
+                support.now(),
+                scope.commandId());
+          } catch (org.springframework.dao.DuplicateKeyException raced) {
+            // Two changes based on the same version at the same moment: the second is refused.
+            throw new ConflictException(
+                "DETAILS_VERSION_CONFLICT",
+                "The investigation's details changed since you loaded them; reload and apply your change again");
+          }
           Map<String, Object> payload = new LinkedHashMap<>();
           payload.put("version", current.version() + 1);
           if (cmd.ownerId() != null && !cmd.ownerId().equals(current.ownerId())) {

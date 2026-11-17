@@ -62,9 +62,12 @@ public class SimilarCaseRetriever {
     List<SimilarityScorer.Features> pool = new ArrayList<>();
     Map<UUID, FindingQueryService.CaseCandidate> byId = new java.util.HashMap<>();
     for (FindingQueryService.CaseCandidate c : candidates) {
-      // The subject's own episode chain (same rule, same root entity) is not a precedent.
+      // The subject's own episode chain (same rule, same root entity) is not a precedent, and
+      // neither is a finding recorded after the subject (reviewer finding D11): a precedent is an
+      // earlier case, even when the subject is enriched again later.
       if (c.findingId().equals(subject.findingId())
-          || (c.rootEntityId() != null && c.rootEntityId().equals(subject.rootEntityId()))) {
+          || (c.rootEntityId() != null && c.rootEntityId().equals(subject.rootEntityId()))
+          || !c.createdAt().isBefore(subject.createdAt())) {
         continue;
       }
       pool.add(features(c.findingId(), c.findingType(), c.latest(), c.createdAt()));

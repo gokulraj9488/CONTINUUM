@@ -101,6 +101,15 @@ final class CircuitBreakers {
     c.probeInFlight = false;
   }
 
+  /**
+   * The admitted call never reached the provider (the tenant's budget refused it): the probe slot
+   * is freed and the state is left as it was. Unlike {@link #neutral}, a half-open circuit stays
+   * half- open, because nothing was learned about the provider (reviewer finding D7).
+   */
+  synchronized void release(String provider) {
+    of(provider).probeInFlight = false;
+  }
+
   synchronized State state(String provider, Instant now) {
     Circuit c = of(provider);
     if (c.state == State.OPEN && !now.isBefore(c.openUntil)) {

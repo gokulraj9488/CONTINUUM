@@ -619,6 +619,10 @@
       },
       "DetailsCommand" : {
         "properties" : {
+          "expectedVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "hypothesis" : {
             "type" : "string"
           },
@@ -1264,6 +1268,10 @@
           "createdAt" : {
             "format" : "date-time",
             "type" : "string"
+          },
+          "detailsVersion" : {
+            "format" : "int32",
+            "type" : "integer"
           },
           "findingIds" : {
             "items" : {

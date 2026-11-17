@@ -67,7 +67,7 @@ export function ScopeSuggestions({ inv, historical, onChange }: { inv: Investiga
                         onClick={async () => {
                           setAdding(sg.entity);
                           const ok = await add.run(
-                            () => api(`/investigations/${inv.investigationId}/details`, { method: "POST", body: { scopeEntityIds: [...inv.scopeEntityIds, r.id] } }),
+                            () => api(`/investigations/${inv.investigationId}/details`, { method: "POST", body: { scopeEntityIds: [...inv.scopeEntityIds, r.id], expectedVersion: inv.detailsVersion } }),
                             "Added to the scope (by you)",
                           );
                           setAdding(null);

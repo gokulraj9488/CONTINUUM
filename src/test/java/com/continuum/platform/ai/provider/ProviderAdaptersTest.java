@@ -224,4 +224,42 @@ class ProviderAdaptersTest {
         .isInstanceOfSatisfying(
             ProviderFailure.class, f -> assertThat(f.code()).isEqualTo("KEY_MISSING"));
   }
+
+  /**
+   * Reviewer finding D6: the request timeout of Java's HTTP client ends when the response headers
+   * arrive, so a provider that sends headers and then stalls the body held the worker thread with
+   * no deadline. The whole exchange, body included, must end within the request timeout.
+   */
+  @Test
+  void aProviderThatStallsTheResponseBodyTimesOutWithinTheRequestTimeout() throws Exception {
+    server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/",
+        ex -> {
+          ex.getRequestBody().readAllBytes();
+          ex.sendResponseHeaders(200, 1000);
+          ex.getResponseBody().write("{\"mod".getBytes(StandardCharsets.UTF_8));
+          ex.getResponseBody().flush();
+          try {
+            Thread.sleep(4_000);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+          ex.close();
+        });
+    server.start();
+    ModelHttpClient http =
+        ModelHttpClient.local("http://127.0.0.1:" + server.getAddress().getPort());
+    long t0 = System.nanoTime();
+    assertThatThrownBy(
+            () -> http.postJson("/api/chat", java.util.Map.of(), "{}", Duration.ofSeconds(1)))
+        .isInstanceOf(ProviderFailure.class)
+        .satisfies(
+            e -> {
+              assertThat(((ProviderFailure) e).code()).isEqualTo("TIMEOUT");
+              assertThat(((ProviderFailure) e).billing())
+                  .isEqualTo(ProviderFailure.Billing.POSSIBLY_BILLED);
+            });
+    assertThat(Duration.ofNanos(System.nanoTime() - t0)).isLessThan(Duration.ofMillis(2_500));
+  }
 }

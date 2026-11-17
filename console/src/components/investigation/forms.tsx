@@ -197,7 +197,7 @@ export function DetailsDialog({ inv, open, onClose, onDone }: DialogProps & { in
   const f = useSubmit(onClose, onDone);
   return (
     <Dialog open={open} onClose={onClose} title="Change ownership or hypothesis">
-      <Form onSubmit={() => f.submit(() => api(`/investigations/${inv.investigationId}/details`, { method: "POST", body: { ownerId: owner, hypothesis } }), "Details updated")}>
+      <Form onSubmit={() => f.submit(() => api(`/investigations/${inv.investigationId}/details`, { method: "POST", body: { ownerId: owner, hypothesis, expectedVersion: inv.detailsVersion } }), "Details updated")}>
         <PersonPicker label="Owner" value={owner} onChange={setOwner} testId="details-owner" />
         <Field label="Working hypothesis">
           <Textarea data-testid="details-hypothesis" value={hypothesis} onChange={(e) => setHypothesis(e.target.value)} />

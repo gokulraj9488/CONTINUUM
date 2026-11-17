@@ -263,4 +263,43 @@ class CitationValidatorTest {
     assertThat(uncitedClaims).isGreaterThan(1_000);
     assertThat(uncitedClaimsRejected).isEqualTo(uncitedClaims);
   }
+
+  /** Reviewer finding D9: the subject is never its own precedent. */
+  @Test
+  void aComparisonThatPresentsTheSubjectAsAPrecedentIsDropped() {
+    ObjectNode out =
+        output(
+            "SIMILAR_CASES",
+            List.of(
+                statement("S1", "CLAIM", "PRECEDENT", "N2 had the same rule.", "N2"),
+                statement("S2", "CLAIM", "PRECEDENT", "N1 had the same rule.", "N1")));
+    ArrayNode comparisons = out.putArray("comparisons");
+    ObjectNode earlier = comparisons.addObject();
+    earlier.put("case", "N2");
+    earlier.putArray("statementIds").add("S1");
+    ObjectNode itself = comparisons.addObject();
+    itself.put("case", "N1");
+    itself.putArray("statementIds").add("S2");
+    var r =
+        CitationValidator.validate(
+            CapabilityContract.SIMILAR_CASES, out, aliases, JSON, java.util.Set.of("N1"));
+    assertThat(r.accepted().path("comparisons")).hasSize(1);
+    assertThat(r.accepted().path("comparisons").get(0).path("case").asString()).isEqualTo("N2");
+    assertThat(r.structureEntriesDropped()).isEqualTo(1);
+  }
+
+  /** Post-audit: a draft narrative of hypotheses only is not accepted. */
+  @Test
+  void aDraftNarrativeOfHypothesesOnlyIsRejected() {
+    ObjectNode out =
+        output(
+            "DRAFT_NARRATIVE",
+            List.of(statement("S1", "HYPOTHESIS", "SUMMARY", "Perhaps the sync was late.")));
+    ArrayNode sections = out.putArray("sections");
+    ObjectNode sec = sections.addObject();
+    sec.put("heading", "SUMMARY");
+    sec.putArray("statementIds").add("S1");
+    assertThat(validate("DRAFT_NARRATIVE", out).outcome())
+        .isEqualTo(CitationValidator.Outcome.REJECTED_NO_VALID_CLAIM);
+  }
 }
