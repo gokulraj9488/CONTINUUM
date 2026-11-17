@@ -190,6 +190,18 @@ public class MemoryQueryService {
         .toList();
   }
 
+  /**
+   * Every distinct personal string value of the tenant for the given {@code
+   * "SUBJECT_TYPE|predicate"} keys (current and historical, erased values excluded), newest first,
+   * at most {@code limit}. For redaction only: a caller inside a command that must keep personal
+   * values out of text.
+   */
+  public List<com.continuum.memory.domain.PersonalValue> personalValuesWithinCommand(
+      CommandContext ctx, java.util.Collection<String> keys, int limit) {
+    authorisation.require(ctx, Action.FACT_READ);
+    return facts.personalStringValues(keys, limit);
+  }
+
   /** The type of an entity, for a caller inside a command. */
   public java.util.Optional<String> entityTypeWithinCommand(CommandContext ctx, UUID entityId) {
     authorisation.require(ctx, Action.ENTITY_READ);

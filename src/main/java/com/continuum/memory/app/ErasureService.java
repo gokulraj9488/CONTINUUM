@@ -34,18 +34,21 @@ public class ErasureService {
   private final EntityRepository entities;
   private final ErasureRepository erasures;
   private final Clock clock;
+  private final java.util.List<com.continuum.memory.domain.ErasureParticipant> participants;
 
   public ErasureService(
       CommandRunner runner,
       AuthorisationService authorisation,
       EntityRepository entities,
       ErasureRepository erasures,
-      Clock clock) {
+      Clock clock,
+      java.util.List<com.continuum.memory.domain.ErasureParticipant> participants) {
     this.runner = runner;
     this.authorisation = authorisation;
     this.entities = entities;
     this.erasures = erasures;
     this.clock = clock;
+    this.participants = java.util.List.copyOf(participants);
   }
 
   public ErasureOutcome erase(
@@ -87,6 +90,9 @@ public class ErasureService {
           scope.detail("entitiesInScope", counts.entitiesInScope());
           scope.detail("factsCleared", counts.factsCleared());
           scope.detail("evidenceCleared", counts.evidenceCleared());
+          for (com.continuum.memory.domain.ErasureParticipant p : participants) {
+            scope.detail(p.name() + "Cleared", p.erase(requestId));
+          }
           return new ErasureOutcome(
               requestId, counts.entitiesInScope(), counts.factsCleared(), counts.evidenceCleared());
         });

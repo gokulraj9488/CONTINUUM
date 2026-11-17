@@ -646,4 +646,39 @@ public class FactRepository {
         withSupersession ? instant(rs, "superseded_at_known") : null,
         withSupersession ? instant(rs, "superseded_later_at") : null);
   }
+
+  /**
+   * Every distinct string value of the given personal attributes ({@code "SUBJECT_TYPE|predicate"})
+   * in the current tenant, current and historical, erased values excluded, newest first, at most
+   * {@code limit}. Used to keep the names of people who are not part of a context package out of
+   * free text sent to a model provider.
+   */
+  public List<com.continuum.memory.domain.PersonalValue> personalStringValues(
+      java.util.Collection<String> keys, int limit) {
+    if (keys.isEmpty()) {
+      return List.of();
+    }
+    return jdbc.sql(
+            """
+            SELECT k, v FROM (
+              SELECT f.subject_type || '|' || f.predicate AS k, f.value #>> '{}' AS v,
+                     max(f.recorded_at) AS last_recorded
+                FROM memory.fact f
+               WHERE f.tenant_id = :tenant
+                 AND f.kind = 'ATTRIBUTE'
+                 AND f.erased_at IS NULL
+                 AND jsonb_typeof(f.value) = 'string'
+                 AND f.subject_type || '|' || f.predicate IN (:keys)
+               GROUP BY 1, 2) d
+             ORDER BY last_recorded DESC
+             LIMIT :limit
+            """)
+        .param("tenant", TenantContext.require())
+        .param("keys", List.copyOf(keys))
+        .param("limit", limit)
+        .query(
+            (rs, i) ->
+                new com.continuum.memory.domain.PersonalValue(rs.getString("k"), rs.getString("v")))
+        .list();
+  }
 }

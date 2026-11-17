@@ -150,6 +150,21 @@ public class ContextPackager {
       Set.of(
           "name", "title", "description", "legal_name", "services", "text_reference", "treatment");
 
+  /**
+   * The personal attributes whose values, anywhere in the tenant, are redacted from text (the
+   * directory pass of {@link TextScrubber}). E-mail addresses are also caught by pattern.
+   */
+  static final Set<String> DIRECTORY_KEYS =
+      Set.of(
+          "PERSON|display_name",
+          "PERSON|email",
+          "PERSON|source_identifier",
+          "IDENTITY_ACCOUNT|account_identifier",
+          "SOURCE_RECORD|external_identifier");
+
+  /** At most this many directory values are loaded per package (newest first). */
+  static final int DIRECTORY_LIMIT = 50_000;
+
   /** Incoming relationships to the subject's root that make good scope candidates. */
   static final Set<String> INCOMING_SCOPE = Set.of("owned_by", "reports_to");
 
@@ -430,6 +445,13 @@ public class ContextPackager {
       this.ctx = ctx;
       this.policy = policy;
       this.now = now;
+      for (var v : memory.personalValuesWithinCommand(ctx, DIRECTORY_KEYS, DIRECTORY_LIMIT)) {
+        if (v.key().equals("PERSON|display_name")) {
+          scrubber.knowDirectoryName(v.value());
+        } else {
+          scrubber.knowDirectoryIdentifier(v.value());
+        }
+      }
     }
 
     ObjectNode header(AiCapability capability) {
@@ -954,7 +976,10 @@ public class ContextPackager {
       } else {
         JsonNode value = value(f.valueJson());
         if (UNTRUSTED_TEXT.contains(f.predicate())
-            || (value.isString() && !SAFE_CODE.matcher(value.asString()).matches())) {
+            || (value.isString() && !SAFE_CODE.matcher(value.asString()).matches())
+            || (value.isString() && scrubber.wouldChange(value.asString()))) {
+          // Free text, or a short code-like value that still carries a personal value (a name in
+          // a category, an account name in a status): untrusted and scrubbed.
           o.put("trust", "UNTRUSTED");
           o.put(
               "untrustedText",

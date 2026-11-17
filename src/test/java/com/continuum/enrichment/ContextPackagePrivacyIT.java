@@ -153,7 +153,7 @@ class ContextPackagePrivacyIT extends EnrichmentScenario {
       }
       assertThat(String.join("\n", sent.stream().map(ProviderRequest::userContent).toList()))
           .containsPattern("PERSON\\(X[0-9]+\\)")
-          .contains("untrustedText", "Canary-Inject-5521");
+          .contains("untrustedText", "Probe-Inject-5521");
 
       // 2. Every stored package and output of tenant A, read as an auditor (raw output visible).
       List<UUID> subjects =
@@ -211,7 +211,7 @@ class ContextPackagePrivacyIT extends EnrichmentScenario {
                 SECOND_NAME,
                 SECOND_EMAIL,
                 OTHER_TENANT_NAME,
-                "Canary-Inject-5521")) {
+                "Probe-Inject-5521")) {
           assertThat(line).as("log line").doesNotContain(f);
         }
       }
@@ -225,7 +225,7 @@ class ContextPackagePrivacyIT extends EnrichmentScenario {
     if (node.isObject()) {
       for (String name : node.propertyNames()) {
         JsonNode v = node.get(name);
-        if (v.isString() && v.asString().contains("Canary-Inject-5521")) {
+        if (v.isString() && v.asString().contains("Probe-Inject-5521")) {
           assertThat(name).isEqualTo("untrustedText");
           assertThat(node.path("trust").asString()).isEqualTo("UNTRUSTED");
         }
