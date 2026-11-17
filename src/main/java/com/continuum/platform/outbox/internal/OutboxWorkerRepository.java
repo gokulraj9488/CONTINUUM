@@ -56,12 +56,12 @@ public class OutboxWorkerRepository {
                        FROM platform.outbox c
                       WHERE ((c.status = 'PENDING' AND c.available_at <= :now)
                              OR (c.status = 'PROCESSING' AND c.locked_until < :now))
-                        AND c.event_type %1$s
+                        AND c.event_type __LANE_FILTER__
                         AND NOT EXISTS (
                               SELECT 1 FROM platform.outbox p
                                WHERE p.tenant_id = c.tenant_id
                                  AND p.partition_key = c.partition_key
-                                 AND p.event_type %1$s
+                                 AND p.event_type __LANE_FILTER__
                                  AND p.seq < c.seq
                                  AND p.status IN ('PENDING', 'PROCESSING'))
                       ORDER BY c.seq
@@ -73,7 +73,7 @@ public class OutboxWorkerRepository {
             RETURNING o.tenant_id, o.id, o.seq, o.aggregate_type, o.aggregate_id, o.event_type,
                       o.partition_key, o.payload::text AS payload, o.correlation_id, o.attempts
             """
-                .formatted(typeFilter))
+                .replace("__LANE_FILTER__", typeFilter))
         .param("now", TimeSupport.toDb(now))
         .param("lockedUntil", TimeSupport.toDb(lockedUntil))
         .param("types", laneTypes.isEmpty() ? List.of("") : List.copyOf(laneTypes))
