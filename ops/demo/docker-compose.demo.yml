@@ -33,13 +33,15 @@ services:
       WORKER: ${CONTINUUM_DB_WORKER_PASSWORD:?}
       PROVISIONER: ${CONTINUUM_DB_PROVISIONER_PASSWORD:?}
       PAYLOAD: ${CONTINUUM_DB_PAYLOAD_PASSWORD:?}
+      IDENTITY: ${CONTINUUM_DB_IDENTITY_PASSWORD:?}
     volumes:
       - ../db/00-roles.sql:/roles.sql:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
         sed -e "s/__OWNER_PASSWORD__/$$OWNER/" -e "s/__APP_PASSWORD__/$$APP/" -e "s/__WORKER_PASSWORD__/$$WORKER/"
-        -e "s/__PROVISIONER_PASSWORD__/$$PROVISIONER/" -e "s/__PAYLOAD_PASSWORD__/$$PAYLOAD/" /roles.sql
+        -e "s/__PROVISIONER_PASSWORD__/$$PROVISIONER/" -e "s/__PAYLOAD_PASSWORD__/$$PAYLOAD/"
+        -e "s/__IDENTITY_PASSWORD__/$$IDENTITY/" /roles.sql
         | psql -h postgres -U postgres -d continuum -v ON_ERROR_STOP=1 -q
     networks: [internal]
     restart: "no"

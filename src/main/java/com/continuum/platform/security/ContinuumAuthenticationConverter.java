@@ -50,7 +50,7 @@ public class ContinuumAuthenticationConverter
             .orElseThrow(() -> new BadCredentialsException("Token is not acceptable"));
     Actor actor =
         actorDirectory
-            .findBySubject(tenantId, subject)
+            .findActiveBySubject(tenantId, subject)
             .orElseThrow(() -> new BadCredentialsException("Token is not acceptable"));
     return new ContinuumAuthentication(new ContinuumPrincipal(tenantId, actor), scopesOf(jwt));
   }

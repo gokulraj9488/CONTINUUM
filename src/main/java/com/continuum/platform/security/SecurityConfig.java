@@ -27,9 +27,16 @@ public class SecurityConfig {
       ContinuumAuthenticationConverter converter,
       ApiSecurityErrorHandlers errorHandlers,
       ContinuumProperties properties,
-      org.springframework.core.env.Environment env)
+      org.springframework.core.env.Environment env,
+      org.springframework.beans.factory.ObjectProvider<
+              com.continuum.platform.identity.AccessTokenService>
+          identityTokens,
+      org.springframework.beans.factory.ObjectProvider<
+              org.springframework.security.oauth2.jwt.JwtDecoder>
+          configuredDecoder)
       throws Exception {
     boolean demo = env.getProperty("continuum.demo.enabled", Boolean.class, false);
+    var identity = identityTokens.getIfAvailable();
     http.csrf(csrf -> csrf.disable())
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(
@@ -42,10 +49,16 @@ public class SecurityConfig {
               // verifies
               // it before anything is persisted.
               auth.requestMatchers(HttpMethod.POST, "/api/v1/integration/webhooks/*/*").permitAll();
+              // Public signing keys: anyone may verify an exported signature.
+              auth.requestMatchers(HttpMethod.GET, "/api/v1/trust/public-keys").permitAll();
               // Demonstration deployments only (DemoGuard): starting a sandbox, and exchanging the
               // sandbox secret for a token of one of its predefined personas. Everything else of
               // the
               // demonstration needs a token, like any other call.
+              if (identity != null) {
+                // Answered only to the console, which presents the console key (ConsoleKeyFilter).
+                auth.requestMatchers("/api/v1/identity/**").permitAll();
+              }
               if (demo) {
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/demo/sandboxes").permitAll();
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/demo/sandboxes/*/token").permitAll();
@@ -55,7 +68,17 @@ public class SecurityConfig {
         .oauth2ResourceServer(
             oauth ->
                 oauth
-                    .jwt(jwt -> jwt.jwtAuthenticationConverter(converter))
+                    .jwt(
+                        jwt -> {
+                          jwt.jwtAuthenticationConverter(converter);
+                          if (identity != null) {
+                            jwt.decoder(
+                                new IssuerRoutingJwtDecoder(
+                                    identity.issuer(),
+                                    identity::decoder,
+                                    configuredDecoder.getIfAvailable()));
+                          }
+                        })
                     .authenticationEntryPoint(errorHandlers)
                     .accessDeniedHandler(errorHandlers))
         .exceptionHandling(

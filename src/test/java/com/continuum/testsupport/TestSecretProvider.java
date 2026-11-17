@@ -11,11 +11,29 @@ import java.util.concurrent.ConcurrentHashMap;
 /** In-memory secrets for tests. Values are random per run; nothing here is a real credential. */
 public final class TestSecretProvider implements SecretProvider {
 
+  /** The console key every identity test call presents. */
+  public static final String CONSOLE_KEY = "test-console-key-0123456789abcdef0123456789";
+
   private final ConcurrentHashMap<String, List<SecretVersion>> secrets = new ConcurrentHashMap<>();
   private final SecureRandom random = new SecureRandom();
 
   public TestSecretProvider() {
     put("payload-default", 1, randomKey());
+    // Record signing (V027) and product identity (V025): present in every test context.
+    put(
+        "trustsigning",
+        1,
+        com.continuum.platform.secret.EcKeys.generate().getPrivate().getEncoded());
+    put(
+        "identitytoken",
+        1,
+        com.continuum.platform.secret.EcKeys.generate().getPrivate().getEncoded());
+    put("identitymfa", 1, randomKey());
+    put("identityconsole", 1, CONSOLE_KEY.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    put(
+        "bootstrapadmin",
+        1,
+        "Bootstrap-Admin-Passphrase-42".getBytes(java.nio.charset.StandardCharsets.UTF_8));
   }
 
   public byte[] randomKey() {

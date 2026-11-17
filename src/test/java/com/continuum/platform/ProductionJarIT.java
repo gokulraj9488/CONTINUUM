@@ -68,7 +68,15 @@ class ProductionJarIT {
             "--continuum.database.payload.password=" + TestDatabase.PAYLOAD_PASSWORD,
             "--spring.security.oauth2.resourceserver.jwt.public-key-location=file:"
                 + pem.toAbsolutePath().toString().replace('\\', '/'),
-            "--continuum.outbox.worker-enabled=true"));
+            "--continuum.outbox.worker-enabled=true",
+            // Record signing (V027) needs a key; a fresh one per run.
+            "--continuum.secrets.refs.trustsigning[0].version=1",
+            "--continuum.secrets.refs.trustsigning[0].value="
+                + java.util.Base64.getEncoder()
+                    .encodeToString(
+                        com.continuum.platform.secret.EcKeys.generate()
+                            .getPrivate()
+                            .getEncoded())));
 
     Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
     List<String> output = new CopyOnWriteArrayList<>();

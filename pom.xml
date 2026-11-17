@@ -31,6 +31,10 @@
     <swagger-request-validator.version>3.0.0</swagger-request-validator.version>
     <!-- Test-scope transitive of the contract-test library; pinned past GHSA-xxph-c9ww-hj94 (fixed in 33.7.2). -->
     <guava.version>33.8.0-jre</guava.version>
+    <!-- Argon2id password hashing (Spring Security's Argon2PasswordEncoder needs BouncyCastle). -->
+    <bouncycastle.version>1.87</bouncycastle.version>
+    <!-- AWS KMS signing for the production trust signer (KMS module only; no Netty, no Apache client). -->
+    <awssdk.version>2.59.2</awssdk.version>
 
     <!-- Build plugins not managed by the parent (pinned exactly) -->
     <spotless-maven-plugin.version>3.11.0</spotless-maven-plugin.version>
@@ -93,6 +97,35 @@
     </dependency>
 
     <!-- OpenAPI (code-first). API model only; no Swagger UI in the artefact. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-mail</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcprov-jdk18on</artifactId>
+      <version>${bouncycastle.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>kms</artifactId>
+      <version>${awssdk.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>netty-nio-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache-client</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>url-connection-client</artifactId>
+      <version>${awssdk.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>

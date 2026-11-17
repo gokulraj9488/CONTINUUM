@@ -43,6 +43,7 @@ public final class TestDatabase {
   public static final String WORKER_PASSWORD = random();
   public static final String PROVISIONER_PASSWORD = random();
   public static final String PAYLOAD_PASSWORD = random();
+  public static final String IDENTITY_PASSWORD = random();
   private static final String SUPERUSER_PASSWORD =
       EXTERNAL_URL != null ? System.getenv("BENCH_EXTERNAL_DB_SUPERUSER_PASSWORD") : random();
 
@@ -100,7 +101,8 @@ public final class TestDatabase {
               .replace("__APP_PASSWORD__", APP_PASSWORD)
               .replace("__WORKER_PASSWORD__", WORKER_PASSWORD)
               .replace("__PROVISIONER_PASSWORD__", PROVISIONER_PASSWORD)
-              .replace("__PAYLOAD_PASSWORD__", PAYLOAD_PASSWORD);
+              .replace("__PAYLOAD_PASSWORD__", PAYLOAD_PASSWORD)
+              .replace("__IDENTITY_PASSWORD__", IDENTITY_PASSWORD);
       s.execute(sql);
     } catch (Exception e) {
       throw new IllegalStateException("Could not create database roles for tests", e);
@@ -150,6 +152,10 @@ public final class TestDatabase {
   /** The only role that can read raw payloads (V020). */
   public static Connection payloadConnection() throws SQLException {
     return DriverManager.getConnection(JDBC_URL, "continuum_payload", PAYLOAD_PASSWORD);
+  }
+
+  public static Connection identityConnection() throws java.sql.SQLException {
+    return DriverManager.getConnection(JDBC_URL, "continuum_identity", IDENTITY_PASSWORD);
   }
 
   public static Connection provisionerConnection() throws SQLException {

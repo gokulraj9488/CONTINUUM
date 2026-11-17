@@ -68,7 +68,14 @@ class ProductionAudienceJarIT {
             "--CONTINUUM_OIDC_ISSUER_URI=" + issuer,
             "--continuum.secrets.refs.payload-default[0].version=1",
             "--continuum.secrets.refs.payload-default[0].value=" + payloadKey(),
-            "--continuum.outbox.worker-enabled=false"));
+            "--continuum.outbox.worker-enabled=false",
+            "--continuum.secrets.refs.trustsigning[0].version=1",
+            "--continuum.secrets.refs.trustsigning[0].value="
+                + java.util.Base64.getEncoder()
+                    .encodeToString(
+                        com.continuum.platform.secret.EcKeys.generate()
+                            .getPrivate()
+                            .getEncoded())));
     if (audienceArg != null) {
       command.add("--CONTINUUM_OIDC_AUDIENCE=" + audienceArg);
     }

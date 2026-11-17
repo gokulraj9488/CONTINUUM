@@ -62,7 +62,21 @@ public enum Action {
   ENRICHMENT_SYSTEM("enrichment.system"),
   AI_POLICY_READ("ai.policy.read"),
   AI_POLICY_MANAGE("ai.policy.manage"),
-  AI_BUDGET_READ("ai.budget.read");
+  AI_BUDGET_READ("ai.budget.read"),
+  // Product evolution (V026): organisation administration, AI providers, connector credentials and
+  // cryptographic trust.
+  ORGANISATION_READ("organisation.read"),
+  ORGANISATION_MANAGE("organisation.manage"),
+  MEMBER_READ("organisation.member.read"),
+  MEMBER_MANAGE("organisation.member.manage"),
+  AI_PROVIDER_READ("ai.provider.read"),
+  AI_PROVIDER_MANAGE("ai.provider.manage"),
+  CONNECTOR_CREDENTIAL_MANAGE("integration.credential.manage"),
+  SIGNATURE_READ("trust.signature.read"),
+  SIGNATURE_VERIFY("trust.signature.verify"),
+  DECISION_RECORD_READ("trust.decision.read"),
+  DECISION_RECORD_REPLAY("trust.decision.replay"),
+  TRUST_SIGN("trust.sign");
 
   private final String code;
 

@@ -16,7 +16,12 @@ import org.springframework.stereotype.Component;
 @Profile("prod")
 public final class ProductionAuthenticationGuard {
 
-  public ProductionAuthenticationGuard(OAuth2ResourceServerProperties properties) {
+  public ProductionAuthenticationGuard(
+      OAuth2ResourceServerProperties properties, org.springframework.core.env.Environment env) {
+    if (env.getProperty("continuum.identity.enabled", Boolean.class, false)) {
+      // CONTINUUM issues its own access tokens (product identity); an external issuer is optional.
+      return;
+    }
     OAuth2ResourceServerProperties.Jwt jwt = properties.getJwt();
     if (isMissing(jwt.getIssuerUri())) {
       throw new IllegalStateException(

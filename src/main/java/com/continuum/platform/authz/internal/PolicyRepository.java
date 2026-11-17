@@ -30,7 +30,14 @@ public class PolicyRepository {
     UUID tenant = TenantContext.require();
     return new HashSet<>(
         jdbc.sql(
-                "SELECT role FROM platform.actor_role WHERE tenant_id = :tenant AND actor_id = :actor")
+                """
+                SELECT r.role FROM platform.actor_role r
+                 WHERE r.tenant_id = :tenant AND r.actor_id = :actor
+                   AND COALESCE((SELECT e.event FROM platform.actor_role_event e
+                                  WHERE e.tenant_id = r.tenant_id AND e.actor_id = r.actor_id
+                                    AND e.role = r.role
+                                  ORDER BY e.id DESC LIMIT 1), 'GRANT') = 'GRANT'
+                """)
             .param("tenant", tenant)
             .param("actor", actorId)
             .query((rs, i) -> rs.getString("role"))

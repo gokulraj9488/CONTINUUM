@@ -21,4 +21,14 @@ public class ActorDirectory {
   public Optional<Actor> findBySubject(UUID tenantId, String subject) {
     return transactions.executeReadOnly(tenantId, () -> repository.findBySubject(subject));
   }
+
+  /**
+   * The actor behind a token subject, unless it is suspended (V026: the latest status event is
+   * SUSPENDED). Authentication uses this, so a suspension takes effect on the next request.
+   */
+  public Optional<Actor> findActiveBySubject(UUID tenantId, String subject) {
+    return transactions.executeReadOnly(
+        tenantId,
+        () -> repository.findBySubject(subject).filter(a -> !repository.isSuspended(a.id())));
+  }
 }

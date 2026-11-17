@@ -43,6 +43,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     return Problems.of(HttpStatus.NOT_FOUND, "NOT_FOUND", "Not found", e.getMessage());
   }
 
+  @ExceptionHandler(com.continuum.platform.error.UnauthenticatedException.class)
+  ProblemDetail unauthenticated(com.continuum.platform.error.UnauthenticatedException e) {
+    return Problems.of(HttpStatus.UNAUTHORIZED, e.code(), "Unauthorized", e.getMessage());
+  }
+
+  @ExceptionHandler(com.continuum.platform.error.TooManyRequestsException.class)
+  ProblemDetail tooMany(com.continuum.platform.error.TooManyRequestsException e) {
+    return Problems.of(HttpStatus.TOO_MANY_REQUESTS, e.code(), "Too many requests", e.getMessage());
+  }
+
   @ExceptionHandler(ConflictException.class)
   ProblemDetail conflict(ConflictException e) {
     return Problems.of(HttpStatus.CONFLICT, e.code(), "Conflict", e.getMessage());
