@@ -11,6 +11,12 @@ import java.util.Set;
  * a CLAIM of each topic must cite (at least one valid citation of an allowed kind), and the
  * capability's structural field. A HYPOTHESIS may cite nothing, but any citation it carries must be
  * valid.
+ *
+ * <p>Which capabilities need at least one valid CLAIM: consequence analysis, similar cases and the
+ * draft narrative. A draft narrative made only of hypotheses is rejected (post-audit fix): it could
+ * otherwise be used as the starting point of a closing summary that rests on nothing established.
+ * Scope suggestions do not need a claim, because each suggestion is a separate proposal that a
+ * person applies (or not) one by one, and every suggestion must still cite its entity.
  */
 public enum CapabilityContract {
   CONSEQUENCE_ANALYSIS(
@@ -44,7 +50,7 @@ public enum CapabilityContract {
   DRAFT_NARRATIVE(
       AiCapability.DRAFT_NARRATIVE,
       "sections",
-      false,
+      true,
       topics(
           "SUMMARY", EnumSet.of(AliasKind.I, AliasKind.N, AliasKind.F),
           "ACTION", EnumSet.of(AliasKind.A),

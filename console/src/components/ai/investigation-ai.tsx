@@ -8,6 +8,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, ErrorPanel, FormError, Loa
 import { api } from "@/lib/api";
 import { label } from "@/lib/format";
 import { useMutation } from "@/lib/hooks";
+import { draftFromNarrative, draftRefusal } from "@/lib/narrative-draft";
 import type { Enrichment, Investigation } from "@/lib/types";
 import { CAPABILITY_LABEL, Citation, ProvenanceLine, RatingControl, StatementRow, StatusChip, capability, useEnrichments } from "@/components/ai/enrichment";
 import { TraceDrawer } from "@/components/ai/trace-drawer";
@@ -122,10 +123,7 @@ export function DraftNarrative({ inv, historical, onUseDraft }: { inv: Investiga
   if (!list.data) return <Loading rows={2} label="Loading the draft narrative" />;
   const e: Enrichment | null | undefined = st?.latestEnrichment;
   const canAct = !historical && s.role !== "auditor_readonly";
-  const text = (en: Enrichment) =>
-    (en.content.sections ?? [])
-      .map((sec) => `${label(sec.heading)}:\n` + sec.statementIds.map((id) => en.content.statements.find((x) => x.id === id)?.text).filter(Boolean).map((t) => `- ${t}`).join("\n"))
-      .join("\n\n");
+  const refusal = e ? draftRefusal(e) : null;
   return (
     <Card>
       <CardHeader
@@ -176,10 +174,28 @@ export function DraftNarrative({ inv, historical, onUseDraft }: { inv: Investiga
                 </ul>
               </div>
             ))}
-            {canAct && inv.state !== "CLOSED" && (
-              <Button variant="primary" small data-testid="use-draft" onClick={() => onUseDraft(text(e))}>
-                Use as draft of the closing summary
-              </Button>
+            {canAct && inv.state !== "CLOSED" && refusal && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="draft-refused">
+                {refusal}
+              </p>
+            )}
+            {canAct && inv.state !== "CLOSED" && !refusal && (
+              <div className="space-y-1">
+                <Button
+                  variant="primary"
+                  small
+                  data-testid="use-draft"
+                  onClick={() => {
+                    const draft = draftFromNarrative(e);
+                    if (draft) onUseDraft(draft);
+                  }}
+                >
+                  Use as draft of the closing summary
+                </Button>
+                <p className="text-xs text-slate-500">
+                  The draft keeps each statement&apos;s label (supported or hypothesis) and its citations. You edit it and submit it as yourself.
+                </p>
+              </div>
             )}
             <div className="border-t border-slate-100 pt-3">
               <RatingControl e={e} onDone={list.reload} />
