@@ -214,14 +214,46 @@ public class EnrichmentService {
 
   // =================================================================== reads
 
+  /** One AI recommendation in the organisation-wide list, with the model that produced it. */
+  public record RecentEnrichment(
+      UUID enrichmentId,
+      String subjectKind,
+      UUID subjectId,
+      String capability,
+      String providerId,
+      String modelId,
+      String templateId,
+      int templateVersion,
+      int statementsTotal,
+      int statementsValid,
+      int statementsRejected,
+      int feedbackCount,
+      Instant createdAt) {}
+
   /** The organisation's AI recommendations, newest first (at most 500). */
-  public java.util.List<com.continuum.enrichment.persistence.EnrichmentRepository.RecentRow> recent(
-      CommandContext ctx, int limit) {
+  public List<RecentEnrichment> recent(CommandContext ctx, int limit) {
     return transactions.executeReadOnly(
         ctx.tenantId(),
         () -> {
           authorisation.require(ctx, Action.ENRICHMENT_READ);
-          return repository.recent(Math.min(Math.max(limit, 1), 500));
+          return repository.recent(Math.min(Math.max(limit, 1), 500)).stream()
+              .map(
+                  r ->
+                      new RecentEnrichment(
+                          r.enrichmentId(),
+                          r.subjectKind(),
+                          r.subjectId(),
+                          r.capability(),
+                          r.providerId(),
+                          r.modelId(),
+                          r.templateId(),
+                          r.templateVersion(),
+                          r.statementsTotal(),
+                          r.statementsValid(),
+                          r.statementsRejected(),
+                          r.feedbackCount(),
+                          r.createdAt()))
+              .toList();
         });
   }
 

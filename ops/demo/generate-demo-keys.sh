@@ -13,7 +13,9 @@ rnd() { openssl rand -base64 "$1" | tr -d '\n/+=' ; }
 echo "CONTINUUM_DEMO_SIGNING_KEY=$pk8"
 echo "CONTINUUM_PAYLOAD_KEY=$(openssl rand -base64 32 | tr -d '\n')"
 echo "CONSOLE_SESSION_SECRET=$(rnd 48)"
+# Record signing key (V027): ECDSA P-256, PKCS#8, base64. Stays on the host.
+echo "CONTINUUM_TRUST_SIGNING_KEY=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 2>/dev/null | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 | tr -d '\n')"
 for v in POSTGRES_PASSWORD CONTINUUM_DB_OWNER_PASSWORD CONTINUUM_DB_APP_PASSWORD CONTINUUM_DB_WORKER_PASSWORD \
-         CONTINUUM_DB_PROVISIONER_PASSWORD CONTINUUM_DB_PAYLOAD_PASSWORD; do
+         CONTINUUM_DB_PROVISIONER_PASSWORD CONTINUUM_DB_PAYLOAD_PASSWORD CONTINUUM_DB_IDENTITY_PASSWORD; do
   echo "$v=$(rnd 32)"
 done

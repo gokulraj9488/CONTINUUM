@@ -51,7 +51,9 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
   };
   try {
     const upstream = await fetch(url, init);
-    const text = await upstream.text();
+    // A 204, 205 or 304 answer has no body; the Response constructor refuses one, even an empty one.
+    const empty = upstream.status === 204 || upstream.status === 205 || upstream.status === 304;
+    const text = empty ? null : await upstream.text();
     return new NextResponse(text, {
       status: upstream.status,
       headers: {

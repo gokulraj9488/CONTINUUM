@@ -4,6 +4,25 @@
 environments. The public reviewer demonstration is the only deployed environment, with fictional data only. Passing
 tests are evidence of behaviour, not a security certification.
 
+## Verification performed (2026-11-18, developer machine, Docker Desktop)
+
+| Check | Result |
+|---|---|
+| Backend unit and architecture tests (`mvn verify`) | 252 run, 0 failed (44 architecture rules) |
+| Backend integration tests (Testcontainers PostgreSQL 16.4) | 340 run; 339 passed in the full run; `WebhookIngestionIT.aSourceThatSendsTooManyRequestsIsRateLimited` failed under CPU contention (a timing-based rate-limit test, unchanged code) and passed in two re-runs. After the final SpotBugs fixes, the affected classes were re-run: all passed |
+| SpotBugs, Spotless | 0 bugs; formatting clean |
+| OpenAPI contract and cross-tenant coverage | every operation exercised with real responses; every mapped endpoint has a cross-tenant case |
+| Migration upgrade (V024 with data → V028) | passed |
+| Console | typecheck, lint, 22 unit tests, production build: passed |
+| Container images | both built for the first time (`docker build`, as CI and the host do); Trivy 0.57: 0 fixable CRITICAL |
+| Reviewer demo from the images | healthy; `/api/health` reports the exact revision; **6 of 6** public-demo browser tests passed; product sign-in absent (console 404, identity API 401); records signed (134 signatures, 10 decision records in one run) |
+| Isolated product environment from the images | healthy; **4 of 4** product browser tests passed (uniform failure, MFA enrolment, organisation creation, invitation, role-limited view, role change, immediate suspension, workspace screens) |
+| CI on GitHub, AWS deployment | **not observed** (no authenticated GitHub client; AWS connector required re-authentication) |
+
+Defects found and fixed by these checks: signing-key ids collided across environments (now fingerprinted); decision-record
+arrays were documented as objects; the console proxy failed on 204 responses (role changes, suspensions); a page did
+not refresh after a 204; an architecture boundary (controller to persistence record); ten SpotBugs findings.
+
 ## Status by capability
 
 | Capability | Implemented | Tested | Externally configured | Deployed |

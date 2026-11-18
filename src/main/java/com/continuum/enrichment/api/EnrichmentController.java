@@ -49,7 +49,7 @@ public class EnrichmentController {
   @Operation(
       operationId = "listRecentEnrichments",
       summary = "The organisation's AI recommendations, newest first, with model identity")
-  public java.util.List<com.continuum.enrichment.persistence.EnrichmentRepository.RecentRow> recent(
+  public java.util.List<EnrichmentService.RecentEnrichment> recent(
       CommandContext ctx, @RequestParam(defaultValue = "100") int limit) {
     return enrichments.recent(ctx, limit);
   }

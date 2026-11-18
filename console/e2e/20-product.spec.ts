@@ -124,7 +124,10 @@ test.describe.serial("the authenticated product (isolated environment)", () => {
     await page.goto("/settings/members");
     const row = page.getByTestId(`member-${ANALYST}`);
     await row.getByTestId("member-role").selectOption("AUDITOR");
-    await expect(row).toContainText("auditor");
+    await expect(row.getByTestId("member-role")).toHaveValue("AUDITOR");
+    // The bundle changed with it: only the read-only role remains (the analyst role is revoked, not deleted).
+    await expect(row).toContainText(/auditor[ _]?readonly/i);
+    await expect(row).not.toContainText(/Analyst(?!.*Auditor)Active/);
     await row.getByTestId("member-suspend").click();
     await page.getByRole("button", { name: "Suspend" }).last().click();
     await expect(row.getByTestId("member-status")).toHaveText(/suspended/i);

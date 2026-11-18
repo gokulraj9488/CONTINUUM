@@ -27,7 +27,7 @@ import software.amazon.awssdk.services.kms.KmsClient;
  */
 @Service
 @Order(10)
-public class SigningKeys implements ApplicationRunner {
+public final class SigningKeys implements ApplicationRunner {
 
   private static final Logger log = LoggerFactory.getLogger(SigningKeys.class);
 

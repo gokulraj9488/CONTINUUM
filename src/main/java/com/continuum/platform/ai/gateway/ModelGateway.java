@@ -126,7 +126,7 @@ public class ModelGateway {
 
   private final AiProperties properties;
   private final ModelCatalogue catalogue;
-  private final com.continuum.platform.ai.gateway.AiCredentialService credentials;
+  private final org.springframework.beans.factory.ObjectProvider<AiCredentialService> credentials;
   private final ModelProviders providers;
   private final BudgetLedger budget;
   private final CircuitBreakers circuits;
@@ -152,7 +152,7 @@ public class ModelGateway {
       org.springframework.beans.factory.ObjectProvider<
               com.continuum.platform.ai.gateway.AiCredentialService>
           credentials) {
-    this.credentials = credentials.getIfAvailable();
+    this.credentials = credentials;
     this.properties = properties;
     this.catalogue = catalogue;
     this.providers = providers;
@@ -323,10 +323,8 @@ public class ModelGateway {
       // The organisation's own key for this provider, if it holds one (decrypted for this call
       // only).
       var credential =
-          credentials == null
-              ? java.util.Optional
-                  .<com.continuum.platform.ai.provider.ProviderCallContext.Credential>empty()
-              : credentials.credentialFor(route.tenantId(), route.providerId());
+          java.util.Optional.ofNullable(credentials.getIfAvailable())
+              .flatMap(c -> c.credentialFor(route.tenantId(), route.providerId()));
       ProviderResponse r;
       try (var scope =
           com.continuum.platform.ai.provider.ProviderCallContext.open(credential.orElse(null))) {

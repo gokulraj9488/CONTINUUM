@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @ConditionalOnProperty(prefix = "continuum.identity", name = "enabled", havingValue = "true")
-public class IdentityMail {
+public final class IdentityMail {
 
   private static final Logger log = LoggerFactory.getLogger(IdentityMail.class);
 

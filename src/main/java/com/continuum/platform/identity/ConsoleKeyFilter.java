@@ -23,7 +23,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
 @ConditionalOnProperty(prefix = "continuum.identity", name = "enabled", havingValue = "true")
-public class ConsoleKeyFilter extends OncePerRequestFilter {
+public final class ConsoleKeyFilter extends OncePerRequestFilter {
 
   public static final String HEADER = "X-Continuum-Console-Key";
 

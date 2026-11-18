@@ -66,6 +66,10 @@ push to any branch ────┴─► ci.yml
 
 ## Verified so far
 
-The workflows are syntactically valid YAML. CI and deployment have **not been observed running** from this
-environment (no authenticated GitHub client; AWS access not available). See `docs/PRODUCTION_READINESS.md` for what was
-verified locally.
+- Workflows, compose files and the SSM document parse; every shell script passes `bash -n`.
+- Locally, every step of the `stacks` job was executed by hand: both images built, Trivy found no fixable CRITICAL,
+  the reviewer demo from the images passed its 6 browser tests and reported the exact revision at `/api/health`, and
+  the isolated product environment passed its 4 browser tests.
+- **Not observed**: a GitHub Actions run of these workflows, and any deployment through SSM (no authenticated GitHub
+  client on the development machine; the AWS connector required re-authentication). `deploy.sh` has not run on the
+  instance.

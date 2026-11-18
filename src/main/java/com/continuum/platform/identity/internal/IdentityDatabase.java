@@ -18,7 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Component
 @ConditionalOnProperty(prefix = "continuum.identity", name = "enabled", havingValue = "true")
-public class IdentityDatabase implements AutoCloseable {
+public final class IdentityDatabase implements AutoCloseable {
 
   private final HikariDataSource pool;
   private final JdbcClient jdbc;

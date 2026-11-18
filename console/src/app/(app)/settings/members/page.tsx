@@ -41,8 +41,12 @@ export default function MembersPage() {
   const [confirm, setConfirm] = useState<{ member: Member; action: "suspend" | "remove" } | null>(null);
 
   async function act(path: string, body: unknown, ok: string) {
-    const r = await m.run(() => api(path, { method: "POST", body }), ok);
-    if (r !== undefined) members.reload();
+    // Most of these answer 204 (no body): success is the absence of an error.
+    const done = await m.run(async () => {
+      await api(path, { method: "POST", body });
+      return true;
+    }, ok);
+    if (done) members.reload();
   }
 
   return (

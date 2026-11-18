@@ -1914,7 +1914,7 @@
         },
         "type" : "object"
       },
-      "RecentRow" : {
+      "RecentEnrichment" : {
         "properties" : {
           "capability" : {
             "type" : "string"
@@ -4417,7 +4417,7 @@
               "application/json" : {
                 "schema" : {
                   "items" : {
-                    "$ref" : "#/components/schemas/RecentRow"
+                    "$ref" : "#/components/schemas/RecentEnrichment"
                   },
                   "type" : "array"
                 }

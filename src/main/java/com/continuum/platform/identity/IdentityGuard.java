@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @ConditionalOnProperty(prefix = "continuum.identity", name = "enabled", havingValue = "true")
-public class IdentityGuard implements ApplicationRunner {
+public final class IdentityGuard implements ApplicationRunner {
 
   private static final Logger log = LoggerFactory.getLogger(IdentityGuard.class);
 

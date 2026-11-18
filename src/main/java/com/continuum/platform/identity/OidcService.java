@@ -51,7 +51,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 @ConditionalOnProperty(prefix = "continuum.identity", name = "enabled", havingValue = "true")
-public class OidcService {
+public final class OidcService {
 
   public record ProviderView(String id, String kind, String displayName) {}
 

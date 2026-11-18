@@ -50,7 +50,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @ConditionalOnProperty(prefix = "continuum.identity", name = "enabled", havingValue = "true")
-public class AccessTokenService {
+public final class AccessTokenService {
 
   public record Minted(String token, Instant expiresAt) {}
 
@@ -133,11 +133,13 @@ public class AccessTokenService {
             .jwsAlgorithm(SignatureAlgorithm.ES256)
             .build();
     OAuth2TokenValidator<Jwt> audience =
-        jwt ->
-            jwt.getAudience() != null && jwt.getAudience().contains(properties.audience())
-                ? OAuth2TokenValidatorResult.success()
-                : OAuth2TokenValidatorResult.failure(
-                    new OAuth2Error("invalid_token", "audience", null));
+        jwt -> {
+          java.util.List<String> aud = jwt.getAudience();
+          return aud != null && aud.contains(properties.audience())
+              ? OAuth2TokenValidatorResult.success()
+              : OAuth2TokenValidatorResult.failure(
+                  new OAuth2Error("invalid_token", "audience", null));
+        };
     OAuth2TokenValidator<Jwt> session =
         jwt -> {
           String sid = jwt.getClaimAsString("sid");

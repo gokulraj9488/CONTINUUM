@@ -39,7 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 @ConditionalOnProperty(prefix = "continuum.identity", name = "enabled", havingValue = "true")
-public class AccountService {
+public final class AccountService {
 
   public static final String SUBJECT_PREFIX = "user:";
   private static final Pattern EMAIL =
