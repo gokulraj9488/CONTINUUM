@@ -127,6 +127,7 @@ public class DemoScenario {
   private final JdbcClient jdbc;
   private final JsonMapper json;
   private final Clock clock;
+  private final DemoAssurance assurance;
 
   public DemoScenario(
       AiPolicyService aiPolicies,
@@ -147,7 +148,9 @@ public class DemoScenario {
       TenantTransactions transactions,
       JdbcClient jdbc,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      DemoAssurance assurance) {
+    this.assurance = assurance;
     this.aiPolicies = aiPolicies;
     this.catalogue = catalogue;
     this.rules = rules;
@@ -344,6 +347,12 @@ public class DemoScenario {
             null,
             true));
     settle(tenantId);
+
+    // AP-2: an AI-generated privileged access review claims PASSED; CONTINUUM tests it against
+    // the same fictional HR and identity data and finds Alex Rivera's enabled privileged account.
+    // Dana's and Kim's accounts are disabled by now; the others are enabled, as the IdP reports.
+    assurance.seed(
+        analyst, ACCOUNTS, List.of("acct-dana", "acct-kim"), hired, left, TimeSupport.now(clock));
 
     Map<UUID, String> directory = new LinkedHashMap<>();
     actorDirectory

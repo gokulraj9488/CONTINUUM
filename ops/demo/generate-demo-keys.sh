@@ -11,6 +11,7 @@ openssl rsa -in "$tmp/private.pem" -pubout -out "$dir/keys/demo-signing-public.p
 pk8="$(openssl pkcs8 -topk8 -nocrypt -in "$tmp/private.pem" -outform DER | base64 | tr -d '\n')"
 rnd() { openssl rand -base64 "$1" | tr -d '\n/+=' ; }
 echo "CONTINUUM_DEMO_SIGNING_KEY=$pk8"
+echo "CONTINUUM_ASSURANCE_EVIDENCE_KEY=$(openssl rand -base64 32 | tr -d '\n')"
 echo "CONTINUUM_PAYLOAD_KEY=$(openssl rand -base64 32 | tr -d '\n')"
 echo "CONSOLE_SESSION_SECRET=$(rnd 48)"
 # Record signing key (V027): ECDSA P-256, PKCS#8, base64. Stays on the host.

@@ -138,6 +138,35 @@ class MigrationUpgradeIT {
           .isZero();
     }
 
+    try (Connection su =
+            DriverManager.getConnection(url, "postgres", TestDatabase.superuserPassword());
+        Statement s = su.createStatement()) {
+      // Independent assurance (V029): the schema exists, every table is under forced row-level
+      // security, and the application role can neither read sealed evidence nor change or delete
+      // anything in it.
+      assertThat(count(s, "SELECT count(*) FROM pg_namespace WHERE nspname = 'assurance'")).isOne();
+      assertThat(
+              count(
+                  s,
+                  "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+                      + " WHERE n.nspname = 'assurance' AND c.relkind = 'r'"
+                      + " AND NOT (c.relrowsecurity AND c.relforcerowsecurity)"))
+          .isZero();
+      assertThat(
+              count(
+                  s,
+                  "SELECT count(*) FROM information_schema.role_table_grants WHERE grantee = 'continuum_app'"
+                      + " AND table_schema = 'assurance' AND privilege_type IN ('UPDATE', 'DELETE', 'TRUNCATE')"))
+          .isZero();
+      assertThat(
+              count(
+                  s,
+                  "SELECT count(*) FROM information_schema.role_table_grants WHERE grantee = 'continuum_app'"
+                      + " AND table_schema = 'assurance' AND table_name = 'evidence_content'"
+                      + " AND privilege_type = 'SELECT'"))
+          .isZero();
+    }
+
     // An organisation provisioned after the upgrade receives the new rules; the old one keeps its
     // policy until an
     // audited roll-out (platform.roll_out_policy_template), as for every earlier phase.

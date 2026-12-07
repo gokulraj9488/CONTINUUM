@@ -507,6 +507,87 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
   - the AI is the deterministic stub.
 - **New code path:** the provisioner login is used at run time by a demonstration deployment only.
 
+## ADR-025: An `assurance` bounded context with a versioned control-test registry
+
+**Status:** **Accepted and implemented in AP-2** (2026-12-03). Approval basis: the "CONTINUUM - AP-2: CORE ASSURANCE ENGINE" brief, which states these working decisions. This is **not** a formal ADR review by the product owner; a formal review of this ADR is still recommended. No formal spike was run; the registry was chosen at build time because set-level tests do not fit the entity-centric rule language, and it is versioned (the registry, not hard-coded checks): `com.continuum.assurance.domain.TestRegistry`, tests PA-01..PA-06 version 1, executed by a pure `AssuranceEngine`. The rule language was not extended.
+
+**Context.** The new direction needs set-level, deterministic tests over populations (compare an assessed population with independent HR and identity populations, check counts, duplicates, freshness). The existing rule language (ADR-015) is entity-centric: a rule starts from a root entity and follows relationships. Audit F3 and F4: no population model or test registry exists; whether the rule language can express population tests is **not verified**.
+
+**Decision (proposed).** Add one bounded context, `assurance`, inside the modular monolith (ADR-001). Control tests are versioned, declarative documents (population definition, join keys, thresholds, freshness policy) bound to **named, side-effect-free functions in code**, the pattern ADR-015 already uses for rule functions. Results are hashed and replayable. Entity-centric checks (`R-ACCESS-001`, `R-ACCESS-002`) continue to run in the rule engine, and the assurance run may invoke them and cite their findings.
+
+**Alternatives considered.**
+1. **Extend the rule language with set operations.** One engine and one replay path; but it widens a language approved as deliberately small and non-Turing-complete, and rule evaluation is organised around one root entity. Rejected as the default; reconsidered if a Phase 2 spike shows the extension is small.
+2. **A separate service or batch framework.** Violates the "no unnecessary infrastructure" rule and ADR-001; rejected.
+3. **Hard-coded Java checks without a registry.** Fastest, but tests would not be versioned, parameterised or replayable. Rejected.
+
+**Consequences.** A new module and boundary rules (ArchUnit) are needed; the registry adds a second place where deterministic logic lives, so both must share the hashing and replay conventions. Rule documents and test documents are reviewed the same way (RULE_AUTHORING_GUIDE to be extended).
+
+## ADR-026: Retaining imported evidence content
+
+**Status:** **Accepted and implemented in AP-2: option A** (2026-12-03). Approval basis: the "CONTINUUM - AP-2: CORE ASSURANCE ENGINE" brief, which states these working decisions. This is **not** a formal ADR review by the product owner; a formal review of this ADR is still recommended. Implemented as `assurance.evidence` / `assurance.evidence_content` (V029): AES-256-GCM sealing through `SecretBox` (key ref `assuranceevidence`, AAD bound to tenant, evidence id and SHA-256), a size cap (5 MiB), reads through the `continuum_payload` role only, behind the `EvidenceStore` interface so object storage can replace it. Retention, legal hold and a controlled purge function (`assurance.purge_evidence`, role `continuum_eraser`) were built. A purge removes the content and the HR/identity records derived from it; findings and the immutable assessment version still contain account and employee identifiers (pseudonymisation of derived results is deferred and required before real personal data).
+
+**Context.** `memory.evidence` is `REFERENCE_ONLY` by a CHECK constraint (V007); `hash_verified` is always false. `SYSTEM_ARCHITECTURE.md` §4.5 describes an encrypted object store that was never built. Independent assurance must test the *evidence the assessment relied on*, and an audit trail must still be able to show it later.
+
+**Options.**
+| Option | Pros | Cons |
+|---|---|---|
+| A. Encrypted content in PostgreSQL behind a dedicated role (as for `continuum_payload`) | No new infrastructure (ADR-001/005 spirit); transactional with the rest; one backup | Database growth; large files are poor fit; per-tenant key scoping must be built |
+| B. Encrypted object store (S3 or equivalent), hash in PostgreSQL | Scales; cheap; matches the original design | New infrastructure and a second consistency domain; cloud provider decision (ADR-013 is Deferred) |
+| C. Hash-only, customer holds the bytes | Smallest personal-data footprint | CONTINUUM cannot re-test or reconstruct; weakest for "preserve original evidence" |
+
+**Recommendation.** **A** for Assurance Phase 2 behind an interface that permits **B** later, with a size cap per item stated in the ingest contract; revisit when the first design partner's export sizes are known (Q4). Content hash is computed by CONTINUUM on receipt and compared with any declared hash; a mismatch is `EVIDENCE_UNVERIFIABLE`. Retention and erasure of content are included (Q8).
+
+**Consequences.** A forward migration replaces the `REFERENCE_ONLY` constraint (never an edit of V007); the erasure function and the startup security verifier must cover the new table and role.
+
+## ADR-027: Submitted assessments are immutable, versioned aggregates whose claims are ASSERTED
+
+**Status:** **Accepted and implemented in AP-2** (2026-12-03). Approval basis: the "CONTINUUM - AP-2: CORE ASSURANCE ENGINE" brief, which states these working decisions. This is **not** a formal ADR review by the product owner; a formal review of this ADR is still recommended.
+
+**Context.** An AI-generated assessment is a claim by an AI actor (ADR-014: claims are not observations). Audit F2: no such concept exists.
+
+**Decision (proposed).** A SubmittedAssessment is stored as immutable versions; each version owns its claims and evidence links; a re-submission creates version n+1 linked to n. Claims are attributed to a SYSTEM actor representing the submitting source and are never OBSERVED facts. Submitted text is untrusted input (schema-validated, size-bounded, never executed, never sent to a model without the existing controls).
+
+**Alternatives.** Mutable assessment records (rejected: breaks reconstruction); storing the assessment only as evidence (rejected: claims could not be tested individually); modelling claims only as memory facts (rejected as the sole form: tests need a stable list and counts per version; an ASSERTED fact is still written for visibility, OQ-A1).
+
+**Consequences.** Two representations (rows and ASSERTED facts) must stay consistent; an invariant test covers it.
+
+## ADR-028: Human review disposition on assurance results (accept, reject, qualify)
+
+**Status:** **Accepted and implemented in AP-2** (2026-12-03). Approval basis: the "CONTINUUM - AP-2: CORE ASSURANCE ENGINE" brief, which states these working decisions. This is **not** a formal ADR review by the product owner; a formal review of this ADR is still recommended. Dispositions are ACCEPT, REJECT, QUALIFY, stored as signed `assurance.review` records; a second review supersedes the first (append-only); the machine verdict is never changed; the user who submitted the assessment cannot review it (409 SELF_REVIEW).
+
+**Context.** Audit F10: approvals and outcomes exist, but no human can record agreement, disagreement or qualification on a finding or verdict.
+
+**Decision (proposed).** A ReviewDisposition is a human, reasoned, signed decision record (V027 pattern) attached to a finding or a verdict. REJECT and QUALIFY require a reason. A disposition never alters a deterministic result. The submitting SYSTEM actor cannot review; separation of duties follows ADR-014 and ADR-011. A finding may open an investigation through the existing path; closure still requires independent verification.
+
+**Alternatives.** Reuse `OutcomeKind` (rejected: its values describe investigation closure, not agreement); free-text notes only (rejected: not machine-checkable, not replayable).
+
+**Consequences.** One additional `decision_type` and signed record type; policy template rules for a reviewer role (an existing product role such as GRC manager or auditor is expected to suffice, to be confirmed).
+
+## ADR-029: Programme phase naming (AP-1 … AP-4)
+
+**Status:** **Accepted and in use** (2026-12-03). Approval basis: the "CONTINUUM - AP-2: CORE ASSURANCE ENGINE" brief, which states these working decisions. This is **not** a formal ADR review by the product owner; a formal review of this ADR is still recommended. Audit F15; question Q6.
+
+**Context.** `PHASE_ROADMAP.md` names Phases 1–5 (implemented) and two post-build milestones. The new brief names Phase 1–4 differently. The repository also holds `PHASE2_*`–`PHASE5_*` reports under the old numbering.
+
+**Decision (proposed).** The assurance programme uses the prefix **AP**: AP-1 Foundation (this phase), AP-2 Core Assurance Engine, AP-3 Intelligence and Investigation, AP-4 Production Readiness and Validation. Legacy phases keep their names and documents. Deliverable file names requested in the brief are used as given (`PHASE_1_WORKFLOW.md`, `PHASE_1_REPORT.md`) and state "AP-1" in their header.
+
+**Alternatives.** Renumber legacy phases (rejected: breaks references in 49 documents and the record); use the brief's numbers unqualified (rejected: ambiguous in every report).
+
+## ADR-030: Retrospective record of the product-evolution decisions (2026-11-18)
+
+**Status:** Implemented; **recorded retrospectively** so the core ADR set is complete (audit F14).
+
+**Context.** Under the product owner's two-prompt mandate of 2026-11-18, decisions were taken and implemented that this log did not record. Their rationale is in [PRODUCT_EVOLUTION_BLUEPRINT.md](PRODUCT_EVOLUTION_BLUEPRINT.md) and the documents named below.
+
+| Decision | Where recorded |
+|---|---|
+| CONTINUUM issues its own ES256 access tokens bound to server-side sessions and memberships; accounts with Argon2id and TOTP; OIDC sign-in; a separate `identity` schema reachable only by `continuum_identity`; product roles are bundles of policy roles; removal and suspension are append-only events (V025, V026) | [AUTHENTICATION_AND_IDENTITY.md](AUTHENTICATION_AND_IDENTITY.md) |
+| ECDSA P-256 signatures over canonical JSON `cjson-1`, requested by database triggers and signed outside any transaction; local keystore or AWS KMS; key rotation and revocation; replayable decision records that never re-ask a model (V027) | [CRYPTOGRAPHIC_TRUST_ARCHITECTURE.md](CRYPTOGRAPHIC_TRUST_ARCHITECTURE.md) |
+| OpenAI and Anthropic adapters; organisation-held, write-only, sealed provider keys as append-only events (V028); model catalogue remains operator configuration | [AI_PROVIDER_ARCHITECTURE.md](AI_PROVIDER_ARCHITECTURE.md) |
+| The authenticated product is not hosted; the reviewer demo is deployed from `main` after CI through GitHub OIDC and a restricted SSM document | [CICD_ARCHITECTURE.md](CICD_ARCHITECTURE.md), [ENVIRONMENT_CONFIGURATION.md](ENVIRONMENT_CONFIGURATION.md) |
+
+Status of acceptance is as in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md): implemented and tested in isolated environments; not production-ready; deployment automation not yet operational.
+
 ## Completion-pass implementation records (Phase 3)
 
 - **ADR-012 and ADR-017 (tenancy, raw payload protection).** A third database role, `continuum_payload`, was added (migration V020, `ops/db/00-roles.sql`). The ciphertext of a raw event is stored in `integration.raw_payload`: the application role can insert it and cannot read it; only the payload role can read it, one tenant at a time under row-level security. This makes P3-4's "rule evaluation never reads raw payloads" a database rule for code on the application connection. Limit: one JVM; the payload pool is reachable from `integration` code only by build-time rules, not at runtime. No change to the decision itself.
@@ -542,3 +623,9 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 | 022 | Deterministic rules and AI enrichment stay separate | **Accepted and implemented** (Phase 5) |
 | 023 | Outbox lanes: remote calls (AI, webhooks) on their own lane | Proposed and implemented (post-audit, 2026-11-17); awaiting product-owner review |
 | 024 | Self-service demonstration sandboxes | Proposed and implemented (2026-11-17); not deployed; awaiting product-owner review |
+| 025 | `assurance` bounded context with a versioned control-test registry | **Accepted, implemented (AP-2)**; basis: AP-2 brief |
+| 026 | Retaining imported evidence content | **Accepted, implemented (AP-2), option A**; basis: AP-2 brief |
+| 027 | Submitted assessments: immutable versions, claims ASSERTED | **Accepted, implemented (AP-2)**; basis: AP-2 brief |
+| 028 | Human review disposition (accept, reject, qualify) | **Accepted, implemented (AP-2)**; basis: AP-2 brief |
+| 029 | Programme phase naming AP-1 to AP-4 | **Accepted, in use**; basis: AP-2 brief |
+| 030 | Retrospective record of the 2026-11-18 product-evolution decisions | Implemented; recorded retrospectively |

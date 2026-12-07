@@ -143,6 +143,38 @@ const STEPS: Step[] = [
     what: "Switch to Alicia Moreno (auditor): read everything, change nothing. The audit chain verifies, and the investigation can be exported as an evidentiary record.",
     why: "Every step above is attributed to a named person or system process.",
   },
+  {
+    id: "assure-claim",
+    title: "An AI-written review claims everything passed",
+    as: "analyst",
+    href: () => "/assurance",
+    what: "Open Assurance, then the Assessments tab: the privileged access review PAR-2026-Q4, produced by a fictional AI tool, concludes PASSED. It is labelled “Asserted · not verified”: a claim, not a fact.",
+    why: "A report that says “all clear” proves nothing by itself. CONTINUUM does not take it on trust.",
+  },
+  {
+    id: "assure-verdict",
+    title: "CONTINUUM tests the claim against the data",
+    as: "analyst",
+    href: () => "/assurance",
+    what: "Open the run (Runs tab). CONTINUUM imported the HR and identity exports itself and reconciled them: the verdict is “Not supported”, with the confirmed discrepancy (leaver Alex Rivera's enabled privileged account), the tests that ran, and the evidence each finding rests on.",
+    why: "The verdict comes from deterministic tests over independently imported data. No AI is involved in it.",
+  },
+  {
+    id: "assure-decision",
+    title: "A person decides, and the decision is signed",
+    as: "approver",
+    href: () => "/assurance",
+    what: "As Hannah Brooks, open the run and record Reject (or Qualify) with a reason. The decision is separate from the verdict, attributed to you, and cryptographically signed; the person who ran the test cannot decide it.",
+    why: "The machine verdict and the human decision are kept apart and both preserved.",
+  },
+  {
+    id: "assure-replay",
+    title: "Reproduce it",
+    as: "analyst",
+    href: () => "/assurance",
+    what: "On the run page, press Replay. CONTINUUM recomputes the result from the pinned inputs and test versions and reports whether it is the same (EQUIVALENT).",
+    why: "An auditor can re-perform the test later and get the same answer, or see exactly what changed.",
+  },
 ];
 
 export function GuidedTour({ open, onClose }: { open: boolean; onClose: () => void }) {

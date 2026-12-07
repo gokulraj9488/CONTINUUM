@@ -3,7 +3,8 @@
 # Every push and pull request: backend build with all unit, integration and architecture tests (PostgreSQL 16 in
 # Testcontainers, deterministic stub model, no provider key); console checks; both container images built; the
 # public reviewer demonstration started from those images and exercised in a browser; the authenticated product
-# started from the same images in an isolated, throwaway environment and exercised in a browser; the images scanned.
+# started from the same images in an isolated, throwaway environment and exercised in a browser; the AP-2 assurance
+# workflow driven in a browser against the real backend (assurance-e2e); the images scanned.
 #
 # Only a push to main whose every job above succeeded deploys, and it deploys exactly that commit (deploy.yml).
 # Pull requests and other branches never deploy.
@@ -121,9 +122,57 @@ jobs:
         if: always()
         run: docker compose --env-file ops/product/.env -f ops/product/docker-compose.product.yml down -v
 
+  assurance-e2e:
+    name: Assurance workflow in a real browser (real backend, synthetic tenant, no mocks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Start the real application with its synthetic tenants (PostgreSQL 16 in Testcontainers)
+        run: |
+          nohup mvn -B verify -Pconsole -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false             -Dit.test=ConsoleEnvironmentIT -Dconsole.out=console-session             -Dspotbugs.skip=true -Dspotless.check.skip=true > console-session.log 2>&1 &
+          for i in $(seq 1 120); do
+            grep -q "CONSOLE ENVIRONMENT READY" console-session.log && exit 0
+            sleep 5
+          done
+          tail -50 console-session.log
+          exit 1
+      - name: Build and start the console
+        working-directory: console
+        run: |
+          npm ci
+          npm run build
+          nohup npm start > ../console.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3100/login > /dev/null && exit 0; sleep 2; done
+          cat ../console.log
+          exit 1
+      - name: Browser tests of the assurance workflow
+        working-directory: console
+        run: |
+          npx playwright install --with-deps chromium
+          CONSOLE_URL=http://127.0.0.1:3100 npx playwright test e2e/21-assurance.spec.ts --reporter=line
+      - name: Logs
+        if: failure()
+        run: |
+          tail -100 console-session.log || true
+          tail -50 console.log || true
+      - name: Stop the application
+        if: always()
+        run: touch console-session/STOP || true
+
   deploy:
     name: Deploy the reviewer demo (main only, after every check passed)
-    needs: [backend, console, stacks]
+    needs: [backend, console, stacks, assurance-e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read

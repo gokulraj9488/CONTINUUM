@@ -69,3 +69,28 @@ describe("the proxy allow-list", () => {
     expect(isAllowed("GET", "/api/v1/memory/entities/not-a-uuid/facts")).toBe(false);
   });
 });
+
+describe("the proxy allow-list for assurance", () => {
+  it("forwards the assurance operations the screens need", () => {
+    for (const r of ["evidence", "snapshots", "assessments", "runs", "tests", "retention"]) {
+      expect(isAllowed("GET", `/api/v1/assurance/${r}`)).toBe(true);
+    }
+    expect(isAllowed("GET", "/api/v1/assurance/evidence/deletions")).toBe(true);
+    expect(isAllowed("GET", `/api/v1/assurance/runs/${U}`)).toBe(true);
+    expect(isAllowed("GET", `/api/v1/assurance/runs/${U}/reviews`)).toBe(true);
+    expect(isAllowed("POST", "/api/v1/assurance/runs")).toBe(true);
+    expect(isAllowed("POST", `/api/v1/assurance/runs/${U}/replay`)).toBe(true);
+    expect(isAllowed("POST", `/api/v1/assurance/runs/${U}/reviews`)).toBe(true);
+    expect(isAllowed("POST", `/api/v1/assurance/evidence/${U}/purge`)).toBe(true);
+    expect(isAllowed("POST", `/api/v1/assurance/evidence/${U}/hold/release`)).toBe(true);
+    expect(isAllowed("PUT", "/api/v1/assurance/retention/RESTRICTED")).toBe(true);
+  });
+
+  it("never forwards raw evidence content or malformed paths", () => {
+    expect(isAllowed("GET", `/api/v1/assurance/evidence/${U}/content`)).toBe(false);
+    expect(isAllowed("DELETE", `/api/v1/assurance/evidence/${U}`)).toBe(false);
+    expect(isAllowed("PUT", "/api/v1/assurance/retention/UNKNOWN")).toBe(false);
+    expect(isAllowed("GET", "/api/v1/assurance/runs/not-a-uuid")).toBe(false);
+    expect(isAllowed("POST", `/api/v1/assurance/tests`)).toBe(false);
+  });
+});

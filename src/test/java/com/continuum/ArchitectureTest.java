@@ -590,4 +590,74 @@ class ArchitectureTest {
           .haveFullyQualifiedName("com.continuum.platform.ai.provider.ModelHttpClient")
           .should()
           .notBePublic();
+
+  // ---- AP-2: the assurance bounded context ------------------------------------------------
+
+  @ArchTest
+  static final ArchRule assuranceDomainIsPureAndDeterministic =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.assurance.domain..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.assurance.app..",
+              "com.continuum.assurance.persistence..",
+              "com.continuum.assurance.api..",
+              "org.springframework..",
+              "java.sql..",
+              "javax.sql..",
+              "java.net..",
+              "com.continuum.platform..")
+          .because("the engine and the control tests are pure: same inputs, same results, no I/O");
+
+  @ArchTest
+  static final ArchRule assuranceApiDoesNotTouchTheDatabase =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.assurance.api..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.assurance.persistence..", "org.springframework.jdbc..", "javax.sql..");
+
+  @ArchTest
+  static final ArchRule onlyAssurancePersistenceUsesDataSources =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.assurance..")
+          .and()
+          .resideOutsideOfPackage("com.continuum.assurance.persistence..")
+          .and()
+          .doNotHaveFullyQualifiedName("com.continuum.assurance.app.AssuranceConfig")
+          .should()
+          .dependOnClassesThat()
+          .haveFullyQualifiedName("javax.sql.DataSource")
+          .because("the payload connection is reachable only through the evidence store");
+
+  @ArchTest
+  static final ArchRule nothingOutsideAssuranceUsesTheEvidenceStore =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("com.continuum.assurance..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.continuum.assurance.persistence..")
+          .because("evidence is read and written only by the assurance module");
+
+  @ArchTest
+  static final ArchRule assuranceHasNoAiAndNoOtherModulesInternals =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.assurance..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.platform.ai..",
+              "com.continuum.enrichment..",
+              "com.continuum.integration..",
+              "com.continuum.intelligence..",
+              "com.continuum.investigation..",
+              "com.continuum.memory..")
+          .because("AP-2 is deterministic: no AI, and no coupling to other modules' internals");
 }

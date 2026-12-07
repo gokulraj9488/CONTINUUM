@@ -58,6 +58,16 @@ const RULES: Rule[] = [
   { method: "GET", pattern: /^\/api\/v1\/ai\/providers(\/usage)?$/ },
   { method: "PUT", pattern: /^\/api\/v1\/ai\/providers\/[a-z][a-z0-9-]{1,30}\/credential$/ },
   { method: "POST", pattern: /^\/api\/v1\/ai\/providers\/[a-z][a-z0-9-]{1,30}\/(credential\/revoke|test)$/ },
+  // AP-2: independent assurance (evidence, populations, assessments, runs, reviews, replay).
+  // Evidence content is deliberately not forwarded: the console never displays raw files.
+  { method: "GET", pattern: /^\/api\/v1\/assurance\/(evidence|snapshots|assessments|runs|tests|retention)$/ },
+  { method: "GET", pattern: /^\/api\/v1\/assurance\/evidence\/deletions$/ },
+  { method: "GET", pattern: new RegExp(`^/api/v1/assurance/(evidence|snapshots|assessments|runs)/${UUID}$`) },
+  { method: "GET", pattern: new RegExp(`^/api/v1/assurance/runs/${UUID}/reviews$`) },
+  { method: "POST", pattern: /^\/api\/v1\/assurance\/(evidence|snapshots|assessments|runs)$/ },
+  { method: "POST", pattern: new RegExp(`^/api/v1/assurance/runs/${UUID}/(replay|reviews)$`) },
+  { method: "POST", pattern: new RegExp(`^/api/v1/assurance/evidence/${UUID}/(verify|hold|hold/release|purge)$`) },
+  { method: "PUT", pattern: /^\/api\/v1\/assurance\/retention\/(LOW|MEDIUM|HIGH|RESTRICTED)$/ },
 ];
 
 /** True when the proxy may forward this call. `path` has no query string. */

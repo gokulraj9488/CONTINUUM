@@ -75,6 +75,12 @@ AI is enabled and routed to the deterministic in-process stub: no provider, no k
 12. As the analyst: close as resolved, verified (closing earlier is refused).
 13. Enable the account again at the demo identity provider; a recurrence is detected and the earlier conclusion is flagged as outdated.
 14. As the auditor: read everything, change nothing; the audit chain verifies; export.
+15. **AP-2 assurance.** An AI tool (fictional, "GRC Copilot") signed off privileged access review `PAR-2026-Q4` as PASSED. The claims are only asserted.
+16. CONTINUUM tests the claims against the HR and identity data and the stored evidence: verdict **Not supported**, with a confirmed discrepancy naming Alex Rivera's enabled privileged account, the evidence behind each finding, and the test versions used.
+17. As the approver (not the person who ran it): record ACCEPT, REJECT or QUALIFY with a reason. The decision is stored separately from the machine verdict and signed.
+18. Replay the preserved run: the result is EQUIVALENT (same test versions, same inputs).
+
+The assurance run is created at sandbox start through the same services the console uses (evidence ingested and hashed, HR and identity CSV snapshots imported, assessment submitted, run executed) and is left unreviewed for the visitor. All of it is synthetic and labelled as such. The server-side path of steps 15 to 18 (seeded verdict, approver decision, replay) is asserted by `DemoSandboxIT`.
 
 Steps 7 to 12 are executed by the browser test `the guided path works in a sandbox` on every run.
 

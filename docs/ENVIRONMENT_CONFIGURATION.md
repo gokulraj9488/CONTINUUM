@@ -21,6 +21,7 @@ The demonstration and the product never share a process or a database: `DemoGuar
 | `CONTINUUM_DEMO_SIGNING_KEY` | RSA key that signs sandbox tokens (public half in `ops/demo/keys/`) |
 | `CONTINUUM_PAYLOAD_KEY` | AES-256 key for raw source payloads |
 | `CONTINUUM_TRUST_SIGNING_KEY` | ECDSA P-256 key that signs records (V027) |
+| `CONTINUUM_ASSURANCE_EVIDENCE_KEY` | AES-256 key (base64, 32 bytes) that seals assurance evidence (V029); evidence upload fails closed without it |
 | `CONSOLE_SESSION_SECRET` | signs the console cookie (at least 32 characters) |
 | `CONTINUUM_HOST` | public host name for Caddy |
 

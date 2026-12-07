@@ -106,6 +106,10 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
   private String aActionId;
   private String aRequirementId;
   private String aApprovalRequestId;
+  private String aAssEvidenceId;
+  private String aAssSnapshotId;
+  private String aAssVersionId;
+  private String aAssRunId;
   private String bIam;
   private String bVerifier;
   private String bRisk;
@@ -404,6 +408,82 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
     bRisk = b.tokenFor("risk-b");
     bApprover = b.tokenFor("approver-b");
     bAuditor = b.tokenFor("auditor-b");
+    seedAssurance();
+  }
+
+  /** Victim assurance records in A: evidence, a snapshot, an assessment version and a run. */
+  private void seedAssurance() {
+    var enc = java.util.Base64.getEncoder();
+    java.nio.charset.Charset u8 = java.nio.charset.StandardCharsets.UTF_8;
+    Map<String, Object> ev = new LinkedHashMap<>();
+    ev.put("logicalRef", "iso-evidence");
+    ev.put("purpose", "ASSESSMENT_EVIDENCE");
+    ev.put("sourceSystem", "synthetic-grc");
+    ev.put("contentType", "text/plain");
+    ev.put("sensitivity", "MEDIUM");
+    ev.put("contentBase64", enc.encodeToString((marker + " sign-off").getBytes(u8)));
+    Response evR = api.post(aAnalyst, "/api/v1/assurance/evidence", ev);
+    assertThat(evR.status()).as(evR.body()).isEqualTo(201);
+    aAssEvidenceId = (String) evR.map().get("evidenceId");
+    String asOf = java.time.Instant.now().minus(Duration.ofDays(1)).toString();
+    String hr =
+        "employee_id,employment_status,start_date,end_date,source_record_id\nE1,ACTIVE,2020-01-01,,H1\n";
+    String idp =
+        "provider,account_id,employee_ref,account_status,privileged,role,source_record_id\n"
+            + "aws,root-e1,E1,ENABLED,true,Administrator,I1\n";
+    String hrSnap = null;
+    String idSnap = null;
+    for (String[] k : new String[][] {{"HR", hr}, {"IDENTITY", idp}}) {
+      Map<String, Object> body = new LinkedHashMap<>();
+      body.put("kind", k[0]);
+      body.put("logicalRef", "iso-" + k[0]);
+      body.put("sourceSystem", "synthetic");
+      body.put("asOf", asOf);
+      body.put("contentBase64", enc.encodeToString(k[1].getBytes(u8)));
+      Response r = api.post(aAnalyst, "/api/v1/assurance/snapshots", body);
+      assertThat(r.status()).as(r.body()).isEqualTo(201);
+      if (k[0].equals("HR")) {
+        hrSnap = (String) r.map().get("snapshotId");
+      } else {
+        idSnap = (String) r.map().get("snapshotId");
+      }
+    }
+    aAssSnapshotId = hrSnap;
+    Map<String, Object> asm = new LinkedHashMap<>();
+    asm.put("schemaVersion", "1");
+    asm.put("controlFamily", "PRIVILEGED_ACCESS_REVIEW");
+    asm.put("sourceSystem", "synthetic-grc");
+    asm.put("sourceRef", "ISO-ASM");
+    asm.put("controlRef", "PAR-QUARTERLY");
+    asm.put("asOf", asOf);
+    asm.put("conclusion", "PASSED");
+    asm.put("producedBy", Map.of("kind", "HUMAN", "name", "IT Security"));
+    asm.put("declaredPrivilegedAccountCount", 1);
+    asm.put(
+        "claims",
+        List.of(
+            Map.of(
+                "key",
+                "c1",
+                "type",
+                "NO_TERMINATED_HOLDERS",
+                "statement",
+                "No leaver holds privileged access")));
+    asm.put(
+        "reviewedAccounts",
+        List.of(Map.of("provider", "aws", "accountId", "root-e1", "outcome", "RETAINED")));
+    asm.put("evidenceRefs", List.of("iso-evidence"));
+    Response aR = api.post(aAnalyst, "/api/v1/assurance/assessments", asm);
+    assertThat(aR.status()).as(aR.body()).isEqualTo(201);
+    aAssVersionId = (String) aR.map().get("versionId");
+    Response run =
+        api.post(
+            aAnalyst,
+            "/api/v1/assurance/runs",
+            Map.of(
+                "versionId", aAssVersionId, "hrSnapshotId", hrSnap, "identitySnapshotId", idSnap));
+    assertThat(run.status()).as(run.body()).isEqualTo(201);
+    aAssRunId = (String) ((Map<?, ?>) run.map().get("run")).get("runId");
   }
 
   /** The victim investigation is untouched by anything B did. */
@@ -1554,6 +1634,257 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
           for (var e : aRecent) {
             assertThat(r.body()).doesNotContain((String) e.get("enrichmentId"));
           }
+          return null;
+        });
+    // ---- AP-2 assurance: B never reads, verifies, holds, purges, runs, replays or reviews A's.
+    String as = "/api/v1/assurance";
+    c.put(
+        "POST /api/v1/assurance/evidence",
+        () -> {
+          // B's own upload must not collide with or reveal A's evidence of the same logical ref.
+          Map<String, Object> body = new LinkedHashMap<>();
+          body.put("logicalRef", "iso-evidence");
+          body.put("purpose", "ASSESSMENT_EVIDENCE");
+          body.put("sourceSystem", "b");
+          body.put("contentType", "text/plain");
+          body.put("sensitivity", "LOW");
+          body.put("contentBase64", java.util.Base64.getEncoder().encodeToString("b".getBytes()));
+          Response r = api.post(bAnalyst, as + "/evidence", body);
+          assertThat(r.status()).isEqualTo(201);
+          assertThat(r.map().get("evidenceId")).isNotEqualTo(aAssEvidenceId);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/evidence",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/evidence?limit=500").body())
+              .doesNotContain(aAssEvidenceId);
+          assertThat(api.get(aAnalyst, as + "/evidence?limit=500").body())
+              .as("control: A sees its own")
+              .contains(aAssEvidenceId);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/evidence/deletions",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/evidence/deletions").status()).isEqualTo(200);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/evidence/{id}",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/evidence/" + aAssEvidenceId).status()).isEqualTo(404);
+          assertThat(api.get(aAnalyst, as + "/evidence/" + aAssEvidenceId).status()).isEqualTo(200);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/evidence/{id}/verify",
+        () -> {
+          assertThat(
+                  api.post(bAnalyst, as + "/evidence/" + aAssEvidenceId + "/verify", Map.of())
+                      .status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/evidence/{id}/content",
+        () -> {
+          Response r = api.get(bAnalyst, as + "/evidence/" + aAssEvidenceId + "/content");
+          assertThat(r.status()).isEqualTo(404);
+          assertThat(r.body()).doesNotContain(marker);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/evidence/{id}/hold",
+        () -> {
+          assertThat(
+                  api.post(
+                          bPrivacy,
+                          as + "/evidence/" + aAssEvidenceId + "/hold",
+                          Map.of("reason", "x"))
+                      .status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/evidence/{id}/hold/release",
+        () -> {
+          assertThat(
+                  api.post(
+                          bPrivacy,
+                          as + "/evidence/" + aAssEvidenceId + "/hold/release",
+                          Map.of("reason", "x"))
+                      .status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/evidence/{id}/purge",
+        () -> {
+          assertThat(
+                  api.post(
+                          bPrivacy,
+                          as + "/evidence/" + aAssEvidenceId + "/purge",
+                          Map.of("reason", "x", "early", true))
+                      .status())
+              .isEqualTo(404);
+          assertThat(
+                  api.get(aAnalyst, as + "/evidence/" + aAssEvidenceId)
+                      .map()
+                      .get("integrityStatus"))
+              .as("A's evidence was not purged")
+              .isNotEqualTo("PURGED");
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/subjects/erase",
+        () -> {
+          // B naming A's subjects erases nothing of A's: identifiers resolve per tenant.
+          var r =
+              api.post(
+                  bPrivacy,
+                  as + "/subjects/erase",
+                  Map.of("subjects", List.of("E1", "root-e1"), "reason", "isolation probe"));
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.map().get("subjectsErased")).isEqualTo(0);
+          assertThat(r.map().get("populationRowsRemoved")).isEqualTo(0);
+          assertThat(api.get(aAnalyst, as + "/runs/" + aAssRunId).body())
+              .as("A's subjects are still resolvable")
+              .contains("root-e1")
+              .doesNotContain("[erased subject]");
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/erasures",
+        () -> {
+          var r = api.get(bPrivacy, as + "/erasures");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body())
+              .as("erasure records never carry identifiers, and are B's own")
+              .doesNotContain("root-e1")
+              .doesNotContain("E1\"");
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/retention",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/retention").status()).isEqualTo(200);
+          return null;
+        });
+    c.put(
+        "PUT /api/v1/assurance/retention/{sensitivity}",
+        () -> {
+          // Changing B's policy must not change A's.
+          String before = api.get(aAnalyst, as + "/retention").body();
+          assertThat(api.put(bPrivacy, as + "/retention/LOW", Map.of("days", 400)).status())
+              .isEqualTo(200);
+          assertThat(api.get(aAnalyst, as + "/retention").body()).isEqualTo(before);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/snapshots",
+        () -> {
+          assertThat(api.post(bAnalyst, as + "/snapshots", Map.of()).status()).isEqualTo(400);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/snapshots",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/snapshots?limit=500").body())
+              .doesNotContain(aAssSnapshotId);
+          assertThat(api.get(aAnalyst, as + "/snapshots?limit=500").body())
+              .contains(aAssSnapshotId);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/snapshots/{id}",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/snapshots/" + aAssSnapshotId).status()).isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/assessments",
+        () -> {
+          assertThat(api.post(bAnalyst, as + "/assessments", "{}").status())
+              .isGreaterThanOrEqualTo(400);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/assessments",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/assessments?limit=500").body())
+              .doesNotContain(aAssVersionId);
+          assertThat(api.get(aAnalyst, as + "/assessments?limit=500").body())
+              .contains(aAssVersionId);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/assessments/{versionId}",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/assessments/" + aAssVersionId).status()).isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/tests",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/tests").status()).isEqualTo(200);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/runs",
+        () -> {
+          // B cannot run A's assessment against A's population.
+          Response r =
+              api.post(
+                  bAnalyst,
+                  as + "/runs",
+                  Map.of(
+                      "versionId", aAssVersionId,
+                      "hrSnapshotId", aAssSnapshotId,
+                      "identitySnapshotId", aAssSnapshotId));
+          assertThat(r.status()).isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/runs",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/runs?limit=500").body()).doesNotContain(aAssRunId);
+          assertThat(api.get(aAnalyst, as + "/runs?limit=500").body()).contains(aAssRunId);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/runs/{id}",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/runs/" + aAssRunId).status()).isEqualTo(404);
+          assertThat(api.get(aAnalyst, as + "/runs/" + aAssRunId).status()).isEqualTo(200);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/runs/{id}/replay",
+        () -> {
+          assertThat(api.post(bAnalyst, as + "/runs/" + aAssRunId + "/replay", Map.of()).status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/runs/{id}/reviews",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/runs/" + aAssRunId + "/reviews").status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/runs/{id}/reviews",
+        () -> {
+          Response r =
+              api.post(
+                  bApprover,
+                  as + "/runs/" + aAssRunId + "/reviews",
+                  Map.of("disposition", "ACCEPT", "reason", "attack"));
+          assertThat(r.status()).isEqualTo(404);
+          assertThat(api.get(aAnalyst, as + "/runs/" + aAssRunId + "/reviews").body())
+              .as("A's run has no review from B")
+              .doesNotContain("attack");
           return null;
         });
     return c;

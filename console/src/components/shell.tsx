@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { DemoBar } from "@/components/demo/demo-bar";
 import { GuidedTour } from "@/components/demo/guided-tour";
-import { BadgeCheck, Bell, Building2, ClipboardList, Clock, Database, FileCheck2, FlaskConical, GitBranch, KeyRound, LayoutDashboard, LogOut, Plug, ScrollText, SearchCheck, Settings2, ShieldCheck, Sparkles, Stamp, Users, Waypoints } from "lucide-react";
+import { BadgeCheck, Bell, Building2, ClipboardList, Clock, Database, FileCheck2, FlaskConical, GitBranch, KeyRound, LayoutDashboard, LogOut, Plug, Scale, ScrollText, SearchCheck, Settings2, ShieldCheck, Sparkles, Stamp, Users, Waypoints } from "lucide-react";
 import { useSession } from "@/components/session";
 import { Badge, cn } from "@/components/ui";
 import { leave } from "@/lib/api";
@@ -18,6 +18,7 @@ type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; exac
 
 const WORKSPACE: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/assurance", label: "Assurance", icon: Scale, testId: "nav-assurance" },
   { href: "/memory", label: "Memory", icon: Database },
   { href: "/evidence", label: "Evidence", icon: FileCheck2 },
   { href: "/change-intelligence", label: "Change intelligence", icon: GitBranch, testId: "nav-change" },

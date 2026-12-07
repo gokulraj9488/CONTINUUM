@@ -84,6 +84,34 @@ class DemoSandboxIT extends IntegrationFlowTest {
     assertThat(investigations).extracting(i -> i.get("state")).contains("CLOSED");
     assertThat(investigations).hasSize(2);
 
+    // AP-2: the AI-generated review that claims PASSED was independently tested; the leaver's
+    // privileged account is found, the verdict is UNSUPPORTED and awaits a human decision.
+    var runs = api().get(analyst, "/api/v1/assurance/runs?limit=10").list();
+    assertThat(runs).hasSize(1);
+    assertThat(runs.get(0).get("verdict")).isEqualTo("UNSUPPORTED");
+    assertThat(runs.get(0).get("reviewState")).isEqualTo("UNREVIEWED");
+    var detail = api().get(analyst, "/api/v1/assurance/runs/" + runs.get(0).get("runId"));
+    assertThat(detail.body()).contains("arivera");
+
+    // The human decision: the approver (not the submitter) rejects, the decision is stored, and
+    // the replay of the preserved run reproduces the same result.
+    String runId = (String) runs.get(0).get("runId");
+    String approver = token(s, "approver");
+    var review =
+        api()
+            .post(
+                approver,
+                "/api/v1/assurance/runs/" + runId + "/reviews",
+                Map.of("disposition", "REJECT", "reason", "A leaver holds privileged access"));
+    assertThat(review.status()).as(review.body()).isEqualTo(201);
+    assertThat(review.map().get("verdictReviewed")).isEqualTo("UNSUPPORTED");
+    assertThat(api().get(analyst, "/api/v1/assurance/runs/" + runId).map().get("run"))
+        .extracting("reviewState")
+        .isEqualTo("REJECT");
+    var replay = api().post(analyst, "/api/v1/assurance/runs/" + runId + "/replay", Map.of());
+    assertThat(replay.status()).as(replay.body()).isEqualTo(200);
+    assertThat(replay.body()).contains("EQUIVALENT");
+
     // The secret buys a token only for a predefined person; a wrong secret is "not found".
     String id = (String) s.get("sandboxId");
     assertThat(

@@ -61,31 +61,58 @@ public class TrustRepository {
 
   /** Every record type that is signed (the triggers of V027 request exactly these). */
   public static final Map<String, Signable> SIGNABLE =
-      Map.of(
-          "memory.evidence",
-              new Signable("memory.evidence", "memory.evidence", "evidence_id", "erased_at"),
-          "investigation.claim",
-              new Signable("investigation.claim", "investigation.claim", "claim_id", null),
-          "investigation.verification_result",
+      Map.ofEntries(
+          Map.entry(
+              "memory.evidence",
+              new Signable("memory.evidence", "memory.evidence", "evidence_id", "erased_at")),
+          Map.entry(
+              "investigation.claim",
+              new Signable("investigation.claim", "investigation.claim", "claim_id", null)),
+          Map.entry(
+              "investigation.verification_result",
               new Signable(
                   "investigation.verification_result",
                   "investigation.verification_result",
                   "result_id",
-                  null),
-          "investigation.approval",
-              new Signable("investigation.approval", "investigation.approval", "approval_id", null),
-          "investigation.outcome",
-              new Signable("investigation.outcome", "investigation.outcome", "outcome_id", null),
-          "enrichment.enrichment",
-              new Signable("enrichment.enrichment", "enrichment.enrichment", "enrichment_id", null),
-          "enrichment.feedback",
+                  null)),
+          Map.entry(
+              "investigation.approval",
+              new Signable(
+                  "investigation.approval", "investigation.approval", "approval_id", null)),
+          Map.entry(
+              "investigation.outcome",
+              new Signable("investigation.outcome", "investigation.outcome", "outcome_id", null)),
+          Map.entry(
+              "enrichment.enrichment",
+              new Signable(
+                  "enrichment.enrichment", "enrichment.enrichment", "enrichment_id", null)),
+          Map.entry(
+              "enrichment.feedback",
               new Signable(
                   "enrichment.feedback",
                   "enrichment.feedback",
                   "feedback_id",
-                  "correction_erased_at"),
-          "trust.decision_record",
-              new Signable("trust.decision_record", "trust.decision_record", "decision_id", null));
+                  "correction_erased_at")),
+          Map.entry(
+              "trust.decision_record",
+              new Signable("trust.decision_record", "trust.decision_record", "decision_id", null)),
+          Map.entry(
+              "assurance.evidence_item",
+              new Signable(
+                  "assurance.evidence_item", "assurance.evidence_item", "evidence_id", null)),
+          Map.entry(
+              "assurance.assessment_version",
+              new Signable(
+                  "assurance.assessment_version",
+                  "assurance.assessment_version",
+                  "version_id",
+                  null)),
+          Map.entry(
+              "assurance.assurance_run",
+              new Signable("assurance.assurance_run", "assurance.assurance_run", "run_id", null)),
+          Map.entry(
+              "assurance.review",
+              new Signable("assurance.review", "assurance.review", "review_id", null)));
 
   private final JdbcClient jdbc;
 

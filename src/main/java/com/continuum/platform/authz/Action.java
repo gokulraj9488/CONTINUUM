@@ -76,7 +76,23 @@ public enum Action {
   SIGNATURE_VERIFY("trust.signature.verify"),
   DECISION_RECORD_READ("trust.decision.read"),
   DECISION_RECORD_REPLAY("trust.decision.replay"),
-  TRUST_SIGN("trust.sign");
+  TRUST_SIGN("trust.sign"),
+  // AP-2: independent assurance of privileged access reviews (V029).
+  ASSURANCE_EVIDENCE_WRITE("assurance.evidence.write"),
+  ASSURANCE_EVIDENCE_READ("assurance.evidence.read"),
+  ASSURANCE_EVIDENCE_CONTENT_READ("assurance.evidence.content.read"),
+  ASSURANCE_EVIDENCE_HOLD("assurance.evidence.hold"),
+  ASSURANCE_EVIDENCE_PURGE("assurance.evidence.purge"),
+  ASSURANCE_RETENTION_MANAGE("assurance.retention.manage"),
+  ASSURANCE_SUBJECT_ERASE("assurance.subject.erase"),
+  ASSURANCE_ERASURE_READ("assurance.erasure.read"),
+  ASSURANCE_ASSESSMENT_SUBMIT("assurance.assessment.submit"),
+  ASSURANCE_ASSESSMENT_READ("assurance.assessment.read"),
+  ASSURANCE_SNAPSHOT_IMPORT("assurance.snapshot.import"),
+  ASSURANCE_RUN_EXECUTE("assurance.run.execute"),
+  ASSURANCE_RUN_READ("assurance.run.read"),
+  ASSURANCE_RUN_REPLAY("assurance.run.replay"),
+  ASSURANCE_REVIEW_RECORD("assurance.review.record");
 
   private final String code;
 

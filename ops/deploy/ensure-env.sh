@@ -19,4 +19,7 @@ if ! has CONTINUUM_TRUST_SIGNING_KEY; then
   add CONTINUUM_TRUST_SIGNING_KEY "$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 2>/dev/null \
     | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 | tr -d '\n')"
 fi
+# Assurance evidence sealing key (V029): AES-256, base64.
+has CONTINUUM_ASSURANCE_EVIDENCE_KEY || add CONTINUUM_ASSURANCE_EVIDENCE_KEY "$(openssl rand -base64 32 | tr -d '
+')"
 chmod 600 "$ENV_FILE"

@@ -437,3 +437,117 @@ These hold at all times and are enforced in code and tested:
 | OQ-D2 | Do we model "Control effectiveness over time" as a derived time series from verification results, or leave it to the customer's GRC tool? | Derived time series stored as conclusions (cheap, valuable for J5); not surfaced as "control rating" to avoid duplicating the register. |
 | OQ-D3 | Entity resolution: should unresolved source records be allowed to drive findings? | No; low-confidence resolution produces a `resolution_review` finding instead. |
 | OQ-D4 | Granularity of valid time for HR events (date vs timestamp). | Timestamp, with date-only sources normalised to 00:00 in tenant timezone and flagged `time_precision = day`. |
+
+---
+
+## 11. Assurance domain (added in Assurance Phase 1, 2026-12-02; proposed, not implemented)
+
+Sections 1–10 describe the implemented model and are unchanged. This section adds the concepts the independent-assurance direction needs. **None exists in code yet**; names are provisional until Assurance Phase 2 design. Existing terms ([§1](#1-glossary)) keep their meaning; in particular, an **Assessment** here is an *imported control assessment*, which is not the finding assessment state (`OPEN_ASSESSED` …) of ADR-019. To avoid the collision, the proposed aggregate is named **SubmittedAssessment**.
+
+### 11.1 Terminology
+
+| Term | Meaning |
+|---|---|
+| **SubmittedAssessment** | A control assessment produced outside CONTINUUM (typically by an AI system) and submitted for independent evaluation. Immutable once stored; a re-submission is a new **version** |
+| **Claim** | A single checkable statement made by the SubmittedAssessment (for example "the population is 500 accounts", "every account was reviewed", "no terminated person holds access"). A claim is ASSERTED by the source; it is never a fact (ADR-014) |
+| **EvidenceItem** | The existing `Evidence` entity, extended to retain content and verify its hash (ADR-026) and to link versions |
+| **PopulationSnapshot** | A complete list of in-scope records (for example privileged accounts) from one source system as of a stated time, with record count and content hash. Registered as OBSERVED facts plus an evidence item |
+| **ControlTest** | A versioned, deterministic, side-effect-free test definition: what it compares, with which keys and thresholds, under which freshness policy |
+| **TestRun** | One execution of a set of ControlTests for one SubmittedAssessment version, pinned to a (valid time, known time) pair; has a result hash and is replayable |
+| **TestResult** | The outcome of one ControlTest within a run, with the records it examined and its evidence links |
+| **Discrepancy** | A specific, evidenced mismatch found by a test (for example a terminated person's account enabled), with a class from §11.3 |
+| **EvidenceLimitation** | A stated reason the evidence cannot support a claim (stale, missing, unverifiable hash, unreadable, out of scope) |
+| **AssuranceFinding** | A statement, linked to claims, results and evidence, that a claim is supported, contradicted, unsupported or indeterminate. Uses linkage language, never causation or compliance (ADR-019 rule) |
+| **AssuranceVerdict** | The overall, derived state of a SubmittedAssessment version (§11.4). Derived deterministically from the findings; never set by AI |
+| **ReviewDisposition** | A human reviewer's decision on a finding or verdict: accept, reject, or qualify, with reasons. A signed decision record |
+
+### 11.2 Relationships
+
+```mermaid
+erDiagram
+  SUBMITTED_ASSESSMENT ||--|{ ASSESSMENT_VERSION : "has versions"
+  ASSESSMENT_VERSION ||--|{ CLAIM : "makes"
+  ASSESSMENT_VERSION }o--o{ EVIDENCE_ITEM : "cites"
+  POPULATION_SNAPSHOT ||--|| EVIDENCE_ITEM : "is held as"
+  POPULATION_SNAPSHOT }o--|| SOURCE_SYSTEM : "comes from"
+  ASSESSMENT_VERSION ||--o{ TEST_RUN : "evaluated by"
+  TEST_RUN ||--|{ TEST_RESULT : "contains"
+  CONTROL_TEST ||--o{ TEST_RESULT : "produces"
+  TEST_RESULT ||--o{ DISCREPANCY : "finds"
+  TEST_RESULT }o--o{ EVIDENCE_LIMITATION : "may state"
+  TEST_RUN ||--o{ ASSURANCE_FINDING : "yields"
+  ASSURANCE_FINDING }o--|{ CLAIM : "concerns"
+  ASSURANCE_FINDING ||--o{ REVIEW_DISPOSITION : "reviewed by"
+  ASSURANCE_FINDING }o--o| INVESTIGATION : "may open"
+  ASSESSMENT_VERSION }o--|| CONTROL : "assesses"
+```
+
+An `ASSESSMENT_VERSION` also supersedes its predecessor (`version n+1` references `n`). `CONTROL`, `PERSON`, `IDENTITY_ACCOUNT`, `SOURCE_SYSTEM`, `INVESTIGATION` and `EVIDENCE` are the existing entities.
+
+### 11.3 Discrepancy classes for the privileged access workflow
+
+| Class | Meaning |
+|---|---|
+| `POPULATION_COUNT_MISMATCH` | The claimed count differs from the count in the cited evidence, or from the independent snapshot |
+| `POPULATION_INCOMPLETE` | Accounts present in the independent source (privileged, enabled, as of the stated date) are missing from the assessed population |
+| `POPULATION_UNEXPECTED_MEMBER` | The assessed population contains a record absent from the independent source |
+| `DUPLICATE_RECORD` | The same account or person appears more than once |
+| `TERMINATED_HOLDER_ENABLED` | A person whose employment had ended on or before the as-of date holds an enabled account |
+| `UNMATCHED_ACCOUNT` | An account cannot be resolved to an expected person (no match, or a match awaiting review) |
+| `ORPHAN_PRIVILEGED_ACCOUNT` | A privileged account has no holder |
+| `EVIDENCE_STALE` | An input is older than the freshness policy allows relative to the as-of date |
+| `EVIDENCE_UNVERIFIABLE` | A cited item cannot be retrieved or its content hash does not match |
+| `CLAIM_NOT_TESTABLE` | A claim has no deterministic test (it is reported, not ignored) |
+| `INTERNAL_INCONSISTENCY` | The assessment contradicts itself (for example, counts that do not add up) |
+
+### 11.4 Lifecycles and invariants
+
+**SubmittedAssessment version:** `RECEIVED → VALIDATED → EVIDENCE_PENDING → READY → TESTED → UNDER_REVIEW → REVIEWED`, with terminal side states `REJECTED_INPUT` (failed validation, with reasons), `STALE` (memory changed under a tested result and a re-run is pending), `SUPERSEDED` (a later version exists). Transitions are specified in [PHASE_1_WORKFLOW.md](PHASE_1_WORKFLOW.md) §4.
+
+**Claim outcome (per claim):** `SUPPORTED`, `CONTRADICTED`, `UNSUPPORTED` (no sufficient evidence), `INDETERMINATE` (evidence stale or unverifiable), `NOT_TESTABLE`.
+
+**AssuranceVerdict (derived):**
+
+| Verdict | Rule (deterministic) |
+|---|---|
+| `INDEPENDENTLY_SUPPORTED` | Every claim is `SUPPORTED` and no evidence limitation or discrepancy is open |
+| `NOT_SUPPORTED` | At least one claim is `CONTRADICTED` |
+| `SUPPORTED_WITH_QUALIFICATIONS` | No claim is `CONTRADICTED`; some are `UNSUPPORTED`, `INDETERMINATE` or `NOT_TESTABLE`, or limitations are stated |
+| `CANNOT_BE_DETERMINED` | Required evidence is missing, so the mandatory tests could not run |
+
+**ReviewDisposition:** `ACCEPT` (the reviewer agrees with CONTINUUM's finding), `REJECT` (the reviewer disagrees, reasons required), `QUALIFY` (agrees in part; the stated qualification travels with the decision). A disposition never changes a deterministic result; it adds a human decision beside it.
+
+**Proposed invariants** (each to be enforced in code or by the database and tested):
+
+1. A SubmittedAssessment version, its claims and its evidence links are never edited; a change is a new version.
+2. A Claim never produces an OBSERVED fact (extends invariant 2).
+3. The verdict is a pure function of the findings of one TestRun; AI output cannot appear in its inputs.
+4. A TestRun records its valid time, known time, test versions and input hashes, and rerunning with the same record gives the same result hash.
+5. Every Discrepancy and every verdict cites evidence or states an EvidenceLimitation; nothing is concluded without a source.
+6. Every ReviewDisposition has a human actor, a reason (mandatory for REJECT and QUALIFY) and a signed decision record; the reviewer cannot be the SYSTEM actor that submitted the assessment.
+7. All new records carry `tenant_id`; no cross-tenant link exists.
+8. Evidence whose stored content does not match its recorded hash is `EVIDENCE_UNVERIFIABLE` and is never used as a test input.
+
+### 11.5 Open modelling questions
+
+| ID | Question | Default |
+|---|---|---|
+| OQ-A1 | Is a Claim a row, or a fact with basis ASSERTED about the assessment entity? | Row in `assurance`, with an ASSERTED fact for memory visibility (to be confirmed in Assurance Phase 2 design) |
+| OQ-A2 | How is "as-of" chosen when an assessment states a period instead of a date? | Use the period end as valid time and record the period; flag when the period exceeds the freshness policy |
+| OQ-A3 | Does a privileged account's `privileged` attribute come only from the identity source, or may the assessment's own definition scope the population? | The independent source's definition decides; the assessment's definition is compared, and a difference is a discrepancy |
+| OQ-A4 | Can one assessment cover several controls? | One control per assessment version in Assurance Phase 2 |
+
+## AP-2 addendum: assurance aggregates (2026-12-03)
+
+| Concept | Meaning | Mutability |
+|---|---|---|
+| Evidence item | A preserved file: logical reference, purpose, sensitivity, SHA-256 computed by CONTINUUM, integrity status (VERIFIED, TAMPERED, UNREADABLE, PURGED), retention and legal hold | Content immutable; status and hold recorded as events |
+| Population snapshot | An HR or identity CSV imported as evidence plus canonical rows and ingestion issues, with an as-of time | Immutable |
+| Assessment version | A submitted assessment, schema v1; a change creates version n+1; an identical resubmission returns the existing version | Immutable |
+| Claim | A statement inside a version. Always **ASSERTED**; never an observed fact | Immutable |
+| Assurance run | One execution of the pinned tests over one version and two snapshots; holds results, claim outcomes, findings, reconciliation entries, verdict and result hash | Immutable |
+| Review | ACCEPT, REJECT or QUALIFY by a human, separate from the verdict; a later review supersedes | Append-only |
+| Replay | A re-execution on the pinned inputs and test versions: EQUIVALENT, DIFFERENT or UNAVAILABLE | Append-only |
+| Deletion record | Proof that content was purged (existence record: no content, no personal data) | Append-only |
+
+Verdict decision table (first match wins): confirmed discrepancy or control failure -> UNSUPPORTED; any inconclusive test or indeterminate claim -> INCONCLUSIVE; any other finding -> QUALIFIED; otherwise SUPPORTED.

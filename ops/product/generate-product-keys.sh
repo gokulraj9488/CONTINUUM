@@ -11,6 +11,7 @@ for v in POSTGRES_PASSWORD CONTINUUM_DB_OWNER_PASSWORD CONTINUUM_DB_APP_PASSWORD
 done
 echo "CONTINUUM_PAYLOAD_KEY=$(openssl rand -base64 32 | tr -d '\n')"
 echo "CONTINUUM_IDENTITY_MFA_KEY=$(openssl rand -base64 32 | tr -d '\n')"
+echo "CONTINUUM_ASSURANCE_EVIDENCE_KEY=$(openssl rand -base64 32 | tr -d '\n')"
 echo "CONTINUUM_AI_CREDENTIAL_KEY=$(openssl rand -base64 32 | tr -d '\n')"
 echo "CONTINUUM_TRUST_SIGNING_KEY=$(ec)"
 echo "CONTINUUM_IDENTITY_TOKEN_KEY=$(ec)"

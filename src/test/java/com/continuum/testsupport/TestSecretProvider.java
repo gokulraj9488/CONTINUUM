@@ -30,6 +30,8 @@ public final class TestSecretProvider implements SecretProvider {
         com.continuum.platform.secret.EcKeys.generate().getPrivate().getEncoded());
     put("identitymfa", 1, randomKey());
     put("aicredential", 1, randomKey());
+    // Independent assurance: seals evidence bytes (AES-256-GCM through SecretBox).
+    put("assuranceevidence", 1, randomKey());
     put("identityconsole", 1, CONSOLE_KEY.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     put(
         "bootstrapadmin",

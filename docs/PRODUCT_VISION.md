@@ -129,3 +129,7 @@ If none of these occur by month 18, the differentiation hypothesis in [COMPETITI
 - **OQ-V1**: Confirm the beachhead segment recommendation (mid-sized regulated organisations) over the alternatives.
 - **OQ-V2**: Confirm that "lightweight GRC system of record for customers who have none" is out of scope until at least Post-build Milestone 1.
 - **OQ-V3**: Confirm that write-back actions (e.g., CONTINUUM disabling an account via connector) are out of scope for the initial releases, and that CONTINUUM only *requests* and *verifies* actions in Phases 2–5.
+
+## 11. Assurance direction: status after AP-2 (2026-12-03)
+
+CONTINUUM's direction is that it **independently proves what the evidence supports**. An import, a passing AI assessment or a green test suite alone is not assurance. AP-2 implements this for one workflow, privileged access review: a submitted assessment is stored as an immutable version whose claims remain **asserted**; evidence and HR/identity populations are ingested, hashed and verified; deterministic, versioned tests reconcile the claims against the populations; the result is a verdict of SUPPORTED, QUALIFIED, UNSUPPORTED or INCONCLUSIVE (no scores) with explainable findings; a human then records ACCEPT, REJECT or QUALIFY separately; both are signed and the run can be replayed. An imported assessment is never displayed as independently verified. Scope limits: one control family, synthetic CSV data, no live connectors, no AI in the assurance path.

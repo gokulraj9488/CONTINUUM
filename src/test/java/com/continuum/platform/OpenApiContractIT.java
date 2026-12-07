@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -505,6 +506,7 @@ class OpenApiContractIT extends MemoryIntegrationTest {
     phase4Operations();
     phase5Operations();
     productEvolutionOperations();
+    assuranceOperations();
 
     TreeSet<String> missing = new TreeSet<>(operationIdsInSpec());
     missing.removeAll(covered);
@@ -1490,6 +1492,188 @@ class OpenApiContractIT extends MemoryIntegrationTest {
         Map.of(
             "statementId", "S1", "rating", "USEFUL_WITH_ERRORS", "correctionText", "Overstated."),
         201);
+  }
+
+  /** AP-2: the assurance operations, each exercised with real requests and validated responses. */
+  private void assuranceOperations() {
+    actor(tenant, "approver-ap2", ActorType.HUMAN, List.of("approver"), List.of());
+    String approver = tenant.tokenFor("approver-ap2");
+    String as = "/api/v1/assurance";
+    var enc = java.util.Base64.getEncoder();
+    java.nio.charset.Charset u8 = java.nio.charset.StandardCharsets.UTF_8;
+    String asOf = java.time.Instant.now().minus(java.time.Duration.ofDays(1)).toString();
+
+    Map<String, Object> ev = new LinkedHashMap<>();
+    ev.put("logicalRef", "oa-evidence");
+    ev.put("purpose", "ASSESSMENT_EVIDENCE");
+    ev.put("sourceSystem", "synthetic-grc");
+    ev.put("contentType", "text/plain");
+    ev.put("sensitivity", "MEDIUM");
+    ev.put("contentBase64", enc.encodeToString("review sign-off".getBytes(u8)));
+    Response evR = call("ingestEvidence", "POST", as + "/evidence", analyst, ev, 201);
+    call("ingestEvidence", "POST", as + "/evidence", analyst, Map.of("logicalRef", ""), 400);
+    call("ingestEvidence", "POST", as + "/evidence", admin, ev, 403);
+    String evId = (String) evR.map().get("evidenceId");
+    call("listAssuranceEvidence", "GET", as + "/evidence?limit=50", analyst, null, 200);
+    call("getAssuranceEvidence", "GET", as + "/evidence/" + evId, analyst, null, 200);
+    call("getAssuranceEvidence", "GET", as + "/evidence/" + UUID.randomUUID(), analyst, null, 404);
+    call("listEvidenceDeletions", "GET", as + "/evidence/deletions", analyst, null, 200);
+    call("verifyEvidence", "POST", as + "/evidence/" + evId + "/verify", analyst, null, 200);
+    call("readEvidenceContent", "GET", as + "/evidence/" + evId + "/content", analyst, null, 200);
+    call("getRetention", "GET", as + "/retention", admin, null, 200);
+    call("setRetention", "PUT", as + "/retention/LOW", privacy, Map.of("days", 400), 200);
+    call("setRetention", "PUT", as + "/retention/LOW", analyst, Map.of("days", 400), 403);
+
+    // hold, release, purge on a second item
+    Map<String, Object> ev2 = new LinkedHashMap<>(ev);
+    ev2.put("logicalRef", "oa-evidence-2");
+    String ev2Id =
+        (String)
+            call("ingestEvidence", "POST", as + "/evidence", analyst, ev2, 201)
+                .map()
+                .get("evidenceId");
+    call(
+        "placeEvidenceHold",
+        "POST",
+        as + "/evidence/" + ev2Id + "/hold",
+        privacy,
+        Map.of("reason", "audit"),
+        200);
+    call(
+        "purgeEvidence",
+        "POST",
+        as + "/evidence/" + ev2Id + "/purge",
+        privacy,
+        Map.of("reason", "x", "early", true),
+        409);
+    call(
+        "releaseEvidenceHold",
+        "POST",
+        as + "/evidence/" + ev2Id + "/hold/release",
+        privacy,
+        Map.of("reason", "done"),
+        200);
+    call(
+        "purgeEvidence",
+        "POST",
+        as + "/evidence/" + ev2Id + "/purge",
+        privacy,
+        Map.of("reason", "cleanup", "early", true),
+        200);
+
+    // populations
+    String hr =
+        "employee_id,employment_status,start_date,end_date,source_record_id\nE1,ACTIVE,2020-01-01,,H1\n";
+    String idp =
+        "provider,account_id,employee_ref,account_status,privileged,role,source_record_id\n"
+            + "aws,root-e1,E1,ENABLED,true,Administrator,I1\n";
+    String[] snaps = new String[2];
+    int i = 0;
+    for (String[] k : new String[][] {{"HR", hr}, {"IDENTITY", idp}}) {
+      Map<String, Object> body = new LinkedHashMap<>();
+      body.put("kind", k[0]);
+      body.put("logicalRef", "oa-" + k[0]);
+      body.put("sourceSystem", "synthetic");
+      body.put("asOf", asOf);
+      body.put("contentBase64", enc.encodeToString(k[1].getBytes(u8)));
+      snaps[i++] =
+          (String)
+              call("importSnapshot", "POST", as + "/snapshots", analyst, body, 201)
+                  .map()
+                  .get("snapshotId");
+    }
+    call("importSnapshot", "POST", as + "/snapshots", analyst, Map.of("kind", "HR"), 400);
+    call("listSnapshots", "GET", as + "/snapshots?limit=50", analyst, null, 200);
+    call("getSnapshot", "GET", as + "/snapshots/" + snaps[0], analyst, null, 200);
+    call("getSnapshot", "GET", as + "/snapshots/" + UUID.randomUUID(), analyst, null, 404);
+
+    // assessment
+    Map<String, Object> asm = new LinkedHashMap<>();
+    asm.put("schemaVersion", "1");
+    asm.put("controlFamily", "PRIVILEGED_ACCESS_REVIEW");
+    asm.put("sourceSystem", "synthetic-grc");
+    asm.put("sourceRef", "OA-ASM");
+    asm.put("controlRef", "PAR-QUARTERLY");
+    asm.put("asOf", asOf);
+    asm.put("conclusion", "PASSED");
+    asm.put("producedBy", Map.of("kind", "HUMAN", "name", "IT Security"));
+    asm.put("declaredPrivilegedAccountCount", 1);
+    asm.put(
+        "claims",
+        List.of(
+            Map.of(
+                "key", "c1",
+                "type", "NO_TERMINATED_HOLDERS",
+                "statement", "No leaver holds privileged access")));
+    asm.put(
+        "reviewedAccounts",
+        List.of(Map.of("provider", "aws", "accountId", "root-e1", "outcome", "RETAINED")));
+    asm.put("evidenceRefs", List.of("oa-evidence"));
+    String asmJson = JSON.writeValueAsString(asm);
+    Response aR = call("submitAssessment", "POST", as + "/assessments", analyst, asmJson, 201);
+    call("submitAssessment", "POST", as + "/assessments", analyst, "{}", 400);
+    String versionId = (String) aR.map().get("versionId");
+    call("listAssessments", "GET", as + "/assessments?limit=50", analyst, null, 200);
+    call("getAssessment", "GET", as + "/assessments/" + versionId, analyst, null, 200);
+    call("getAssessment", "GET", as + "/assessments/" + UUID.randomUUID(), analyst, null, 404);
+    call("listControlTests", "GET", as + "/tests", analyst, null, 200);
+
+    // run, replay, review
+    Response run =
+        call(
+            "startAssuranceRun",
+            "POST",
+            as + "/runs",
+            analyst,
+            Map.of(
+                "versionId", versionId, "hrSnapshotId", snaps[0], "identitySnapshotId", snaps[1]),
+            201);
+    String runId = (String) ((Map<?, ?>) run.map().get("run")).get("runId");
+    call("startAssuranceRun", "POST", as + "/runs", analyst, Map.of(), 400);
+    call("listAssuranceRuns", "GET", as + "/runs?limit=50", analyst, null, 200);
+    call("getAssuranceRun", "GET", as + "/runs/" + runId, analyst, null, 200);
+    call("getAssuranceRun", "GET", as + "/runs/" + UUID.randomUUID(), analyst, null, 404);
+    call("replayAssuranceRun", "POST", as + "/runs/" + runId + "/replay", analyst, null, 200);
+    call(
+        "recordRunReview",
+        "POST",
+        as + "/runs/" + runId + "/reviews",
+        approver,
+        Map.of("disposition", "ACCEPT"),
+        201);
+    call(
+        "recordRunReview",
+        "POST",
+        as + "/runs/" + runId + "/reviews",
+        analyst,
+        Map.of("disposition", "ACCEPT"),
+        403);
+    call("listRunReviews", "GET", as + "/runs/" + runId + "/reviews", approver, null, 200);
+
+    // erasure (last: it removes the synthetic subjects used above)
+    call(
+        "eraseAssuranceSubjects",
+        "POST",
+        as + "/subjects/erase",
+        privacy,
+        Map.of("subjects", List.of("E1", "root-e1"), "reason", "data subject request"),
+        200);
+    call(
+        "eraseAssuranceSubjects",
+        "POST",
+        as + "/subjects/erase",
+        analyst,
+        Map.of("subjects", List.of("E1"), "reason", "x"),
+        403);
+    call(
+        "eraseAssuranceSubjects",
+        "POST",
+        as + "/subjects/erase",
+        privacy,
+        Map.of("subjects", List.of(), "reason", "x"),
+        400);
+    call("listAssuranceErasures", "GET", as + "/erasures", privacy, null, 200);
+    call("listAssuranceErasures", "GET", as + "/erasures", analyst, null, 403);
   }
 
   /** Product evolution: trust, AI providers, evidence and recommendation lists. */

@@ -61,7 +61,14 @@ class NoRawPayloadAccessInIntelligenceTest {
         List.of(
             "integration" + java.io.File.separator,
             "platform" + java.io.File.separator + "config" + java.io.File.separator,
-            "platform" + java.io.File.separator + "security" + java.io.File.separator);
+            "platform" + java.io.File.separator + "security" + java.io.File.separator,
+            // AP-2: the one class that reads sealed assurance evidence through the payload role
+            // (ArchitectureTest keeps every other assurance class away from any DataSource).
+            "assurance"
+                + java.io.File.separator
+                + "persistence"
+                + java.io.File.separator
+                + "PostgresEvidenceStore.java");
     try (Stream<Path> files = Files.walk(root)) {
       for (Path source : files.filter(p -> p.toString().endsWith(".java")).toList()) {
         String rel = root.relativize(source).toString();

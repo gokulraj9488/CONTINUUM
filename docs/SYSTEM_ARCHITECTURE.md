@@ -216,6 +216,9 @@ Indexes: `(tenant_id, subject_entity_id, predicate)` for entity-centric reads an
 
 ### 4.5 Evidence
 
+> **Correction note (Assurance Phase 1, 2026-12-02).** The paragraph below describes the intended design. In the code, evidence is `REFERENCE_ONLY` (a CHECK constraint in V007) and no object store exists; see section 14.1 and ADR-026 (proposed).
+
+
 Evidence metadata lives in the relational store; blobs live in an object store with server-side encryption and per-tenant key scoping. Every blob is content-hashed; the hash is in the metadata row and in the audit record that introduced it.
 
 ## 5. Pillar 2 — Change intelligence pipeline
@@ -457,3 +460,96 @@ Finding F-123 (R-ACCESS-001 v3, severity high)
 | UI framework | **Decided**: Next.js + TypeScript as a separate client (ADR-010), introduced in Phase 4 for the minimal operator console. | Decided |
 | Embedding retrieval | Not needed for structured Phase 5 data (ADR-004). Proposed trigger and test: [PHASE5_IMPLEMENTATION_SPEC.md](PHASE5_IMPLEMENTATION_SPEC.md) section 7.8. | When the trigger is met, in a new ADR |
 | Model ids and versions | Pinned as `CANDIDATE` catalogue entries (`gemini-3.5-flash-lite`, `gemini-3.6-flash`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, verified against provider documentation on 2026-11-15); none `APPROVED` until a recorded live evaluation run meets the gates (ADR-021). | At the first live evaluation run (needs paid provider access, D5-05) |
+
+---
+
+## 14. Assurance Phase 1 alignment (added 2026-12-02)
+
+This section was added in Assurance Phase 1. It separates what **exists**, what is **proposed**, and what **migration** the proposal needs. Nothing in sections 1–13 was removed; where they disagree with the code, section 14.1 says so. Proposals here become decisions only through the ADRs they cite ([ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) ADR-025 to ADR-029, all **Proposed**).
+
+### 14.1 Current architecture (verified against the repository, 2026-12-02)
+
+| Statement | Reality |
+|---|---|
+| Section 4.5: blobs live in an encrypted object store, hashes verified | **Not implemented.** `memory.evidence` is `REFERENCE_ONLY` by a CHECK constraint (V007) and `hash_verified` is never true. Only metadata, a declared hash and a source reference are stored. Raw *event* payloads are encrypted (ADR-017) but are not evidence blobs |
+| Section 3 module list | Two further modules exist beyond that list: `trust` (signatures, key registry, decision records; V027) and `platform.identity` (accounts, sessions, memberships; V025, V026), plus organisation-held AI credentials (V028). They are described in [CRYPTOGRAPHIC_TRUST_ARCHITECTURE.md](CRYPTOGRAPHIC_TRUST_ARCHITECTURE.md), [AUTHENTICATION_AND_IDENTITY.md](AUTHENTICATION_AND_IDENTITY.md) and [AI_PROVIDER_ARCHITECTURE.md](AI_PROVIDER_ARCHITECTURE.md) |
+| Authentication | Two token issuers feed one resource server: an organisation's OIDC issuer (`prod`), or CONTINUUM's own ES256 tokens (`product` profile); the demonstration uses its own key. All resolve to (tenant, actor) the same way, and policy-as-data decides |
+| Deployment | One API process (worker inside), PostgreSQL, console; the reviewer demo runs on one EC2 instance behind Caddy. The authenticated product is not hosted |
+| Signing | Records are signed by database trigger → outbox → two-phase handler; local key or AWS KMS (KMS not configured) |
+
+Boundaries enforced by ArchUnit today (44 rules) include: platform does not depend on domain modules; `internal` packages are private; controllers do not touch persistence; only the gateway reaches model providers; outbound HTTP only in the model client, webhook delivery and OIDC; `integration` and `intelligence` communicate through the outbox.
+
+### 14.2 Proposed target architecture
+
+**One new bounded context, `assurance`, inside the existing modular monolith** (ADR-025). No new service, broker, store or runtime dependency is proposed for Assurance Phase 2.
+
+```mermaid
+flowchart LR
+  SRC["AI system / GRC platform<br/>(assessment + evidence references)"] -->|"assessment.submitted<br/>connector contract v1"| ING["integration<br/>(envelope, HMAC, raw payload)"]
+  EXP["HR and identity exports<br/>(population snapshots)"] -->|"population.snapshot.submitted"| ING
+  ING -->|outbox| ASSR["assurance<br/>import, claims, populations,<br/>reconciliation, control tests,<br/>assurance findings, review"]
+  ASSR -->|"facts (ASSERTED for claims,<br/>OBSERVED for snapshots)"| MEM["memory<br/>(bitemporal facts, evidence)"]
+  MEM --> ASSR
+  ASSR -->|"set-level tests + existing rules"| INT["intelligence<br/>(rules, findings, replay)"]
+  ASSR -->|"optional, cited, advisory"| ENR["enrichment<br/>(AI, off by default)"]
+  ASSR -->|"review decisions"| INV["investigation<br/>(actions, approvals, verification)"]
+  ASSR --> TRU["trust<br/>(signatures, decision records)"]
+  MEM -. "fact change" .-> STAL["staleness<br/>(flag affected assessments)"]
+  STAL --> ASSR
+```
+
+| Concern | Proposed design | ADR |
+|---|---|---|
+| Where tests run | A **versioned control-test registry** inside `assurance`: each test is a declarative, parameterised document (population definition, join keys, thresholds, freshness policy) bound to a **named, side-effect-free function in code**, the same pattern as ADR-015's rule functions. Results are hashed and replayable. Entity-centric checks keep using the rule engine | 025 |
+| Evidence content | Retain imported evidence bytes, encrypted, hash-verified on write, in the **same PostgreSQL database** for Assurance Phase 2 (a separate role, as `continuum_payload` does for raw payloads), with an interface that lets an object store replace it later. Decision required first | 026 |
+| Imported assessment | A new aggregate with immutable versions (an imported assessment is never edited; a re-import is a new version linked to the old). Its claims are ASSERTED by a SYSTEM actor representing the source and are never facts (ADR-014) | 027 |
+| Human review | A review disposition (accept, reject, qualify) is a human decision recorded as a signed decision record; approval rules and separation of duties are reused | 028 |
+| Naming | Programme phases are prefixed AP-1…AP-4 so they cannot be confused with legacy Phases 1–5 | 029 |
+| AI | Not on the Assurance Phase 2 critical path. Phase 3 may add cited, advisory capabilities (for example narrative-claim extraction) through the existing `enrichment` module and gateway; no change to the AI safety model | 022 (unchanged) |
+
+### 14.3 Data flow and consistency
+
+1. A submission arrives as a connector-contract event (HMAC, timestamp, replay protection) and its raw payload is stored encrypted, exactly as for existing events.
+2. A handler (outbox, tenant-scoped, idempotent) creates the assessment version, its claims and evidence links in one transaction, and registers population snapshots as OBSERVED facts with the snapshot's *valid time* (the as-of date the exporter states) and `recorded_at` (when CONTINUUM learned them).
+3. The assurance run is **deterministic and reproducible**: it reads memory **as of** an explicit (valid time, known time) pair and records both, so rerunning later with the same pair gives the same result hash. Reading "now" is permitted only as a separate, labelled run.
+4. Findings, test results and the verdict are append-only rows; a change of memory marks affected runs stale and may enqueue a re-run; it never edits a past result.
+5. Every state change is an audited command, and review decisions are signed decision records, as elsewhere.
+
+### 14.4 Security boundaries (unchanged, extended)
+
+- **Untrusted input.** A submitted assessment, its narrative, its evidence and any AI-generated text are untrusted: schema-validated, size-bounded, never executed, never sent to a model without the existing pseudonymisation and citation controls. They are data, not instructions.
+- Imported evidence is personal data (HR and identity records). Retention class and sensitivity are required on registration (already in `memory.evidence`); erasure must cover content (open question Q8).
+- New actions follow the policy-as-data pattern: submit, read, run, review. The AI actor receives explicit DENY rules for all of them, as for every other new action (an existing test enumerates actions).
+- Tenant isolation is unchanged: every new table carries `tenant_id` with forced row-level security and append-only triggers; the startup verifier already checks any table with a `tenant_id` column.
+
+### 14.5 Integration strategy
+
+Connector contract v1 stays frozen. New event types are additive (the catalogue supports multiple supported majors). A population export is submitted as an event with a hash and either inline rows (bounded) or an evidence reference. Real HRIS / IdP connectors remain out of scope until the exports of a design partner are known (Q4); a documented CSV/JSON export contract and the existing synthetic sources are the test fixtures.
+
+### 14.6 Error handling, observability, testing, deployment
+
+- **Errors:** problem-details responses without stack traces (existing). Import failures are explicit states with machine-readable reasons ([PHASE_1_WORKFLOW.md](PHASE_1_WORKFLOW.md) §6), never silent drops.
+- **Observability:** structured logs with correlation ids (existing), Micrometer meters, the audit chain; add per-run counters (tests run, discrepancies by class, evidence rejected) and a run duration histogram. No new telemetry stack is proposed.
+- **Testing:** the quality gates and phase gates are in [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) §4–5.
+- **Deployment:** unchanged (modular monolith, one API process). Expected load for a privileged access review (hundreds to low tens of thousands of accounts) fits one process; a benchmark is a Phase 4 gate, not an assumption.
+
+### 14.7 Migration requirements (for Assurance Phase 2; none are made in Phase 1)
+
+| Change | Kind | Notes |
+|---|---|---|
+| New schema `assurance`, tables for assessment, assessment version, claim, population snapshot, test definition, test run, test result, discrepancy, assurance finding, review | Additive migration (V029 onward) | RLS and append-only triggers as for V022 |
+| Evidence content storage | Additive | Needs ADR-026 decision; `storage_status = 'REFERENCE_ONLY'` is a CHECK constraint, so enabling stored content requires a deliberate, reviewed constraint change (a forward migration, never an edit of V007) |
+| `evidence_type` values | Additive | The CHECK list (`DOCUMENT`, `SCREENSHOT`, `CONNECTOR_SNAPSHOT`, `LOG_EXTRACT`, `ATTESTATION`, `OTHER`) may suffice; population exports map to `CONNECTOR_SNAPSHOT` (to be confirmed in design) |
+| Policy template rules and actions | Additive | Roll out to existing tenants through the audited `roll_out_policy_template` |
+| Signed record types and decision type | Additive | Extend the trigger list and `decision_type` CHECK |
+| Core documents | Documentation | Reconcile section 4.5 and add the Prompt-2 modules to section 3 when Assurance Phase 2 starts |
+
+## AP-2 addendum: the `assurance` bounded context (2026-12-03)
+
+`com.continuum.assurance` is a module of the modular monolith with the same layering as the others (`domain` pure; `app`; `persistence`; `api`). ArchUnit rules enforce: the domain package has no framework, database, network or platform dependency; the API does not touch the database; only `assurance.persistence` uses a `DataSource`; no other module uses assurance persistence; assurance has no dependency on AI, enrichment, integration, intelligence, investigation or memory.
+
+- **Schema:** `assurance` (V029): 22 tables, forced row-level security on every table, append-only triggers, a purge guard, a review guard, and signature triggers for four record types. The application role has no UPDATE, DELETE or TRUNCATE on them, and no SELECT on `evidence_content`.
+- **Evidence content:** sealed with AES-256-GCM (`SecretBox`, key reference `assuranceevidence`); read only through the payload role; behind the `EvidenceStore` interface (PostgreSQL today, object storage later).
+- **Engine:** `AssuranceEngine` is pure and deterministic; tests are `ControlTest` implementations registered in `TestRegistry` by (id, version); aggregation is a decision table; every result carries a hash.
+- **API:** 24 endpoints under `/api/v1/assurance`, each with authorisation (13 `ASSURANCE_*` actions, policy rules 300-362), a cross-tenant test case, and an audit record. A request-size filter requires a declared Content-Length and caps the body.
+- **Trust:** four new signed record types (evidence item, assessment version, run, review) in `TrustRepository.SIGNABLE`.
