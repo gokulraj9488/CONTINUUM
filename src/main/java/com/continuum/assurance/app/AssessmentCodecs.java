@@ -18,21 +18,28 @@ import org.springframework.stereotype.Component;
 public final class AssessmentCodecs {
 
   private final ControlFamilies families;
-  private final Map<String, AssessmentCodec> byFamily = new LinkedHashMap<>();
+  private final Map<String, AssessmentCodec> byFamily;
 
   AssessmentCodecs(ControlFamilies families, List<AssessmentCodec> codecs) {
     this.families = families;
+    this.byFamily = index(families, codecs);
+  }
+
+  private static Map<String, AssessmentCodec> index(
+      ControlFamilies families, List<AssessmentCodec> codecs) {
+    Map<String, AssessmentCodec> map = new LinkedHashMap<>();
     for (AssessmentCodec c : codecs) {
-      if (byFamily.put(c.family(), c) != null) {
+      if (map.put(c.family(), c) != null) {
         throw new IllegalStateException("Two assessment codecs for " + c.family());
       }
       families.require(c.family());
     }
     for (ControlFamily f : families.all()) {
-      if (!byFamily.containsKey(f.key())) {
+      if (!map.containsKey(f.key())) {
         throw new IllegalStateException("No assessment codec for control family " + f.key());
       }
     }
+    return map;
   }
 
   Optional<AssessmentCodec> find(String family) {

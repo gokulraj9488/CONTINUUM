@@ -95,5 +95,9 @@ class AssuranceAiBoundaryIT extends EnrichmentScenario {
             .orElseThrow();
     assertThat(status.latestEnrichment()).isNull();
     assertThat(investigations.get(w.analyst(), inv, null).state()).isEqualTo(before.state());
+    // Let every delayed retry run out here, so none leaks into another test through the shared
+    // outbox and clock.
+    advanceAndDrain(java.time.Duration.ofHours(1), java.time.Duration.ofMinutes(1));
+    assertThat(investigations.get(w.analyst(), inv, null).state()).isEqualTo(before.state());
   }
 }

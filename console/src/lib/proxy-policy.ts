@@ -68,6 +68,16 @@ const RULES: Rule[] = [
   { method: "POST", pattern: new RegExp(`^/api/v1/assurance/runs/${UUID}/(replay|reviews)$`) },
   { method: "POST", pattern: new RegExp(`^/api/v1/assurance/evidence/${UUID}/(verify|hold|hold/release|purge)$`) },
   { method: "PUT", pattern: /^\/api\/v1\/assurance\/retention\/(LOW|MEDIUM|HIGH|RESTRICTED)$/ },
+  // AP-3: change intelligence (staleness, human-started reassessment), investigation of findings,
+  // and the live Entra source. Staleness is shown; reassessment and investigation are person-started.
+  { method: "GET", pattern: new RegExp(`^/api/v1/assurance/runs/${UUID}/(staleness|reassessments)$`) },
+  { method: "POST", pattern: new RegExp(`^/api/v1/assurance/runs/${UUID}/reassess$`) },
+  { method: "POST", pattern: new RegExp(`^/api/v1/assurance/runs/${UUID}/findings/[0-9]{1,6}/investigation$`) },
+  { method: "POST", pattern: new RegExp(`^/api/v1/assurance/investigations/${UUID}/findings$`) },
+  { method: "GET", pattern: new RegExp(`^/api/v1/assurance/investigations/${UUID}/explanation$`) },
+  { method: "GET", pattern: /^\/api\/v1\/assurance\/sources(\/entra-id\/fetches)?$/ },
+  { method: "PUT", pattern: /^\/api\/v1\/assurance\/sources\/entra-id$/ },
+  { method: "POST", pattern: /^\/api\/v1\/assurance\/sources\/entra-id\/sync$/ },
 ];
 
 /** True when the proxy may forward this call. `path` has no query string. */

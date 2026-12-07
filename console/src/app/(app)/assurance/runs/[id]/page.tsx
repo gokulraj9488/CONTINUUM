@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge, Button, Card, CardHeader, ErrorPanel, Field, FormError, Hash, KeyValue, Loading, PageHeader, Select, Table, Textarea, td, th } from "@/components/ui";
 import { ClassificationBadge, OutcomeBadge, ReviewStateBadge, VERDICT_MEANING, VerdictBadge } from "@/components/assurance";
@@ -22,7 +22,11 @@ type Run = {
   resultHash?: string;
   startedAt: string;
   reviewState: string;
+  decisionSnapshotId?: string;
 };
+type Reason = { reason: string; detail: string };
+type Currency = { verdict: string; state: string; reassessable: boolean; reasons: Reason[]; explanation: string[]; note: string };
+type Reassessment = { reassessmentId: string; newRunId: string; reason: string; differences?: Record<string, unknown>; startedAt: string };
 type Test = { testId: string; testVersion: number; name?: string; outcome: string; summary: string };
 type Claim = { key: string; type: string; statement?: string; basis: string; outcome: string; tests: string[] };
 type Finding = { findingNo: number; testId: string; testVersion: number; type: string; classification: string; severity: string; subject?: string; explanation: string; sourceRefs?: Record<string, unknown> };
@@ -106,7 +110,7 @@ export default function RunPage() {
           <p className="px-5 py-4 text-sm text-slate-600">No findings.</p>
         ) : (
           <Table testId="findings-table">
-            <thead><tr><th className={th}>#</th><th className={th}>Classification</th><th className={th}>Severity</th><th className={th}>Subject</th><th className={th}>Why</th></tr></thead>
+            <thead><tr><th className={th}>#</th><th className={th}>Classification</th><th className={th}>Severity</th><th className={th}>Subject</th><th className={th}>Why</th><th className={th}></th></tr></thead>
             <tbody>
               {d.data.findings.map((f) => (
                 <tr key={f.findingNo}>
@@ -122,6 +126,7 @@ export default function RunPage() {
                       </div>
                     )}
                   </td>
+                  <td className={td}><OpenInvestigation runId={run.runId} findingNo={f.findingNo} /></td>
                 </tr>
               ))}
             </tbody>
@@ -163,6 +168,7 @@ export default function RunPage() {
         </Table>
       </Card>
 
+      <ChangePanel runId={run.runId} onDone={d.reload} />
       <ReviewPanel run={run} reviews={d.data.reviews} findings={d.data.findings} current={current} onDone={d.reload} />
       <ReplayPanel runId={run.runId} replays={d.data.replays} onDone={d.reload} />
     </>
@@ -274,6 +280,90 @@ function ReplayPanel({ runId, replays, onDone }: { runId: string; replays: Repla
           </tbody>
         </Table>
       )}
+    </Card>
+  );
+}
+
+function OpenInvestigation({ runId, findingNo }: { runId: string; findingNo: number }) {
+  const m = useMutation();
+  const router = useRouter();
+  return (
+    <Button
+      busy={m.busy}
+      data-testid={`open-investigation-${findingNo}`}
+      onClick={async () => {
+        const r = await m.run(() => api<{ investigationId: string }>(`/assurance/runs/${runId}/findings/${findingNo}/investigation`, { method: "POST", body: {} }));
+        if (r) router.push(`/assurance/investigations/${r.investigationId}`);
+      }}
+    >
+      Investigate
+    </Button>
+  );
+}
+
+function ChangePanel({ runId, onDone }: { runId: string; onDone: () => void }) {
+  const cur = useApi<Currency>(`/assurance/runs/${runId}/staleness`);
+  const list = useApi<Reassessment[]>(`/assurance/runs/${runId}/reassessments`);
+  const m = useMutation();
+  const router = useRouter();
+  const [reason, setReason] = useState("");
+  const c = cur.data;
+  return (
+    <Card className="mt-4">
+      <CardHeader title="Currency and reassessment" subtitle="Whether this result still reflects the data that exists now. Staleness never changes the verdict or a signed decision." />
+      <div className="space-y-3 px-5 py-4" data-testid="currency-panel">
+        {cur.error ? <ErrorPanel error={cur.error} onRetry={cur.reload} /> : !c ? <Loading rows={2} /> : (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge tone={c.state === "CURRENT" ? "green" : c.state === "STALE" ? "amber" : "slate"} data-testid="currency-state">{c.state.toLowerCase().replace(/_/g, " ")}</Badge>
+              <span className="text-xs text-slate-500">Verdict at the time: {c.verdict.toLowerCase()}</span>
+            </div>
+            {c.reasons.length > 0 && (
+              <ul className="list-disc pl-5 text-sm text-slate-800" data-testid="stale-reasons">
+                {c.reasons.map((r, i) => <li key={i}><span className="font-medium">{r.reason.toLowerCase().replace(/_/g, " ")}</span>: {r.detail}</li>)}
+              </ul>
+            )}
+            {c.explanation.length > 0 && (
+              <ul className="list-disc pl-5 text-xs text-slate-600">{c.explanation.map((e, i) => <li key={i}>{e}</li>)}</ul>
+            )}
+            <p className="text-xs text-slate-500">{c.note}</p>
+            {c.reassessable ? (
+              <form
+                className="space-y-2"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const r = await m.run(() => api<{ newRunId: string }>(`/assurance/runs/${runId}/reassess`, { method: "POST", body: { reason } }), "Reassessment recorded as a new run");
+                  if (r) { setReason(""); onDone(); router.push(`/assurance/runs/${r.newRunId}`); }
+                }}
+              >
+                <Field label="Reason for reassessing" htmlFor="reassess-reason" required>
+                  <Textarea id="reassess-reason" value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={2000} data-testid="reassess-reason" />
+                </Field>
+                <FormError error={m.error} />
+                <Button type="submit" variant="primary" busy={m.busy} data-testid="reassess-run">Start reassessment</Button>
+                <p className="text-xs text-slate-500">Creates a new run on the latest data. This run and any signed decision are kept as they are.</p>
+              </form>
+            ) : (
+              <p className="text-sm text-slate-600" data-testid="not-reassessable">No reassessment is available for this run right now.</p>
+            )}
+          </>
+        )}
+        {list.data && list.data.length > 0 && (
+          <Table testId="reassessments-table">
+            <thead><tr><th className={th}>When</th><th className={th}>Reason</th><th className={th}>New run</th><th className={th}>Differences</th></tr></thead>
+            <tbody>
+              {list.data.map((r) => (
+                <tr key={r.reassessmentId}>
+                  <td className={td}>{fmtDateTime(r.startedAt)}</td>
+                  <td className={td}>{r.reason}</td>
+                  <td className={td}><Link className="text-indigo-700 hover:underline" href={`/assurance/runs/${r.newRunId}`}>{r.newRunId.slice(0, 8)}</Link></td>
+                  <td className={`${td} text-xs`}><code>{JSON.stringify(r.differences ?? {})}</code></td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </div>
     </Card>
   );
 }

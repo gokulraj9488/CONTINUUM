@@ -10,7 +10,7 @@ import { useApi, useMutation } from "@/lib/hooks";
 import { fmtDateTime } from "@/lib/format";
 
 type RunSummary = { runId: string; versionId: string; status: string; verdict?: string; startedAt: string; reviewState: string; registryVersion: string };
-type Version = { versionId: string; sourceRef: string; controlRef: string; versionNo: number; asOf: string; conclusion: string; claimCount: number; accountCount: number; submittedAt: string; assuranceStatus: string };
+type Version = { controlFamily?: string; versionId: string; sourceRef: string; controlRef: string; versionNo: number; asOf: string; conclusion: string; claimCount: number; accountCount: number; submittedAt: string; assuranceStatus: string };
 type Issue = { row?: number; code: string; detail: string; blocking: boolean };
 type Snapshot = { snapshotId: string; kind: string; sourceSystem: string; asOf: string; rowsTotal: number; rowsAccepted: number; rowsRejected: number; blockingIssues: number; usableForAssurance: boolean; ingestedAt: string; issues: Issue[] };
 type Evidence = { evidenceId: string; logicalRef: string; version: number; purpose: string; sizeBytes: number; sha256: string; sensitivity: string; retainUntil: string; legalHold: boolean; state: string; lastIntegrity?: string };
@@ -40,6 +40,7 @@ export default function AssurancePage() {
         subtitle="Test the claims of a privileged access review against independently imported HR and identity data. A submitted assessment is a claim; only a completed run tests it."
         actions={
           <>
+            <Link href="/assurance/sources" className="text-sm text-indigo-700 hover:underline" data-testid="open-sources">Live sources</Link>
             <Button data-testid="open-evidence" onClick={() => setDialog("evidence")}>Upload evidence</Button>
             <Button data-testid="open-population" onClick={() => setDialog("population")}>Import population</Button>
             <Button data-testid="open-assessment" onClick={() => setDialog("assessment")}>Submit assessment</Button>
@@ -279,12 +280,12 @@ function PopulationDialog({ open, onClose, onDone }: DialogProps) {
         }}
       >
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Kind" htmlFor="pop-kind"><Select id="pop-kind" value={kind} onChange={(e) => setKind(e.target.value)}><option value="HR">HR export</option><option value="IDENTITY">Identity export</option></Select></Field>
+          <Field label="Kind" htmlFor="pop-kind"><Select id="pop-kind" value={kind} onChange={(e) => setKind(e.target.value)}><option value="HR">HR export</option><option value="IDENTITY">Identity export</option><option value="REVIEW_DECISION">Reviewer decisions (recertification)</option></Select></Field>
           <Field label="Data as of" htmlFor="pop-asof" required><Input id="pop-asof" type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} required /></Field>
           <Field label="Reference" htmlFor="pop-ref" required><Input id="pop-ref" value={ref} onChange={(e) => setRef(e.target.value)} required maxLength={200} /></Field>
           <Field label="Source system" htmlFor="pop-src" required><Input id="pop-src" value={source} onChange={(e) => setSource(e.target.value)} required pattern="[a-z0-9][a-z0-9._:\-]{0,127}" /></Field>
         </div>
-        <Field label="CSV file" htmlFor="pop-file" required hint={kind === "HR" ? "employee_id, employment_status, start_date, end_date, source_record_id" : "provider, account_id, employee_ref, account_status, privileged, role, source_record_id"}>
+        <Field label="CSV file" htmlFor="pop-file" required hint={kind === "HR" ? "employee_id, employment_status, start_date, end_date, source_record_id" : kind === "REVIEW_DECISION" ? "campaign_ref, provider, account_id, reviewer_ref, decision (CERTIFY/REVOKE/MODIFY), decided_at, source_record_id" : "provider, account_id, employee_ref, account_status, privileged, role, source_record_id"}>
           <Input id="pop-file" type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
         </Field>
         <FormError error={m.error} />
@@ -374,15 +375,18 @@ function RunDialog({ open, onClose, versions, snapshots }: { open: boolean; onCl
   const [version, setVersion] = useState("");
   const [hr, setHr] = useState("");
   const [idn, setIdn] = useState("");
+  const [dec, setDec] = useState("");
   const hrs = snapshots.filter((s) => s.kind === "HR");
   const ids = snapshots.filter((s) => s.kind === "IDENTITY");
+  const decs = snapshots.filter((s) => s.kind === "REVIEW_DECISION");
+  const needsDecisions = versions.find((v) => v.versionId === version)?.controlFamily === "USER_ACCESS_RECERTIFICATION";
   return (
     <Dialog open={open} title="Run assurance" onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
-          const r = await m.run(() => api<{ run: { runId: string } }>("/assurance/runs", { method: "POST", body: { versionId: version, hrSnapshotId: hr, identitySnapshotId: idn } }), "Run completed");
+          const r = await m.run(() => api<{ run: { runId: string } }>("/assurance/runs", { method: "POST", body: { versionId: version, hrSnapshotId: hr, identitySnapshotId: idn, ...(needsDecisions ? { decisionSnapshotId: dec } : {}) } }), "Run completed");
           if (r) router.push(`/assurance/runs/${r.run.runId}`);
         }}
       >
@@ -404,6 +408,14 @@ function RunDialog({ open, onClose, versions, snapshots }: { open: boolean; onCl
             {ids.map((s) => <option key={s.snapshotId} value={s.snapshotId}>{fmtDateTime(s.asOf)} · {s.rowsAccepted} rows{s.usableForAssurance ? "" : " (not usable)"}</option>)}
           </Select>
         </Field>
+        {needsDecisions && (
+          <Field label="Reviewer decisions" htmlFor="run-dec" required hint="This assessment is a user access recertification: its reviewer decisions are tested too.">
+            <Select id="run-dec" value={dec} onChange={(e) => setDec(e.target.value)} required data-testid="run-decisions">
+              <option value="">Select…</option>
+              {decs.map((s) => <option key={s.snapshotId} value={s.snapshotId}>{fmtDateTime(s.asOf)} · {s.rowsAccepted} rows{s.usableForAssurance ? "" : " (not usable)"}</option>)}
+            </Select>
+          </Field>
+        )}
         <FormError error={m.error} />
         <Button type="submit" variant="primary" busy={m.busy} data-testid="submit-run">Run tests</Button>
       </form>

@@ -57,6 +57,7 @@ const CLASS_TONE: Record<string, "red" | "amber" | "slate" | "violet" | "orange"
   UNRESOLVED_RELATIONSHIP: "amber",
   DATA_QUALITY: "violet",
   EVIDENCE_LIMITATION: "slate",
+  PROCESS_DEVIATION: "orange",
 };
 
 export function ClassificationBadge({ value }: { value: string }) {

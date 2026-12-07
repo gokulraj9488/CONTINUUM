@@ -417,6 +417,9 @@
           "contentHash" : {
             "type" : "string"
           },
+          "controlFamily" : {
+            "type" : "string"
+          },
           "controlRef" : {
             "type" : "string"
           },

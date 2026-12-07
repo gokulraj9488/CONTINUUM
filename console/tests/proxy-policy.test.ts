@@ -82,6 +82,21 @@ describe("the proxy allow-list for assurance", () => {
     expect(isAllowed("POST", `/api/v1/assurance/runs/${U}/replay`)).toBe(true);
     expect(isAllowed("POST", `/api/v1/assurance/runs/${U}/reviews`)).toBe(true);
     expect(isAllowed("POST", `/api/v1/assurance/evidence/${U}/purge`)).toBe(true);
+    // AP-3
+    expect(isAllowed("GET", `/api/v1/assurance/runs/${U}/staleness`)).toBe(true);
+    expect(isAllowed("GET", `/api/v1/assurance/runs/${U}/reassessments`)).toBe(true);
+    expect(isAllowed("POST", `/api/v1/assurance/runs/${U}/reassess`)).toBe(true);
+    expect(isAllowed("POST", `/api/v1/assurance/runs/${U}/findings/3/investigation`)).toBe(true);
+    expect(isAllowed("POST", `/api/v1/assurance/investigations/${U}/findings`)).toBe(true);
+    expect(isAllowed("GET", `/api/v1/assurance/investigations/${U}/explanation`)).toBe(true);
+    expect(isAllowed("GET", "/api/v1/assurance/sources")).toBe(true);
+    expect(isAllowed("GET", "/api/v1/assurance/sources/entra-id/fetches")).toBe(true);
+    expect(isAllowed("PUT", "/api/v1/assurance/sources/entra-id")).toBe(true);
+    expect(isAllowed("POST", "/api/v1/assurance/sources/entra-id/sync")).toBe(true);
+    // Only the known source, and nothing else under it.
+    expect(isAllowed("PUT", "/api/v1/assurance/sources/other")).toBe(false);
+    expect(isAllowed("DELETE", "/api/v1/assurance/sources/entra-id")).toBe(false);
+    expect(isAllowed("POST", `/api/v1/assurance/runs/${U}/findings/x/investigation`)).toBe(false);
     expect(isAllowed("POST", `/api/v1/assurance/evidence/${U}/hold/release`)).toBe(true);
     expect(isAllowed("PUT", "/api/v1/assurance/retention/RESTRICTED")).toBe(true);
   });
