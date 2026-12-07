@@ -186,78 +186,87 @@ public class RunService {
    */
   public RunDetail start(CommandContext ctx, UUID versionId, Map<String, UUID> snapshotIds) {
     return runner.execute(
-        ctx,
-        "assurance.run.execute",
-        scope -> {
-          authorisation.require(ctx, Action.ASSURANCE_RUN_EXECUTE);
-          VersionRow version =
-              repository
-                  .version(versionId)
-                  .orElseThrow(() -> new NotFoundException("Assessment version not found"));
-          ControlFamily family = families.require(version.controlFamily());
-          if (!snapshotIds
-              .keySet()
-              .equals(new java.util.HashSet<>(family.requiredSnapshotKinds()))) {
-            throw new ValidationException(
-                "SNAPSHOTS_MISMATCH",
-                "A run of "
-                    + family.key()
-                    + " needs exactly these snapshots: "
-                    + String.join(", ", family.requiredSnapshotKinds()));
-          }
-          UUID hrSnapshotId = snapshotIds.get("HR");
-          UUID identitySnapshotId = snapshotIds.get("IDENTITY");
-          UUID decisionSnapshotId = snapshotIds.get("REVIEW_DECISION");
-          SnapshotRow hr = snapshot(hrSnapshotId, "HR");
-          SnapshotRow idn = snapshot(identitySnapshotId, "IDENTITY");
-          SnapshotRow dec =
-              decisionSnapshotId == null ? null : snapshot(decisionSnapshotId, "REVIEW_DECISION");
-          Policy policy =
-              new Policy(
-                  Duration.ofDays(properties.hrMaxAgeDays()),
-                  Duration.ofDays(properties.identityMaxAgeDays()));
-          List<ControlTest> tests = registry.latest(family.key());
-          Instant started = clock.instant();
-          Inputs inputs;
-          try {
-            inputs = inputs(ctx.tenantId(), version, hr, idn, dec, policy);
-          } catch (SubjectErased e) {
-            throw new ConflictException(
-                "SUBJECT_ERASED",
-                "The assessment names a subject whose personal data was erased; it can no longer be tested");
-          }
+        ctx, "assurance.run.execute", scope -> startInScope(ctx, scope, versionId, snapshotIds));
+  }
 
-          Outcome outcome =
-              protect(ctx.tenantId(), AssuranceEngine.execute(family, tests, inputs), inputs);
-          String hash = AssuranceEngine.resultHash(outcome);
-          UUID runId = UUID.randomUUID();
-          repository.insertRun(
-              new RunRow(
-                  runId,
-                  versionId,
-                  hrSnapshotId,
-                  identitySnapshotId,
-                  registryVersion(tests),
-                  write(policyJson(properties)),
-                  "COMPLETED",
-                  outcome.verdict().name(),
-                  write(outcome.verdictReasons()),
-                  HexFormat.of().parseHex(hash),
-                  null,
-                  started,
-                  clock.instant(),
-                  ctx.actor().id(),
-                  family.key(),
-                  decisionSnapshotId));
-          persist(runId, outcome);
-          scope
-              .detail("runId", runId.toString())
-              .detail("versionId", versionId.toString())
-              .detail("verdict", outcome.verdict().name())
-              .detail("findings", outcome.findings().size())
-              .detail("resultHash", hash);
-          return detailInTransaction(runId);
-        });
+  /**
+   * The run itself, inside the caller's command (a reassessment records its own link atomically).
+   */
+  RunDetail startInScope(
+      CommandContext ctx,
+      com.continuum.platform.command.CommandScope scope,
+      UUID versionId,
+      Map<String, UUID> snapshotIds) {
+    authorisation.require(ctx, Action.ASSURANCE_RUN_EXECUTE);
+    VersionRow version =
+        repository
+            .version(versionId)
+            .orElseThrow(() -> new NotFoundException("Assessment version not found"));
+    ControlFamily family = families.require(version.controlFamily());
+    if (!snapshotIds.keySet().equals(new java.util.HashSet<>(family.requiredSnapshotKinds()))) {
+      throw new ValidationException(
+          "SNAPSHOTS_MISMATCH",
+          "A run of "
+              + family.key()
+              + " needs exactly these snapshots: "
+              + String.join(", ", family.requiredSnapshotKinds()));
+    }
+    UUID hrSnapshotId = snapshotIds.get("HR");
+    UUID identitySnapshotId = snapshotIds.get("IDENTITY");
+    UUID decisionSnapshotId = snapshotIds.get("REVIEW_DECISION");
+    SnapshotRow hr = snapshot(hrSnapshotId, "HR");
+    SnapshotRow idn = snapshot(identitySnapshotId, "IDENTITY");
+    SnapshotRow dec =
+        decisionSnapshotId == null ? null : snapshot(decisionSnapshotId, "REVIEW_DECISION");
+    Policy policy =
+        new Policy(
+            Duration.ofDays(properties.hrMaxAgeDays()),
+            Duration.ofDays(properties.identityMaxAgeDays()));
+    List<ControlTest> tests = registry.latest(family.key());
+    Instant started = clock.instant();
+    Inputs inputs;
+    try {
+      inputs = inputs(ctx.tenantId(), version, hr, idn, dec, policy);
+    } catch (SubjectErased e) {
+      throw new ConflictException(
+          "SUBJECT_ERASED",
+          "The assessment names a subject whose personal data was erased; it can no longer be tested");
+    }
+
+    Outcome outcome =
+        protect(ctx.tenantId(), AssuranceEngine.execute(family, tests, inputs), inputs);
+    String hash = AssuranceEngine.resultHash(outcome);
+    UUID runId = UUID.randomUUID();
+    repository.insertRun(
+        new RunRow(
+            runId,
+            versionId,
+            hrSnapshotId,
+            identitySnapshotId,
+            registryVersion(tests),
+            write(policyJson(properties)),
+            "COMPLETED",
+            outcome.verdict().name(),
+            write(outcome.verdictReasons()),
+            HexFormat.of().parseHex(hash),
+            null,
+            started,
+            clock.instant(),
+            ctx.actor().id(),
+            family.key(),
+            decisionSnapshotId));
+    persist(runId, outcome);
+    for (UUID evidenceId : new java.util.LinkedHashSet<>(evidenceIds(version, hr, idn, dec))) {
+      repository.insertRunEvidenceStatus(
+          runId, evidenceId, evidence.integrityStatus(ctx.tenantId(), evidenceId));
+    }
+    scope
+        .detail("runId", runId.toString())
+        .detail("versionId", versionId.toString())
+        .detail("verdict", outcome.verdict().name())
+        .detail("findings", outcome.findings().size())
+        .detail("resultHash", hash);
+    return detailInTransaction(runId);
   }
 
   private void persist(UUID runId, Outcome o) {
@@ -607,7 +616,7 @@ public class RunService {
     return s;
   }
 
-  private List<UUID> evidenceIds(VersionRow v, SnapshotRow hr, SnapshotRow idn, SnapshotRow dec) {
+  List<UUID> evidenceIds(VersionRow v, SnapshotRow hr, SnapshotRow idn, SnapshotRow dec) {
     List<UUID> ids = new ArrayList<>();
     repository.refs(v.versionId()).forEach(r -> ids.add(r.evidenceId()));
     ids.add(hr.evidenceId());

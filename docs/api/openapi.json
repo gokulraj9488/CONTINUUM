@@ -874,6 +874,39 @@
         },
         "type" : "object"
       },
+      "CurrencyView" : {
+        "properties" : {
+          "explanation" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "reasons" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReasonView"
+            },
+            "type" : "array"
+          },
+          "reassessable" : {
+            "type" : "boolean"
+          },
+          "runId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "verdict" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "DeadEvent" : {
         "properties" : {
           "aggregateId" : {
@@ -1560,6 +1593,52 @@
         "required" : [ "justification", "requirementId" ],
         "type" : "object"
       },
+      "Explanation" : {
+        "properties" : {
+          "conclusionPossiblyStale" : {
+            "type" : "boolean"
+          },
+          "findings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LinkedFinding"
+            },
+            "type" : "array"
+          },
+          "investigationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "narrative" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "outcome" : {
+            "type" : "string"
+          },
+          "ownerId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "runs" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RunBlock"
+            },
+            "type" : "array"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "FactDetail" : {
         "properties" : {
           "conflicts" : {
@@ -2060,6 +2139,95 @@
         },
         "type" : "object"
       },
+      "LinkFindingRequest" : {
+        "properties" : {
+          "findingNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "note" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "runId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "findingNo", "runId" ],
+        "type" : "object"
+      },
+      "LinkedFinding" : {
+        "properties" : {
+          "classification" : {
+            "type" : "string"
+          },
+          "explanation" : {
+            "type" : "string"
+          },
+          "findingNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "linkId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "linkedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "linkedBy" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "runId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "testId" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "LinkedInvestigation" : {
+        "properties" : {
+          "alreadyExisted" : {
+            "type" : "boolean"
+          },
+          "findingNo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "investigationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "linkId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "runId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "MatchView" : {
         "properties" : {
           "candidateEntityId" : {
@@ -2158,6 +2326,30 @@
           },
           "subjectId" : {
             "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "OpenInvestigationRequest" : {
+        "properties" : {
+          "hypothesis" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "ownerId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "priority" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "title" : {
+            "maxLength" : 200,
+            "minLength" : 0,
             "type" : "string"
           }
         },
@@ -2389,6 +2581,82 @@
           }
         },
         "required" : [ "reason" ],
+        "type" : "object"
+      },
+      "ReasonView" : {
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "facts" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReassessRunRequest" : {
+        "properties" : {
+          "decisionSnapshotId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "hrSnapshotId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "identitySnapshotId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reason" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ],
+        "type" : "object"
+      },
+      "ReassessmentView" : {
+        "properties" : {
+          "differences" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "newRunId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "priorRunId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "reassessmentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "staleReasons" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReasonView"
+            },
+            "type" : "array"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "startedBy" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "Receipt" : {
@@ -3034,6 +3302,39 @@
           "version" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "RunBlock" : {
+        "properties" : {
+          "currency" : {
+            "$ref" : "#/components/schemas/CurrencyView"
+          },
+          "humanDecisions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReviewView"
+            },
+            "type" : "array"
+          },
+          "latestReplay" : {
+            "type" : "string"
+          },
+          "reassessments" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReassessmentView"
+            },
+            "type" : "array"
+          },
+          "reviewState" : {
+            "type" : "string"
+          },
+          "runId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "verdict" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -5976,6 +6277,192 @@
         "tags" : [ "Assurance" ]
       }
     },
+    "/api/v1/assurance/investigations/{investigationId}/explanation" : {
+      "get" : {
+        "operationId" : "explainAssuranceInvestigation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "investigationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Explanation"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Why an investigation was opened, what changed since, and the human decisions",
+        "tags" : [ "Assurance change intelligence" ]
+      }
+    },
+    "/api/v1/assurance/investigations/{investigationId}/findings" : {
+      "post" : {
+        "operationId" : "linkFindingToInvestigation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "investigationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LinkFindingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LinkedInvestigation"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Link another assurance finding to an existing investigation",
+        "tags" : [ "Assurance change intelligence" ]
+      }
+    },
     "/api/v1/assurance/retention" : {
       "get" : {
         "operationId" : "getRetention",
@@ -6427,6 +6914,300 @@
         "tags" : [ "Assurance" ]
       }
     },
+    "/api/v1/assurance/runs/{id}/findings/{findingNo}/investigation" : {
+      "post" : {
+        "operationId" : "openInvestigationFromFinding",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "findingNo",
+          "required" : true,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OpenInvestigationRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LinkedInvestigation"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Open an investigation from an assurance finding (or return the existing one)",
+        "tags" : [ "Assurance change intelligence" ]
+      }
+    },
+    "/api/v1/assurance/runs/{id}/reassess" : {
+      "post" : {
+        "operationId" : "reassessAssuranceRun",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReassessRunRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReassessmentView"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "A person starts a reassessment: a new run, with the differences recorded",
+        "tags" : [ "Assurance change intelligence" ]
+      }
+    },
+    "/api/v1/assurance/runs/{id}/reassessments" : {
+      "get" : {
+        "operationId" : "listRunReassessments",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReassessmentView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Reassessments of, or resulting in, a run, with the recorded differences",
+        "tags" : [ "Assurance change intelligence" ]
+      }
+    },
     "/api/v1/assurance/runs/{id}/replay" : {
       "post" : {
         "operationId" : "replayAssuranceRun",
@@ -6700,6 +7481,94 @@
         },
         "summary" : "Record ACCEPT, REJECT or QUALIFY on a run's verdict (signed, append-only)",
         "tags" : [ "Assurance" ]
+      }
+    },
+    "/api/v1/assurance/runs/{id}/staleness" : {
+      "get" : {
+        "operationId" : "getRunStaleness",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CurrencyView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Whether a run still reflects its data, with every reason it may not",
+        "tags" : [ "Assurance change intelligence" ]
       }
     },
     "/api/v1/assurance/snapshots" : {

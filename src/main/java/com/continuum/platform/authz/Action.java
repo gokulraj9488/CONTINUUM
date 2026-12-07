@@ -92,7 +92,8 @@ public enum Action {
   ASSURANCE_RUN_EXECUTE("assurance.run.execute"),
   ASSURANCE_RUN_READ("assurance.run.read"),
   ASSURANCE_RUN_REPLAY("assurance.run.replay"),
-  ASSURANCE_REVIEW_RECORD("assurance.review.record");
+  ASSURANCE_REVIEW_RECORD("assurance.review.record"),
+  ASSURANCE_INVESTIGATION_LINK("assurance.investigation.link");
 
   private final String code;
 

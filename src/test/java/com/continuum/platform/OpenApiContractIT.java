@@ -1650,6 +1650,112 @@ class OpenApiContractIT extends MemoryIntegrationTest {
         403);
     call("listRunReviews", "GET", as + "/runs/" + runId + "/reviews", approver, null, 200);
 
+    // AP-3 change intelligence: staleness, reassessment, investigation of a finding
+    call("getRunStaleness", "GET", as + "/runs/" + runId + "/staleness", analyst, null, 200);
+    call(
+        "getRunStaleness",
+        "GET",
+        as + "/runs/" + UUID.randomUUID() + "/staleness",
+        analyst,
+        null,
+        404);
+    asm.put("sourceRef", "OA-ASM2");
+    asm.put("declaredPrivilegedAccountCount", 2);
+    Response aR2 =
+        call(
+            "submitAssessment",
+            "POST",
+            as + "/assessments",
+            analyst,
+            JSON.writeValueAsString(asm),
+            201);
+    Response run2 =
+        call(
+            "startAssuranceRun",
+            "POST",
+            as + "/runs",
+            analyst,
+            Map.of(
+                "versionId",
+                aR2.map().get("versionId"),
+                "hrSnapshotId",
+                snaps[0],
+                "identitySnapshotId",
+                snaps[1]),
+            201);
+    String run2Id = (String) ((Map<?, ?>) run2.map().get("run")).get("runId");
+    List<?> run2Findings = (List<?>) run2.map().get("findings");
+    assertThat(run2Findings).as("the declared-count defect yields a finding").isNotEmpty();
+    int findingNo = ((Number) ((Map<?, ?>) run2Findings.get(0)).get("findingNo")).intValue();
+    String findingPath = as + "/runs/" + run2Id + "/findings/" + findingNo + "/investigation";
+    Response opened =
+        call("openInvestigationFromFinding", "POST", findingPath, analyst, Map.of(), 201);
+    call("openInvestigationFromFinding", "POST", findingPath, approver, Map.of(), 403);
+    call(
+        "openInvestigationFromFinding",
+        "POST",
+        as + "/runs/" + run2Id + "/findings/9999/investigation",
+        analyst,
+        Map.of(),
+        404);
+    String investigationId = (String) opened.map().get("investigationId");
+    call(
+        "linkFindingToInvestigation",
+        "POST",
+        as + "/investigations/" + investigationId + "/findings",
+        analyst,
+        Map.of("runId", run2Id, "findingNo", findingNo),
+        201);
+    call(
+        "linkFindingToInvestigation",
+        "POST",
+        as + "/investigations/" + investigationId + "/findings",
+        analyst,
+        Map.of(),
+        400);
+    call(
+        "explainAssuranceInvestigation",
+        "GET",
+        as + "/investigations/" + investigationId + "/explanation",
+        analyst,
+        null,
+        200);
+    call(
+        "explainAssuranceInvestigation",
+        "GET",
+        as + "/investigations/" + UUID.randomUUID() + "/explanation",
+        analyst,
+        null,
+        404);
+    call(
+        "reassessAssuranceRun",
+        "POST",
+        as + "/runs/" + run2Id + "/reassess",
+        analyst,
+        Map.of("reason", "contract test"),
+        201);
+    call(
+        "reassessAssuranceRun",
+        "POST",
+        as + "/runs/" + run2Id + "/reassess",
+        analyst,
+        Map.of(),
+        400);
+    call(
+        "reassessAssuranceRun",
+        "POST",
+        as + "/runs/" + run2Id + "/reassess",
+        approver,
+        Map.of("reason", "not allowed"),
+        403);
+    call(
+        "listRunReassessments",
+        "GET",
+        as + "/runs/" + run2Id + "/reassessments",
+        analyst,
+        null,
+        200);
+
     // erasure (last: it removes the synthetic subjects used above)
     call(
         "eraseAssuranceSubjects",

@@ -1887,6 +1887,88 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
               .doesNotContain("attack");
           return null;
         });
+    // ---- AP-3 change intelligence: B never sees, reassesses or investigates A's runs and
+    // findings.
+    c.put(
+        "GET /api/v1/assurance/runs/{id}/staleness",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/runs/" + aAssRunId + "/staleness").status())
+              .isEqualTo(404);
+          assertThat(api.get(aAnalyst, as + "/runs/" + aAssRunId + "/staleness").status())
+              .isEqualTo(200);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/runs/{id}/reassessments",
+        () -> {
+          assertThat(api.get(bAdmin, as + "/runs/" + aAssRunId + "/reassessments").status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/runs/{id}/reassess",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          as + "/runs/" + aAssRunId + "/reassess",
+                          Map.of("reason", "attack"))
+                      .status())
+              .isEqualTo(404);
+          assertThat(api.get(aAnalyst, as + "/runs/" + aAssRunId + "/reassessments").list())
+              .as("A's run has no reassessment started by B")
+              .isEmpty();
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/runs/{id}/findings/{findingNo}/investigation",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          as + "/runs/" + aAssRunId + "/findings/1/investigation",
+                          Map.of())
+                      .status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/investigations/{investigationId}/findings",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          as + "/investigations/" + java.util.UUID.randomUUID() + "/findings",
+                          Map.of("runId", aAssRunId, "findingNo", 1))
+                      .status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/investigations/{investigationId}/explanation",
+        () -> {
+          Response opened =
+              api.post(aAnalyst, as + "/runs/" + aAssRunId + "/findings/1/investigation", Map.of());
+          if (opened.status() == 201) {
+            assertThat(
+                    api.get(
+                            bAnalyst,
+                            as
+                                + "/investigations/"
+                                + opened.map().get("investigationId")
+                                + "/explanation")
+                        .status())
+                .isEqualTo(404);
+          } else {
+            assertThat(
+                    api.get(
+                            bAnalyst,
+                            as + "/investigations/" + java.util.UUID.randomUUID() + "/explanation")
+                        .status())
+                .isEqualTo(404);
+          }
+          return null;
+        });
     return c;
   }
 

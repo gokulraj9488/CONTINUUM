@@ -8,6 +8,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -1188,6 +1189,155 @@ public class AssuranceRepository {
         .param("findings", r.findingNos())
         .param("evidence", r.evidenceIds())
         .update();
+  }
+
+  // ------------------------------------------------------------- AP-3 M3: change intelligence
+
+  public record LinkRow(
+      UUID linkId,
+      UUID runId,
+      int findingNo,
+      UUID investigationId,
+      UUID linkedBy,
+      Instant linkedAt,
+      String note) {}
+
+  public record ReassessmentRow(
+      UUID reassessmentId,
+      UUID priorRunId,
+      UUID newRunId,
+      String reason,
+      String staleReasons,
+      String differences,
+      UUID startedBy,
+      Instant startedAt) {}
+
+  public void insertRunEvidenceStatus(UUID run, UUID evidenceId, String status) {
+    jdbc.sql(
+            """
+            INSERT INTO assurance.run_evidence_status (tenant_id, run_id, evidence_id, status)
+            VALUES (:t, :r, :e, :s) ON CONFLICT DO NOTHING
+            """)
+        .param("t", tenant())
+        .param("r", run)
+        .param("e", evidenceId)
+        .param("s", status)
+        .update();
+  }
+
+  public Map<UUID, String> runEvidenceStatus(UUID run) {
+    Map<UUID, String> out = new java.util.LinkedHashMap<>();
+    jdbc.sql(
+            "SELECT evidence_id, status FROM assurance.run_evidence_status WHERE tenant_id = :t AND run_id = :r"
+                + " ORDER BY evidence_id")
+        .param("t", tenant())
+        .param("r", run)
+        .query((rs, i) -> out.put(uuid(rs, "evidence_id"), rs.getString("status")))
+        .list();
+    return out;
+  }
+
+  public void insertLink(LinkRow l) {
+    jdbc.sql(
+            """
+            INSERT INTO assurance.finding_investigation_link (tenant_id, link_id, run_id, finding_no,
+                investigation_id, linked_by, linked_at, note)
+            VALUES (:t, :id, :r, :f, :inv, :by, :at, :note)
+            """)
+        .param("t", tenant())
+        .param("id", l.linkId())
+        .param("r", l.runId())
+        .param("f", l.findingNo())
+        .param("inv", l.investigationId())
+        .param("by", l.linkedBy())
+        .param("at", ts(l.linkedAt()))
+        .param("note", l.note(), java.sql.Types.VARCHAR)
+        .update();
+  }
+
+  private static LinkRow link(ResultSet rs, int i) throws SQLException {
+    return new LinkRow(
+        uuid(rs, "link_id"),
+        uuid(rs, "run_id"),
+        rs.getInt("finding_no"),
+        uuid(rs, "investigation_id"),
+        uuid(rs, "linked_by"),
+        instant(rs, "linked_at"),
+        rs.getString("note"));
+  }
+
+  private static final String LINK_SELECT =
+      "SELECT link_id, run_id, finding_no, investigation_id, linked_by, linked_at, note"
+          + " FROM assurance.finding_investigation_link";
+
+  public Optional<LinkRow> linkOfFinding(UUID run, int findingNo) {
+    return jdbc.sql(LINK_SELECT + " WHERE tenant_id = :t AND run_id = :r AND finding_no = :f")
+        .param("t", tenant())
+        .param("r", run)
+        .param("f", findingNo)
+        .query(AssuranceRepository::link)
+        .optional();
+  }
+
+  public List<LinkRow> linksOfInvestigation(UUID investigation) {
+    return jdbc.sql(
+            LINK_SELECT
+                + " WHERE tenant_id = :t AND investigation_id = :i ORDER BY linked_at, run_id, finding_no")
+        .param("t", tenant())
+        .param("i", investigation)
+        .query(AssuranceRepository::link)
+        .list();
+  }
+
+  public List<LinkRow> linksOfRun(UUID run) {
+    return jdbc.sql(LINK_SELECT + " WHERE tenant_id = :t AND run_id = :r ORDER BY finding_no")
+        .param("t", tenant())
+        .param("r", run)
+        .query(AssuranceRepository::link)
+        .list();
+  }
+
+  public void insertReassessment(ReassessmentRow r) {
+    jdbc.sql(
+            """
+            INSERT INTO assurance.run_reassessment (tenant_id, reassessment_id, prior_run_id, new_run_id, reason,
+                stale_reasons, differences, started_by, started_at)
+            VALUES (:t, :id, :prior, :new, :reason, CAST(:stale AS jsonb), CAST(:diff AS jsonb), :by, :at)
+            """)
+        .param("t", tenant())
+        .param("id", r.reassessmentId())
+        .param("prior", r.priorRunId())
+        .param("new", r.newRunId())
+        .param("reason", r.reason())
+        .param("stale", r.staleReasons())
+        .param("diff", r.differences())
+        .param("by", r.startedBy())
+        .param("at", ts(r.startedAt()))
+        .update();
+  }
+
+  public List<ReassessmentRow> reassessmentsOf(UUID run) {
+    return jdbc.sql(
+            """
+            SELECT reassessment_id, prior_run_id, new_run_id, reason, stale_reasons::text AS stale_reasons,
+                   differences::text AS differences, started_by, started_at
+              FROM assurance.run_reassessment
+             WHERE tenant_id = :t AND (prior_run_id = :r OR new_run_id = :r) ORDER BY started_at, reassessment_id
+            """)
+        .param("t", tenant())
+        .param("r", run)
+        .query(
+            (rs, i) ->
+                new ReassessmentRow(
+                    uuid(rs, "reassessment_id"),
+                    uuid(rs, "prior_run_id"),
+                    uuid(rs, "new_run_id"),
+                    rs.getString("reason"),
+                    rs.getString("stale_reasons"),
+                    rs.getString("differences"),
+                    uuid(rs, "started_by"),
+                    instant(rs, "started_at")))
+        .list();
   }
 
   public List<ReviewRow> reviews(UUID run) {

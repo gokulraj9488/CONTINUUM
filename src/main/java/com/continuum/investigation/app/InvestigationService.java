@@ -17,6 +17,7 @@ import com.continuum.platform.audit.AuditOutcome;
 import com.continuum.platform.authz.Action;
 import com.continuum.platform.authz.AuthorisationService;
 import com.continuum.platform.command.CommandRunner;
+import com.continuum.platform.command.CommandScope;
 import com.continuum.platform.error.ConflictException;
 import com.continuum.platform.error.ValidationException;
 import com.continuum.platform.tenancy.TenantTransactions;
@@ -144,6 +145,67 @@ public class InvestigationService {
           scope.detail("ownerId", owner);
           return support.view(id, null, false);
         });
+  }
+
+  /**
+   * A case opened by another module's source (AP-3: an assurance finding) rather than by a finding
+   * of the intelligence module. The investigation keeps the same lifecycle, versions, events and
+   * history; {@code source} is the provenance recorded on its CREATED event (identifiers and codes
+   * only).
+   */
+  public record SourceCommand(
+      String title, UUID ownerId, String hypothesis, String priority, Map<String, Object> source) {}
+
+  /**
+   * Opens an investigation inside the caller's command: the caller's module records its own link in
+   * the same transaction. Returns the new investigation's id.
+   */
+  public UUID openFromSourceWithinCommand(
+      CommandContext ctx, CommandScope scope, SourceCommand cmd) {
+    authorisation.require(ctx, Action.INVESTIGATION_CREATE);
+    String priority = cmd.priority() != null ? cmd.priority() : "MEDIUM";
+    requirePriority(priority);
+    if (cmd.title() == null || cmd.title().isBlank()) {
+      throw new ValidationException("TITLE_REQUIRED", "title is required");
+    }
+    UUID id = UUID.randomUUID();
+    UUID owner = cmd.ownerId() != null ? cmd.ownerId() : ctx.actor().id();
+    var now = support.now();
+    repository.insertInvestigation(
+        id, cmd.title(), priority, ctx.actor().id(), now, scope.commandId());
+    repository.insertVersion(
+        id, 1, owner, List.of(), cmd.hypothesis(), ctx.actor().id(), now, scope.commandId());
+    repository.insertState(
+        id,
+        InvestigationState.PROPOSED.name(),
+        null,
+        null,
+        ctx.actor().id(),
+        now,
+        scope.commandId());
+    support.event(ctx, scope, id, "CREATED", cmd.source() == null ? Map.of() : cmd.source());
+    support.event(ctx, scope, id, "OWNER_ASSIGNED", Map.of("ownerId", owner.toString()));
+    support.transition(ctx, scope, id, InvestigationState.OPEN, null, "owner assigned");
+    scope.detail("investigationId", id);
+    return id;
+  }
+
+  /**
+   * Appends a provenance entry to an existing investigation's timeline, inside the caller's
+   * command.
+   */
+  public void noteSourceEventWithinCommand(
+      CommandContext ctx,
+      CommandScope scope,
+      UUID investigationId,
+      String kind,
+      Map<String, Object> details) {
+    authorisation.require(ctx, Action.INVESTIGATION_UPDATE);
+    repository
+        .findInvestigation(investigationId)
+        .orElseThrow(
+            () -> new com.continuum.platform.error.NotFoundException("Investigation not found"));
+    support.event(ctx, scope, investigationId, kind, details);
   }
 
   private static void requirePriority(String priority) {

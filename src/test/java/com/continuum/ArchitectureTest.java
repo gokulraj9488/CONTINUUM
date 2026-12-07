@@ -657,7 +657,32 @@ class ArchitectureTest {
               "com.continuum.enrichment..",
               "com.continuum.integration..",
               "com.continuum.intelligence..",
-              "com.continuum.investigation..",
               "com.continuum.memory..")
           .because("AP-2 is deterministic: no AI, and no coupling to other modules' internals");
+
+  /**
+   * AP-3 M3: assurance findings are investigated through the investigation module's service (one
+   * lifecycle, no parallel one). The dependency runs one way only.
+   */
+  @ArchTest
+  static final ArchRule investigationDoesNotDependOnAssurance =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.investigation..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.continuum.assurance..")
+          .because("the investigation module is generic; assurance uses it, never the reverse");
+
+  @ArchTest
+  static final ArchRule assuranceUsesInvestigationOnlyThroughItsServices =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.assurance..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "com.continuum.investigation.persistence..", "com.continuum.investigation.domain..")
+          .because(
+              "assurance may call the investigation services, not its tables or lifecycle internals");
 }
