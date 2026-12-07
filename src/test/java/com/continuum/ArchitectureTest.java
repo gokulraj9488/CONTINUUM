@@ -671,6 +671,20 @@ class ArchitectureTest {
    * AP-3 M3: assurance findings are investigated through the investigation module's service (one
    * lifecycle, no parallel one). The dependency runs one way only.
    */
+  /**
+   * AP-3 (ADR-033): the AI gateway sees an assurance case only as an ordinary investigation. It has
+   * no path to assurance runs, verdicts, reviews or evidence, so it cannot influence them.
+   */
+  @ArchTest
+  static final ArchRule enrichmentHasNoPathToAssurance =
+      noClasses()
+          .that()
+          .resideInAPackage("com.continuum.enrichment..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("com.continuum.assurance..")
+          .because("AI explanations never touch deterministic assurance results");
+
   @ArchTest
   static final ArchRule investigationDoesNotDependOnAssurance =
       noClasses()

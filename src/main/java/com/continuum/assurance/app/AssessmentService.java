@@ -70,7 +70,8 @@ public class AssessmentService {
       boolean independentlyVerified,
       List<ClaimView> claims,
       List<EvidenceRef> evidence,
-      List<AccountView> accounts) {}
+      List<AccountView> accounts,
+      String controlFamily) {}
 
   private static final String ASSERTED_ONLY =
       "IMPORTED_ASSERTION: not independently verified. Only a completed assurance run tests these claims.";
@@ -328,7 +329,8 @@ public class AssessmentService {
                         new AccountView(
                             a.provider(), reveal.text(a.accountId()), a.reviewOutcome()))
                 .toList()
-            : List.of());
+            : List.of(),
+        v.controlFamily());
   }
 
   /** The same submission with every account identifier replaced by its vault token. */
