@@ -56,7 +56,11 @@ public interface SnapshotSource {
   record Credentials(String directoryId, String clientId, byte[] clientSecret) {
     @Override
     public String toString() {
-      return "Credentials[directoryId=" + directoryId + ", clientId=" + clientId + ", clientSecret=***]";
+      return "Credentials[directoryId="
+          + directoryId
+          + ", clientId="
+          + clientId
+          + ", clientSecret=***]";
     }
   }
 }

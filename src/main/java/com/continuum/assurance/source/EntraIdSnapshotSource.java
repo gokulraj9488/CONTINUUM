@@ -34,7 +34,8 @@ public final class EntraIdSnapshotSource implements SnapshotSource {
   public static final String KEY = "entra-id";
 
   private static final Pattern GUID =
-      Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+      Pattern.compile(
+          "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
   private static final String HEADER =
       "provider,account_id,employee_ref,account_status,privileged,role,source_record_id\n";
 
@@ -105,12 +106,14 @@ public final class EntraIdSnapshotSource implements SnapshotSource {
       Map<String, User> users = users(token, n);
       if (users.isEmpty()) {
         throw new Failure(
-            FailureClass.INVALID_DATA, "The directory returned no users; an empty population is not accepted");
+            FailureClass.INVALID_DATA,
+            "The directory returned no users; an empty population is not accepted");
       }
       if (n.invalid > 0) {
         throw new Failure(
             FailureClass.INVALID_DATA,
-            n.invalid + " user record(s) were invalid; no snapshot is produced from a damaged read");
+            n.invalid
+                + " user record(s) were invalid; no snapshot is produced from a damaged read");
       }
       Map<String, TreeSet<String>> rolesOf = roles(token, n);
       return FetchResult.ok(csv(users, rolesOf), n.stats());
@@ -137,13 +140,17 @@ public final class EntraIdSnapshotSource implements SnapshotSource {
 
   private String token(Credentials c, Counters n) throws Failure {
     String form =
-        "client_id=" + enc(c.clientId())
-            + "&client_secret=" + enc(new String(c.clientSecret(), StandardCharsets.UTF_8))
-            + "&scope=" + enc("https://graph.microsoft.com/.default")
+        "client_id="
+            + enc(c.clientId())
+            + "&client_secret="
+            + enc(new String(c.clientSecret(), StandardCharsets.UTF_8))
+            + "&scope="
+            + enc("https://graph.microsoft.com/.default")
             + "&grant_type=client_credentials";
     HttpRequest req =
         HttpRequest.newBuilder(
-                URI.create(trim(props.loginBaseUrl()) + "/" + c.directoryId() + "/oauth2/v2.0/token"))
+                URI.create(
+                    trim(props.loginBaseUrl()) + "/" + c.directoryId() + "/oauth2/v2.0/token"))
             .timeout(Duration.ofSeconds(props.requestTimeoutSeconds()))
             .header("Content-Type", "application/x-www-form-urlencoded")
             .POST(HttpRequest.BodyPublishers.ofString(form))
@@ -151,7 +158,8 @@ public final class EntraIdSnapshotSource implements SnapshotSource {
     HttpResponse<String> r = send(req, n, true);
     if (r.statusCode() >= 400) {
       String body = r.body() == null ? "" : r.body();
-      if (body.contains("AADSTS7000222") || body.contains("AADSTS7000215") && body.contains("expired")) {
+      if (body.contains("AADSTS7000222")
+          || body.contains("AADSTS7000215") && body.contains("expired")) {
         throw new Failure(FailureClass.CREDENTIAL_EXPIRED, "The client credential has expired");
       }
       throw new Failure(FailureClass.AUTH_FAILED, "The directory refused the credential");
@@ -178,7 +186,12 @@ public final class EntraIdSnapshotSource implements SnapshotSource {
         String upn = text(u, "userPrincipalName");
         JsonNode en = u.get("accountEnabled");
         String emp = u.hasNonNull("employeeId") ? u.get("employeeId").asString("").strip() : "";
-        if (id == null || upn == null || en == null || !en.isBoolean() || unsafe(upn) || unsafe(emp)
+        if (id == null
+            || upn == null
+            || en == null
+            || !en.isBoolean()
+            || unsafe(upn)
+            || unsafe(emp)
             || !GUID.matcher(id).matches()) {
           n.invalid++;
           continue;
@@ -189,13 +202,15 @@ public final class EntraIdSnapshotSource implements SnapshotSource {
           byId.put(id, user);
           n.users++;
           if (n.users > props.maxUsers()) {
-            throw new Failure(FailureClass.PAGE_LIMIT, "The directory is larger than the configured limit");
+            throw new Failure(
+                FailureClass.PAGE_LIMIT, "The directory is larger than the configured limit");
           }
         } else if (seen.equals(user)) {
           n.duplicates++;
         } else {
           throw new Failure(
-              FailureClass.CONFLICTING_DATA, "The directory returned two different records for one user");
+              FailureClass.CONFLICTING_DATA,
+              "The directory returned two different records for one user");
         }
       }
       url = next(page);
@@ -289,7 +304,8 @@ public final class EntraIdSnapshotSource implements SnapshotSource {
 
   private JsonNode page(String url, String token, Counters n) throws Failure {
     if (n.pages >= props.maxPages()) {
-      throw new Failure(FailureClass.PAGE_LIMIT, "The directory has more pages than the configured limit");
+      throw new Failure(
+          FailureClass.PAGE_LIMIT, "The directory has more pages than the configured limit");
     }
     HttpRequest req =
         HttpRequest.newBuilder(URI.create(url))
@@ -305,27 +321,34 @@ public final class EntraIdSnapshotSource implements SnapshotSource {
     }
     if (s == 403) {
       throw new Failure(
-          FailureClass.FORBIDDEN, "The application lacks a permission it needs to read the directory");
+          FailureClass.FORBIDDEN,
+          "The application lacks a permission it needs to read the directory");
     }
     if (s >= 400) {
-      throw new Failure(FailureClass.UNEXPECTED_RESPONSE, "The directory returned an unexpected error");
+      throw new Failure(
+          FailureClass.UNEXPECTED_RESPONSE, "The directory returned an unexpected error");
     }
     n.pages++;
     JsonNode body = parse(r.body());
     if (!body.has("value") || !body.get("value").isArray()) {
-      throw new Failure(FailureClass.INVALID_DATA, "A page of the directory response was malformed");
+      throw new Failure(
+          FailureClass.INVALID_DATA, "A page of the directory response was malformed");
     }
     return body;
   }
 
-  /** The next page link, only if it stays on the configured Graph host (the token goes nowhere else). */
+  /**
+   * The next page link, only if it stays on the configured Graph host (the token goes nowhere
+   * else).
+   */
   private String next(JsonNode page) throws Failure {
     String link = text(page, "@odata.nextLink");
     if (link == null) {
       return null;
     }
     if (!link.startsWith(trim(props.graphBaseUrl()) + "/")) {
-      throw new Failure(FailureClass.UNTRUSTED_LINK, "The directory pointed at an untrusted paging link");
+      throw new Failure(
+          FailureClass.UNTRUSTED_LINK, "The directory pointed at an untrusted paging link");
     }
     return link;
   }
@@ -357,7 +380,8 @@ public final class EntraIdSnapshotSource implements SnapshotSource {
                   ? "The directory kept throttling the requests"
                   : "The directory was unavailable");
         }
-        long wait = r.headers().firstValue("Retry-After").map(EntraIdSnapshotSource::seconds).orElse(-1L);
+        long wait =
+            r.headers().firstValue("Retry-After").map(EntraIdSnapshotSource::seconds).orElse(-1L);
         pause(wait >= 0 ? Math.min(wait, props.maxRetryAfterSeconds()) * 1000 : backoff(attempt));
         continue;
       }
@@ -390,7 +414,8 @@ public final class EntraIdSnapshotSource implements SnapshotSource {
     try {
       return json.readTree(body == null ? "" : body);
     } catch (JacksonException e) {
-      throw new Failure(FailureClass.INVALID_DATA, "The directory returned something that is not JSON");
+      throw new Failure(
+          FailureClass.INVALID_DATA, "The directory returned something that is not JSON");
     }
   }
 

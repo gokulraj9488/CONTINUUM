@@ -6,7 +6,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Wires the Entra source. The HTTP client never follows redirects, so a token goes nowhere else. */
+/**
+ * Wires the Entra source. The HTTP client never follows redirects, so a token goes nowhere else.
+ */
 @Configuration
 class SnapshotSourceConfig {
 

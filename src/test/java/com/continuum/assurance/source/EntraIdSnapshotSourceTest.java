@@ -18,7 +18,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The Entra connector against an in-process stub: paging, throttling, retries, errors, fail closed. */
+/**
+ * The Entra connector against an in-process stub: paging, throttling, retries, errors, fail closed.
+ */
 class EntraIdSnapshotSourceTest {
 
   private static final String SECRET = "synthetic-client-secret-for-tests";
@@ -74,7 +76,9 @@ class EntraIdSnapshotSourceTest {
     assertThat(r.stats().users()).isEqualTo(5);
     assertThat(r.stats().pages()).isGreaterThanOrEqualTo(5); // 3 user pages + roles + members
     String csv = text(r);
-    assertThat(csv).startsWith("provider,account_id,employee_ref,account_status,privileged,role,source_record_id");
+    assertThat(csv)
+        .startsWith(
+            "provider,account_id,employee_ref,account_status,privileged,role,source_record_id");
     assertThat(csv)
         .contains("entra,user1@synthetic.test,EMP-1,ENABLED,true,Global Administrator," + guid(1))
         .contains("entra,user3@synthetic.test,EMP-3,DISABLED,false,User," + guid(3));
@@ -98,7 +102,8 @@ class EntraIdSnapshotSourceTest {
     assertThat(r.complete()).isFalse();
     assertThat(r.content()).isNull();
     assertThat(r.failure()).isEqualTo(FailureClass.RATE_LIMITED);
-    assertThat(r.stats().attempts()).isEqualTo(4); // one token request, then three throttled attempts
+    assertThat(r.stats().attempts())
+        .isEqualTo(4); // one token request, then three throttled attempts
   }
 
   @Test
@@ -113,8 +118,7 @@ class EntraIdSnapshotSourceTest {
       assertThat(r.complete()).isFalse();
       assertThat(r.message()).doesNotContain(SECRET).doesNotContain(stub.issuedToken());
     }
-    assertThat(
-            new Credentials(DIR, CLIENT, SECRET.getBytes(StandardCharsets.UTF_8)).toString())
+    assertThat(new Credentials(DIR, CLIENT, SECRET.getBytes(StandardCharsets.UTF_8)).toString())
         .doesNotContain(SECRET);
   }
 
@@ -185,7 +189,8 @@ class EntraIdSnapshotSourceTest {
   void aBadlyShapedConnectionIsRefusedBeforeAnyRequest() {
     int before = stub.requestCount();
     FetchResult r =
-        source(3, 50).fetch(new Credentials("not-a-guid", CLIENT, SECRET.getBytes(StandardCharsets.UTF_8)));
+        source(3, 50)
+            .fetch(new Credentials("not-a-guid", CLIENT, SECRET.getBytes(StandardCharsets.UTF_8)));
     assertThat(r.failure()).isEqualTo(FailureClass.AUTH_FAILED);
     assertThat(stub.requestCount()).isEqualTo(before);
   }
