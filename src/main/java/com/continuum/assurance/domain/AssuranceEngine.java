@@ -1,6 +1,5 @@
 package com.continuum.assurance.domain;
 
-import com.continuum.assurance.domain.AssuranceModel.Claim;
 import com.continuum.assurance.domain.AssuranceModel.ClaimOutcome;
 import com.continuum.assurance.domain.AssuranceModel.ClaimResult;
 import com.continuum.assurance.domain.AssuranceModel.Classification;
@@ -31,7 +30,24 @@ public final class AssuranceEngine {
 
   private AssuranceEngine() {}
 
+  /**
+   * Shorthand for the original privileged access review family; the family is taken from the tests
+   * (an empty list, or tests of a family that is not registered, use the original family's claim
+   * evaluation). New code passes the family explicitly.
+   */
   public static Outcome execute(List<ControlTest> tests, Inputs inputs) {
+    ControlFamilies standard = ControlFamilies.standard();
+    ControlFamily family =
+        tests.isEmpty()
+            ? standard.require(PrivilegedAccessReview.KEY)
+            : standard
+                .find(tests.get(0).family())
+                .orElse(standard.require(PrivilegedAccessReview.KEY));
+    return execute(family, tests, inputs);
+  }
+
+  /** Runs {@code tests} of {@code family} and aggregates the family-independent verdict. */
+  public static Outcome execute(ControlFamily family, List<ControlTest> tests, Inputs inputs) {
     List<TestResult> results = new ArrayList<>();
     List<Finding> findings = new ArrayList<>();
     List<Entry> entries = new ArrayList<>();
@@ -77,7 +93,7 @@ public final class AssuranceEngine {
       entries.addAll(r.entries());
     }
 
-    List<ClaimResult> claims = evaluateClaims(inputs, outcomes, statsById);
+    List<ClaimResult> claims = family.evaluateClaims(inputs, outcomes, statsById);
     List<String> reasons = new ArrayList<>();
     Verdict verdict = aggregate(results, findings, claims, reasons);
     return new Outcome(results, claims, findings, entries, verdict, reasons);
@@ -125,59 +141,6 @@ public final class AssuranceEngine {
     reasons.add(
         "All " + tests.size() + " tests passed over verified evidence and valid populations");
     return Verdict.SUPPORTED;
-  }
-
-  private static List<ClaimResult> evaluateClaims(
-      Inputs in, Map<String, TestOutcome> outcomes, Map<String, Map<String, Object>> stats) {
-    List<ClaimResult> out = new ArrayList<>();
-    for (Claim c : in.assessment().claims()) {
-      List<String> via;
-      ClaimOutcome o;
-      switch (c.type()) {
-        case "NO_TERMINATED_HOLDERS" -> {
-          via = List.of("PA-03");
-          o = map(outcomes.get("PA-03"));
-        }
-        case "ALL_ACCOUNTS_MATCHED_TO_EMPLOYEES" -> {
-          via = List.of("PA-04");
-          o = map(outcomes.get("PA-04"));
-        }
-        case "POPULATION_COMPLETE", "ALL_ACCOUNTS_REVIEWED" -> {
-          via = List.of("PA-05");
-          o = map(outcomes.get("PA-05"));
-        }
-        case "POPULATION_COUNT" -> {
-          via = List.of("PA-05");
-          o = map(outcomes.get("PA-05"));
-          Object derived = stats.getOrDefault("PA-05", Map.of()).get("privilegedEnabledCount");
-          if (outcomes.get("PA-05") != TestOutcome.INCONCLUSIVE
-              && c.value() != null
-              && derived instanceof Integer d) {
-            o = c.value() == d.intValue() ? ClaimOutcome.SUPPORTED : ClaimOutcome.CONTRADICTED;
-          }
-        }
-        case "EVIDENCE_IS_CURRENT" -> {
-          via = List.of("PA-01", "PA-02");
-          o =
-              outcomes.get("PA-01") == TestOutcome.PASS && outcomes.get("PA-02") == TestOutcome.PASS
-                  ? ClaimOutcome.SUPPORTED
-                  : ClaimOutcome.INDETERMINATE;
-        }
-        default -> {
-          via = List.of();
-          o = ClaimOutcome.NOT_TESTABLE;
-        }
-      }
-      out.add(new ClaimResult(c.key(), c.type(), o, via));
-    }
-    return out;
-  }
-
-  private static ClaimOutcome map(TestOutcome t) {
-    if (t == null || t == TestOutcome.INCONCLUSIVE) {
-      return ClaimOutcome.INDETERMINATE;
-    }
-    return t == TestOutcome.PASS ? ClaimOutcome.SUPPORTED : ClaimOutcome.CONTRADICTED;
   }
 
   // ---------------------------------------------------------------------------------------------

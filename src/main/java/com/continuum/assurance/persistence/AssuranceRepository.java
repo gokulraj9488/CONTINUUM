@@ -96,7 +96,8 @@ public class AssuranceRepository {
       String content,
       byte[] contentHash,
       Instant submittedAt,
-      UUID submittedBy) {
+      UUID submittedBy,
+      String controlFamily) {
     public String contentHashHex() {
       return HexFormat.of().formatHex(contentHash);
     }
@@ -122,7 +123,8 @@ public class AssuranceRepository {
       String errorClass,
       Instant startedAt,
       Instant completedAt,
-      UUID startedBy) {
+      UUID startedBy,
+      String controlFamily) {
     public String resultHashHex() {
       return resultHash == null ? null : HexFormat.of().formatHex(resultHash);
     }
@@ -659,7 +661,7 @@ public class AssuranceRepository {
   private static final String VERSION_SELECT =
       "SELECT version_id, assessment_id, version_no, schema_version, control_ref, source_system_key,"
           + " source_ref, as_of, conclusion, declared_count, produced_by::text AS produced_by,"
-          + " content::text AS content, content_hash, submitted_at, submitted_by"
+          + " content::text AS content, content_hash, submitted_at, submitted_by, control_family"
           + " FROM assurance.assessment_version";
 
   private static VersionRow version(ResultSet rs, int i) throws SQLException {
@@ -678,7 +680,8 @@ public class AssuranceRepository {
         rs.getString("content"),
         rs.getBytes("content_hash"),
         instant(rs, "submitted_at"),
-        uuid(rs, "submitted_by"));
+        uuid(rs, "submitted_by"),
+        rs.getString("control_family"));
   }
 
   public void insertVersion(VersionRow v) {
@@ -686,9 +689,9 @@ public class AssuranceRepository {
             """
             INSERT INTO assurance.assessment_version (tenant_id, version_id, assessment_id, version_no, schema_version,
                 control_ref, source_system_key, source_ref, as_of, conclusion, declared_count, produced_by, content,
-                content_hash, submitted_at, submitted_by)
+                content_hash, submitted_at, submitted_by, control_family)
             VALUES (:t, :id, :a, :no, :schema, :ctl, :src, :ref, :asof, :concl, :declared,
-                    CAST(:produced AS jsonb), CAST(:content AS jsonb), :hash, :at, :by)
+                    CAST(:produced AS jsonb), CAST(:content AS jsonb), :hash, :at, :by, :family)
             """)
         .param("t", tenant())
         .param("id", v.versionId())
@@ -706,6 +709,7 @@ public class AssuranceRepository {
         .param("hash", v.contentHash())
         .param("at", ts(v.submittedAt()))
         .param("by", v.submittedBy())
+        .param("family", v.controlFamily())
         .update();
   }
 
@@ -825,7 +829,7 @@ public class AssuranceRepository {
   private static final String RUN_SELECT =
       "SELECT run_id, version_id, hr_snapshot_id, identity_snapshot_id, registry_version,"
           + " policy::text AS policy, status, verdict, verdict_reasons::text AS verdict_reasons,"
-          + " result_hash, error_class, started_at, completed_at, started_by FROM assurance.assurance_run";
+          + " result_hash, error_class, started_at, completed_at, started_by, control_family FROM assurance.assurance_run";
 
   private static RunRow run(ResultSet rs, int i) throws SQLException {
     return new RunRow(
@@ -842,7 +846,8 @@ public class AssuranceRepository {
         rs.getString("error_class"),
         instant(rs, "started_at"),
         instant(rs, "completed_at"),
-        uuid(rs, "started_by"));
+        uuid(rs, "started_by"),
+        rs.getString("control_family"));
   }
 
   public void insertRun(RunRow r) {
@@ -850,9 +855,9 @@ public class AssuranceRepository {
             """
             INSERT INTO assurance.assurance_run (tenant_id, run_id, version_id, hr_snapshot_id, identity_snapshot_id,
                 registry_version, policy, status, verdict, verdict_reasons, result_hash, error_class, started_at,
-                completed_at, started_by)
+                completed_at, started_by, control_family)
             VALUES (:t, :id, :v, :hr, :idn, :reg, CAST(:policy AS jsonb), :status, :verdict,
-                    CAST(:reasons AS jsonb), :hash, :err, :start, :end, :by)
+                    CAST(:reasons AS jsonb), :hash, :err, :start, :end, :by, :family)
             """)
         .param("t", tenant())
         .param("id", r.runId())
@@ -869,6 +874,7 @@ public class AssuranceRepository {
         .param("start", ts(r.startedAt()))
         .param("end", ts(r.completedAt()))
         .param("by", r.startedBy())
+        .param("family", r.controlFamily())
         .update();
   }
 

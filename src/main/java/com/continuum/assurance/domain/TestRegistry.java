@@ -21,7 +21,7 @@ public final class TestRegistry {
   }
 
   public static TestRegistry standard() {
-    return new TestRegistry(PrivilegedAccessTests.all());
+    return ControlFamilies.standard().registry();
   }
 
   public static String key(String id, int version) {
@@ -36,10 +36,19 @@ public final class TestRegistry {
     return List.copyOf(byKey.values());
   }
 
+  /** The newest version of every test id of one family, in execution order. New runs only. */
+  public List<ControlTest> latest(String family) {
+    return latest(byKey.values().stream().filter(t -> family.equals(t.family())).toList());
+  }
+
   /** The newest version of every test id, in execution order (by id). Used for new runs only. */
   public List<ControlTest> latest() {
+    return latest(List.copyOf(byKey.values()));
+  }
+
+  private static List<ControlTest> latest(List<ControlTest> source) {
     Map<String, ControlTest> latest = new LinkedHashMap<>();
-    for (ControlTest t : byKey.values()) {
+    for (ControlTest t : source) {
       latest.merge(t.id(), t, (a, b) -> a.version() >= b.version() ? a : b);
     }
     List<ControlTest> out = new ArrayList<>(latest.values());

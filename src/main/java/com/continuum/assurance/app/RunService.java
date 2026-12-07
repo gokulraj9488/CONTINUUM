@@ -13,6 +13,8 @@ import com.continuum.assurance.domain.AssuranceModel.Issue;
 import com.continuum.assurance.domain.AssuranceModel.Outcome;
 import com.continuum.assurance.domain.AssuranceModel.Policy;
 import com.continuum.assurance.domain.AssuranceModel.Snapshot;
+import com.continuum.assurance.domain.ControlFamilies;
+import com.continuum.assurance.domain.ControlFamily;
 import com.continuum.assurance.domain.ControlTest;
 import com.continuum.assurance.domain.TestRegistry;
 import com.continuum.assurance.persistence.AssuranceRepository;
@@ -131,6 +133,7 @@ public class RunService {
   private final AssuranceRepository repository;
   private final AssuranceEvidenceService evidence;
   private final TestRegistry registry;
+  private final ControlFamilies families;
   private final AssuranceProperties properties;
   private final AuthorisationService authorisation;
   private final CommandRunner runner;
@@ -144,6 +147,7 @@ public class RunService {
       AssuranceRepository repository,
       AssuranceEvidenceService evidence,
       TestRegistry registry,
+      ControlFamilies families,
       AssuranceProperties properties,
       AuthorisationService authorisation,
       CommandRunner runner,
@@ -156,6 +160,7 @@ public class RunService {
     this.repository = repository;
     this.evidence = evidence;
     this.registry = registry;
+    this.families = families;
     this.properties = properties;
     this.authorisation = authorisation;
     this.runner = runner;
@@ -178,13 +183,20 @@ public class RunService {
               repository
                   .version(versionId)
                   .orElseThrow(() -> new NotFoundException("Assessment version not found"));
+          ControlFamily family = families.require(version.controlFamily());
+          if (!family.requiredSnapshotKinds().equals(List.of("HR", "IDENTITY"))) {
+            // The start request still carries exactly an HR and an identity snapshot (ADR-031).
+            throw new ConflictException(
+                "FAMILY_SNAPSHOTS_UNSUPPORTED",
+                "Runs of " + family.key() + " need snapshot kinds this API version cannot supply");
+          }
           SnapshotRow hr = snapshot(hrSnapshotId, "HR");
           SnapshotRow idn = snapshot(identitySnapshotId, "IDENTITY");
           Policy policy =
               new Policy(
                   Duration.ofDays(properties.hrMaxAgeDays()),
                   Duration.ofDays(properties.identityMaxAgeDays()));
-          List<ControlTest> tests = registry.latest();
+          List<ControlTest> tests = registry.latest(family.key());
           Instant started = clock.instant();
           Inputs inputs;
           try {
@@ -195,7 +207,8 @@ public class RunService {
                 "The assessment names a subject whose personal data was erased; it can no longer be tested");
           }
 
-          Outcome outcome = protect(ctx.tenantId(), AssuranceEngine.execute(tests, inputs), inputs);
+          Outcome outcome =
+              protect(ctx.tenantId(), AssuranceEngine.execute(family, tests, inputs), inputs);
           String hash = AssuranceEngine.resultHash(outcome);
           UUID runId = UUID.randomUUID();
           repository.insertRun(
@@ -213,7 +226,8 @@ public class RunService {
                   null,
                   started,
                   clock.instant(),
-                  ctx.actor().id()));
+                  ctx.actor().id(),
+                  family.key()));
           persist(runId, outcome);
           scope
               .detail("runId", runId.toString())
@@ -328,7 +342,10 @@ public class RunService {
           } else {
             Outcome o =
                 protect(
-                    ctx.tenantId(), AssuranceEngine.execute(pinned, replayInputs), replayInputs);
+                    ctx.tenantId(),
+                    AssuranceEngine.execute(
+                        families.require(version.controlFamily()), pinned, replayInputs),
+                    replayInputs);
             recomputed = AssuranceEngine.resultHash(o);
             boolean same = recomputed.equals(run.resultHashHex());
             outcome = same ? "EQUIVALENT" : "DIFFERENT";

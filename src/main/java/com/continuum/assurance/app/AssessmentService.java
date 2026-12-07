@@ -10,6 +10,7 @@ import com.continuum.platform.audit.AuditOutcome;
 import com.continuum.platform.authz.Action;
 import com.continuum.platform.authz.AuthorisationService;
 import com.continuum.platform.command.CommandRunner;
+import com.continuum.platform.error.ConflictException;
 import com.continuum.platform.error.NotFoundException;
 import com.continuum.platform.error.ValidationException;
 import com.continuum.platform.tenancy.TenantTransactions;
@@ -81,6 +82,7 @@ public class AssessmentService {
   private final Clock clock;
   private final JsonMapper json;
   private final SubjectVault vault;
+  private final AssessmentCodecs codecs;
 
   public AssessmentService(
       AssuranceRepository repository,
@@ -89,7 +91,9 @@ public class AssessmentService {
       TenantTransactions transactions,
       Clock clock,
       JsonMapper json,
-      SubjectVault vault) {
+      SubjectVault vault,
+      AssessmentCodecs codecs) {
+    this.codecs = codecs;
     this.vault = vault;
     this.repository = repository;
     this.authorisation = authorisation;
@@ -108,7 +112,7 @@ public class AssessmentService {
         "assurance.assessment.submit",
         scope -> {
           authorisation.require(ctx, Action.ASSURANCE_ASSESSMENT_SUBMIT);
-          AssessmentParser.Parsed p = AssessmentParser.parse(json, body);
+          AssessmentParser.Parsed p = AssessmentParser.parse(json, body, codecs);
 
           // Every cited reference must resolve to stored, non-deleted evidence; pin the exact item.
           List<Map<String, Object>> evidence = new ArrayList<>();
@@ -147,8 +151,10 @@ public class AssessmentService {
             hash =
                 vault.contentHash(
                     tenant,
-                    json.writeValueAsString(AssessmentParser.canonicalContent(p, evidence)));
-            content = json.writeValueAsString(AssessmentParser.canonicalContent(q, evidence));
+                    json.writeValueAsString(
+                        AssessmentParser.canonicalContent(p, evidence, codecs)));
+            content =
+                json.writeValueAsString(AssessmentParser.canonicalContent(q, evidence, codecs));
           } catch (JacksonException e) {
             throw new IllegalStateException("Could not serialise the assessment", e);
           }
@@ -164,6 +170,13 @@ public class AssessmentService {
             repository.insertAssessment(assessment);
           } else {
             VersionRow latest = repository.latestVersion(assessment.assessmentId()).orElseThrow();
+            if (!latest.controlFamily().equals(q.family())) {
+              throw new ConflictException(
+                  "ASSESSMENT_FAMILY_CHANGED",
+                  "This source was first submitted as "
+                      + latest.controlFamily()
+                      + "; a later version cannot change the control family");
+            }
             if (java.util.Arrays.equals(latest.contentHash(), hash)) {
               scope.outcome(AuditOutcome.DUPLICATE);
               scope.detail("versionId", latest.versionId().toString()).detail("duplicate", true);
@@ -198,7 +211,8 @@ public class AssessmentService {
                   content,
                   hash,
                   now,
-                  ctx.actor().id()));
+                  ctx.actor().id(),
+                  q.family()));
           for (AssuranceRepository.RefRow r : pinned) {
             repository.insertRef(versionId, r.logicalRef(), r.evidenceId());
           }
@@ -337,6 +351,7 @@ public class AssessmentService {
                         a.reviewOutcome()))
             .toList();
     return new AssessmentParser.Parsed(
+        p.family(),
         p.sourceSystem(),
         p.sourceRef(),
         p.controlRef(),

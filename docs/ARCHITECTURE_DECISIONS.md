@@ -588,6 +588,49 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 Status of acceptance is as in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md): implemented and tested in isolated environments; not production-ready; deployment automation not yet operational.
 
+## ADR-031: Control families (AP-3 decisions D1 and D6, with the family abstraction of M1)
+
+**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07).** M1 (the family abstraction) is implemented; the second family is M2.
+
+**Numbering note.** The AP-3 design report proposed ADR-030 to 033. ADR-030 already exists (retrospective record, 2026-11-18), so the AP-3 decisions are recorded as **ADR-031 to ADR-034**. Nothing existing was renumbered.
+
+**Context.** The AP-2 pipeline was hard-wired to privileged access review: the assessment parser accepted one `controlFamily`, claim evaluation inside the engine named PA tests, the registry held one family, and a run did not record its family.
+
+**Decision.**
+1. **D1:** the second family is **User Access Recertification** (`USER_ACCESS_RECERTIFICATION`, tests AR-01 to AR-07, M2). It evaluates the review process and reviewer decisions, reuses HR and identity snapshots, and keeps the shared verdict table and signed-decision behaviour unchanged.
+2. **Abstraction (M1):** a `ControlFamily` (domain, pure) declares its key, the claim types it accepts, the snapshot kinds it requires, its versioned tests and its claim-to-test evaluation. A `ControlFamilies` registry holds the closed, compiled-in set and builds the `TestRegistry`; it fails at start-up if a test's family differs from its owner or an id is duplicated. Family-specific assessment sections are parsed by an `AssessmentCodec` per family; the envelope, claims, evidence references, immutability, hashing and tokenisation stay shared. Orchestration (`RunService`, `ReviewService`, replay, erasure) is shared and selects tests, claim evaluation and codec through the assessment version's family.
+3. A version and a run **record their family** (`control_family`, migration V031, default `PRIVILEGED_ACCESS_REVIEW` so every AP-2 row stays valid). Replay uses the pinned test versions and the version's family, so AP-2 results reproduce byte for byte.
+4. **D6:** investigations reuse the existing `investigation` module; AP-3 adds only an append-only assurance-to-investigation link (M3). There is no second lifecycle.
+
+**Alternatives considered.** A separate pipeline per family (rejected: duplicates evidence, review, replay, erasure); a generic expression language for tests (rejected, as in ADR-025); dynamic plugin loading (rejected: no executable content from outside the build).
+
+**Consequences.** Adding a family is one `ControlFamily`, one codec, its tests and (when it needs a new input) a snapshot kind; the shared pipeline is not edited. M1 does **not** yet generalise the run-start API, which still takes an HR and an identity snapshot id; M2 adds a family-aware, additive form. Until then only families whose required kinds are HR and IDENTITY can be run, and the service refuses others explicitly.
+
+## ADR-032: Live connectors deliver snapshots through a new capability; Microsoft Entra ID first (AP-3 decisions D2 and D3)
+
+**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); not yet implemented (M5).**
+
+**Decision.**
+1. **D3:** a new `SnapshotSource` interface sits **beside** connector contract v1. Contract v1 (frozen, tag `connector-contract-v1`) is not edited; existing connectors and consumers are untouched. A snapshot source returns a complete population or fails; it never returns a partial one.
+2. **D2:** the first live source is **Microsoft Entra ID, read-only, identity population only** (users, `accountEnabled`, directory role assignments) through Microsoft Graph with application permissions limited to reading users and directory role assignments. It is tested against an in-process HTTP stub (paging, throttling, retries, errors). No production credential is used without explicit approval.
+3. A fetch hands its population to the **existing import path** (`PopulationService`), so evidence hashing, provenance (`sourceSystem`, connector version, directory id, `asOf` = fetch completion), validation, tokenisation, retention and audit are unchanged. Tenant context is explicit; credentials come from the `SecretProvider` and fail closed.
+4. A failed, throttled-out or incomplete synchronisation records a failure and produces **no snapshot**; it is never read as an empty or clean population, and health and lag are visible.
+5. **D7:** real HR data stays out of bounds; HR continues to arrive by import of synthetic or approved test data.
+
+**Consequences.** One additional connector class and a scheduler; no new infrastructure. A real directory is needed for a final manual check, which cannot otherwise be claimed.
+
+## ADR-033: Bounded AI assistance for assurance (AP-3 decision D4)
+
+**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); not yet implemented (M6).**
+
+**Decision.** AI may produce **plain-language summaries and explanations** of a finished run or investigation through the existing `enrichment` gateway (ADR-020, ADR-022), on the deterministic stub unless a separate, recorded decision approves a live provider. Every statement cites finding or evidence identifiers or is labelled a hypothesis; the output is stored apart from results and is visibly marked AI-generated and advisory. AI cannot choose tests or inputs, set a verdict, or approve, reject or qualify; AI actors are denied every assurance write action. Provider failure leaves deterministic assurance unaffected. An architecture test asserts the assurance engine has no dependency on `enrichment`. Narrative-claim extraction (roadmap 3.4) remains deferred.
+
+## ADR-034: Staleness and human-started reassessment (AP-3 decision D5)
+
+**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); not yet implemented (M4).**
+
+**Decision.** A run records the inputs it depended on. It is reported **stale**, never silently current, when: a newer snapshot of the same kind and source exists; the status of evidence it used changed; a newer version of a test it used exists; or a relevant organisational change occurred after its as-of time. **Stale, inconclusive and unsupported are different states** and are shown separately. Reassessment is **started by a person** in AP-3; it creates a **new run** and records the exact differences (inputs, test versions, verdict, findings added and removed). The original run, its signed review and the evidence provenance are never modified or replaced. A linked investigation's conclusion is flagged through the existing flagged-conclusion mechanism, preserving the earlier closure. An AI explanation never overrides a deterministic result.
+
 ## Completion-pass implementation records (Phase 3)
 
 - **ADR-012 and ADR-017 (tenancy, raw payload protection).** A third database role, `continuum_payload`, was added (migration V020, `ops/db/00-roles.sql`). The ciphertext of a raw event is stored in `integration.raw_payload`: the application role can insert it and cannot read it; only the payload role can read it, one tenant at a time under row-level security. This makes P3-4's "rule evaluation never reads raw payloads" a database rule for code on the application connection. Limit: one JVM; the payload pool is reachable from `integration` code only by build-time rules, not at runtime. No change to the decision itself.
@@ -629,3 +672,7 @@ Status of acceptance is as in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md)
 | 028 | Human review disposition (accept, reject, qualify) | **Accepted, implemented (AP-2)**; basis: AP-2 brief |
 | 029 | Programme phase naming AP-1 to AP-4 | **Accepted, in use**; basis: AP-2 brief |
 | 030 | Retrospective record of the 2026-11-18 product-evolution decisions | Implemented; recorded retrospectively |
+| 031 | Control families; second family User Access Recertification (D1, D6) | **Accepted (AP-3 approval 2026-12-07)**; M1 abstraction implemented |
+| 032 | Snapshot capability beside connector contract v1; Entra ID first (D2, D3, D7) | **Accepted**; not implemented (M5) |
+| 033 | Bounded AI assistance for assurance (D4) | **Accepted**; not implemented (M6) |
+| 034 | Staleness and human-started reassessment (D5) | **Accepted**; not implemented (M4) |

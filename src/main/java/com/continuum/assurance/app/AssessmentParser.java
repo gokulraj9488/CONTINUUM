@@ -1,8 +1,8 @@
 package com.continuum.assurance.app;
 
-import com.continuum.assurance.domain.AssuranceModel;
 import com.continuum.assurance.domain.AssuranceModel.AssessedAccount;
 import com.continuum.assurance.domain.AssuranceModel.Claim;
+import com.continuum.assurance.domain.ControlFamily;
 import com.continuum.platform.error.ValidationException;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -41,15 +41,14 @@ final class AssessmentParser {
           "asOf",
           "conclusion",
           "producedBy",
-          "declaredPrivilegedAccountCount",
           "claims",
-          "reviewedAccounts",
           "evidenceRefs");
   private static final Pattern SOURCE = Pattern.compile("^[a-z0-9][a-z0-9._:-]{0,127}$");
   private static final Pattern KEY = Pattern.compile("^[A-Za-z0-9_.-]{1,64}$");
   private static final Pattern REF = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._:/ -]{0,199}$");
 
   record Parsed(
+      String family,
       String sourceSystem,
       String sourceRef,
       String controlRef,
@@ -64,7 +63,7 @@ final class AssessmentParser {
 
   private AssessmentParser() {}
 
-  static Parsed parse(JsonMapper mapper, String json) {
+  static Parsed parse(JsonMapper mapper, String json, AssessmentCodecs codecs) {
     JsonNode root;
     try {
       root = mapper.readTree(json);
@@ -74,17 +73,28 @@ final class AssessmentParser {
     if (root == null || !root.isObject()) {
       throw bad("ASSESSMENT_NOT_OBJECT", "The submission must be a JSON object");
     }
+    JsonNode familyNode = root.get("controlFamily");
+    AssessmentCodec codec =
+        familyNode != null && familyNode.isTextual()
+            ? codecs.find(familyNode.asString()).orElse(null)
+            : null;
+    Set<String> allowed = new HashSet<>(TOP);
+    allowed.addAll(codec != null ? codec.fields() : codecs.allFields());
     for (String name : root.propertyNames()) {
-      if (!TOP.contains(name)) {
+      if (!allowed.contains(name)) {
         throw bad("ASSESSMENT_UNKNOWN_FIELD", "Unknown field: " + name);
       }
     }
     if (!"1".equals(text(root, "schemaVersion", 1, 10))) {
       throw bad("ASSESSMENT_SCHEMA_UNSUPPORTED", "schemaVersion must be \"1\"");
     }
-    if (!"PRIVILEGED_ACCESS_REVIEW".equals(text(root, "controlFamily", 1, 100))) {
-      throw bad("ASSESSMENT_CONTROL_UNSUPPORTED", "controlFamily must be PRIVILEGED_ACCESS_REVIEW");
+    String familyKey = text(root, "controlFamily", 1, 100);
+    if (codec == null) {
+      throw bad(
+          "ASSESSMENT_CONTROL_UNSUPPORTED",
+          "controlFamily must be one of " + String.join(", ", codecs.familyKeys()));
     }
+    ControlFamily family = codecs.family(familyKey);
     String source = text(root, "sourceSystem", 1, 128);
     if (!SOURCE.matcher(source).matches()) {
       throw bad("ASSESSMENT_SOURCE_INVALID", "sourceSystem is malformed");
@@ -117,14 +127,11 @@ final class AssessmentParser {
       throw bad("ASSESSMENT_FIELD_INVALID", "producedBy.kind must be HUMAN, AI or TOOL");
     }
     String byName = text(by, "name", 1, 200);
-    int declared =
-        nonNegativeInt(
-            require(root, "declaredPrivilegedAccountCount"), "declaredPrivilegedAccountCount");
-
-    List<Claim> claims = claims(require(root, "claims"));
-    List<AssessedAccount> accounts = accounts(require(root, "reviewedAccounts"));
+    List<Claim> claims = claims(require(root, "claims"), family.claimTypes());
+    AssessmentCodec.Section section = codec.parse(root);
     List<String> refs = refs(require(root, "evidenceRefs"));
     return new Parsed(
+        familyKey,
         source,
         sourceRef,
         controlRef,
@@ -132,13 +139,13 @@ final class AssessmentParser {
         conclusion,
         kind,
         byName,
-        declared,
+        section.declaredCount(),
         claims,
-        accounts,
+        section.accounts(),
         refs);
   }
 
-  private static List<Claim> claims(JsonNode n) {
+  private static List<Claim> claims(JsonNode n, List<String> claimTypes) {
     if (!n.isArray() || n.isEmpty() || n.size() > MAX_CLAIMS) {
       throw bad(
           "ASSESSMENT_FIELD_INVALID", "claims must be an array of 1 to " + MAX_CLAIMS + " claims");
@@ -162,7 +169,7 @@ final class AssessmentParser {
         throw bad("ASSESSMENT_DUPLICATE", "Duplicate claim key: " + key);
       }
       String type = text(c, "type", 1, 60);
-      if (!AssuranceModel.CLAIM_TYPES.contains(type)) {
+      if (!claimTypes.contains(type)) {
         throw bad("ASSESSMENT_FIELD_INVALID", "Unknown claim type: " + type);
       }
       String statement = text(c, "statement", 1, 2000);
@@ -173,39 +180,6 @@ final class AssessmentParser {
       out.add(new Claim(key, type, statement, value));
     }
     out.sort(Comparator.comparing(Claim::key));
-    return out;
-  }
-
-  private static List<AssessedAccount> accounts(JsonNode n) {
-    if (!n.isArray() || n.size() > MAX_ACCOUNTS) {
-      throw bad(
-          "ASSESSMENT_FIELD_INVALID",
-          "reviewedAccounts must be an array of at most " + MAX_ACCOUNTS);
-    }
-    List<AssessedAccount> out = new ArrayList<>();
-    Set<String> keys = new HashSet<>();
-    for (JsonNode a : n) {
-      if (!a.isObject()) {
-        throw bad("ASSESSMENT_FIELD_INVALID", "Each reviewed account must be an object");
-      }
-      for (String name : a.propertyNames()) {
-        if (!Set.of("provider", "accountId", "outcome").contains(name)) {
-          throw bad("ASSESSMENT_UNKNOWN_FIELD", "Unknown field: reviewedAccounts[]." + name);
-        }
-      }
-      String provider = text(a, "provider", 1, 200);
-      String account = text(a, "accountId", 1, 200);
-      String outcome = null;
-      if (a.has("outcome") && !a.get("outcome").isNull()) {
-        outcome = text(a, "outcome", 1, 100);
-      }
-      AssessedAccount acc = new AssessedAccount(provider, account, outcome);
-      if (!keys.add(acc.key())) {
-        throw bad("ASSESSMENT_DUPLICATE", "Account listed twice: " + provider + "/" + account);
-      }
-      out.add(acc);
-    }
-    out.sort(Comparator.comparing(AssessedAccount::key));
     return out;
   }
 
@@ -230,7 +204,7 @@ final class AssessmentParser {
 
   // ---------------------------------------------------------------------------------- helpers
 
-  private static JsonNode require(JsonNode o, String field) {
+  static JsonNode require(JsonNode o, String field) {
     JsonNode n = o.get(field);
     if (n == null || n.isNull()) {
       throw bad("ASSESSMENT_FIELD_MISSING", "Required field missing: " + field);
@@ -238,7 +212,7 @@ final class AssessmentParser {
     return n;
   }
 
-  private static String text(JsonNode o, String field, int min, int max) {
+  static String text(JsonNode o, String field, int min, int max) {
     JsonNode n = require(o, field);
     if (!n.isTextual()) {
       throw bad("ASSESSMENT_FIELD_INVALID", field + " must be text");
@@ -251,22 +225,23 @@ final class AssessmentParser {
     return s;
   }
 
-  private static int nonNegativeInt(JsonNode n, String what) {
+  static int nonNegativeInt(JsonNode n, String what) {
     if (!n.isIntegralNumber() || !n.canConvertToInt() || n.intValue() < 0) {
       throw bad("ASSESSMENT_FIELD_INVALID", what + " must be a non-negative integer");
     }
     return n.intValue();
   }
 
-  private static ValidationException bad(String code, String message) {
+  static ValidationException bad(String code, String message) {
     return new ValidationException(code, message);
   }
 
   /** Content in a fixed key order, so the same assessment always serialises to the same bytes. */
-  static Map<String, Object> canonicalContent(Parsed p, List<Map<String, Object>> evidence) {
+  static Map<String, Object> canonicalContent(
+      Parsed p, List<Map<String, Object>> evidence, AssessmentCodecs codecs) {
     Map<String, Object> m = new java.util.TreeMap<>();
     m.put("schemaVersion", "1");
-    m.put("controlFamily", "PRIVILEGED_ACCESS_REVIEW");
+    m.put("controlFamily", p.family());
     m.put("sourceSystem", p.sourceSystem());
     m.put("sourceRef", p.sourceRef());
     m.put("controlRef", p.controlRef());
@@ -276,7 +251,6 @@ final class AssessmentParser {
     by.put("kind", p.producedByKind());
     by.put("name", p.producedByName());
     m.put("producedBy", by);
-    m.put("declaredPrivilegedAccountCount", p.declaredCount());
     List<Object> claims = new ArrayList<>();
     for (Claim c : p.claims()) {
       Map<String, Object> x = new java.util.TreeMap<>();
@@ -290,17 +264,7 @@ final class AssessmentParser {
       claims.add(x);
     }
     m.put("claims", claims);
-    List<Object> accounts = new ArrayList<>();
-    for (AssessedAccount a : p.accounts()) {
-      Map<String, Object> x = new java.util.TreeMap<>();
-      x.put("provider", a.provider());
-      x.put("accountId", a.accountId());
-      if (a.reviewOutcome() != null) {
-        x.put("outcome", a.reviewOutcome());
-      }
-      accounts.add(x);
-    }
-    m.put("reviewedAccounts", accounts);
+    codecs.require(p.family()).writeCanonical(m, p);
     m.put("evidence", evidence);
     return new LinkedHashMap<>(m);
   }

@@ -4,7 +4,7 @@
 |---|---|
 | Document | IMPLEMENTATION_ROADMAP.md |
 | Date | 2026-12-02 |
-| Status | AP-1 complete. **AP-2 implemented 2026-12-03 and awaiting product-owner review** (see [AP_2_IMPLEMENTATION_REPORT.md](AP_2_IMPLEMENTATION_REPORT.md)). AP-3 is not started and is not authorised |
+| Status | AP-1 complete. **AP-2 implemented 2026-12-03 and awaiting product-owner review** (see [AP_2_IMPLEMENTATION_REPORT.md](AP_2_IMPLEMENTATION_REPORT.md)). **AP-3 design approved 2026-12-07 ([AP_3_DISCOVERY_AND_DESIGN.md](AP_3_DISCOVERY_AND_DESIGN.md), ADR-031 to 034); M1 (control-family abstraction) implemented — see [AP_3_M1_REPORT.md](AP_3_M1_REPORT.md); M2 onward not started** |
 | Related | [PHASE_1_WORKFLOW.md](PHASE_1_WORKFLOW.md), [PRODUCT_ALIGNMENT.md](PRODUCT_ALIGNMENT.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) §14 |
 
 ## 1. Naming and relation to the legacy roadmap
