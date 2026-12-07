@@ -42,7 +42,9 @@ public final class AssuranceModel {
     EVIDENCE_LIMITATION,
     DATA_QUALITY,
     UNRESOLVED_RELATIONSHIP,
-    CONTROL_FAILURE
+    CONTROL_FAILURE,
+    /** A process rule was not followed but no fact is contradicted (for example a late review). */
+    PROCESS_DEVIATION
   }
 
   public enum Severity {
@@ -79,7 +81,30 @@ public final class AssuranceModel {
       int declaredCount,
       List<Claim> claims,
       List<AssessedAccount> accounts,
-      List<String> evidenceRefs) {}
+      List<String> evidenceRefs,
+      Map<String, Object> campaign) {
+    /** An assessment of a family with no campaign section (privileged access review). */
+    public AssessmentData(
+        UUID versionId,
+        String contentHash,
+        Instant asOf,
+        String conclusion,
+        int declaredCount,
+        List<Claim> claims,
+        List<AssessedAccount> accounts,
+        List<String> evidenceRefs) {
+      this(
+          versionId,
+          contentHash,
+          asOf,
+          conclusion,
+          declaredCount,
+          claims,
+          accounts,
+          evidenceRefs,
+          Map.of());
+    }
+  }
 
   public record HrRecord(
       int row,
@@ -97,6 +122,21 @@ public final class AssuranceModel {
       boolean enabled,
       boolean privileged,
       String role,
+      String sourceRecordId) {
+    public String key() {
+      return provider + "|" + accountId;
+    }
+  }
+
+  /** One reviewer decision of an access recertification campaign. */
+  public record DecisionRecord(
+      int row,
+      String campaignRef,
+      String provider,
+      String accountId,
+      String reviewerRef,
+      String decision,
+      Instant decidedAt,
       String sourceRecordId) {
     public String key() {
       return provider + "|" + accountId;
@@ -124,7 +164,18 @@ public final class AssuranceModel {
       List<EvidenceCheck> evidence,
       Snapshot<HrRecord> hr,
       Snapshot<IdentityRecord> identity,
-      Policy policy) {}
+      Policy policy,
+      Snapshot<DecisionRecord> decisions) {
+    /** Inputs of a family that consumes no reviewer decisions. */
+    public Inputs(
+        AssessmentData assessment,
+        List<EvidenceCheck> evidence,
+        Snapshot<HrRecord> hr,
+        Snapshot<IdentityRecord> identity,
+        Policy policy) {
+      this(assessment, evidence, hr, identity, policy, null);
+    }
+  }
 
   public record Finding(
       String testId,

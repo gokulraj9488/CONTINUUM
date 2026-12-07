@@ -59,7 +59,8 @@ final class AssessmentParser {
       int declaredCount,
       List<Claim> claims,
       List<AssessedAccount> accounts,
-      List<String> evidenceRefs) {}
+      List<String> evidenceRefs,
+      Map<String, Object> campaign) {}
 
   private AssessmentParser() {}
 
@@ -142,7 +143,8 @@ final class AssessmentParser {
         section.declaredCount(),
         claims,
         section.accounts(),
-        refs);
+        refs,
+        section.campaign());
   }
 
   private static List<Claim> claims(JsonNode n, List<String> claimTypes) {

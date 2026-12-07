@@ -1361,7 +1361,9 @@ class AssuranceIT extends IntegrationFlowTest {
     List<Map<String, Object>> tests = api().get(w.auditor(), "/api/v1/assurance/tests").list();
     assertThat(tests)
         .extracting(t -> t.get("id"))
-        .containsExactly("PA-01", "PA-02", "PA-03", "PA-04", "PA-05", "PA-06");
+        .containsExactly(
+            "PA-01", "PA-02", "PA-03", "PA-04", "PA-05", "PA-06", "AR-01", "AR-02", "AR-03",
+            "AR-04", "AR-05", "AR-06", "AR-07");
     assertThat(tests)
         .allSatisfy(
             t -> {

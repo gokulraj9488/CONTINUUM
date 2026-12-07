@@ -43,7 +43,7 @@ import org.springframework.stereotype.Service;
 public class AssuranceEvidenceService {
 
   public static final Set<String> PURPOSES =
-      Set.of("ASSESSMENT_EVIDENCE", "HR_SNAPSHOT", "IDENTITY_SNAPSHOT");
+      Set.of("ASSESSMENT_EVIDENCE", "HR_SNAPSHOT", "IDENTITY_SNAPSHOT", "REVIEW_DECISION_SNAPSHOT");
   public static final Set<String> CONTENT_TYPES =
       Set.of("text/csv", "application/json", "text/plain");
   public static final Set<String> SENSITIVITIES = Set.of("LOW", "MEDIUM", "HIGH", "RESTRICTED");

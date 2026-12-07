@@ -5,6 +5,7 @@ import com.continuum.assurance.domain.AssuranceEngine;
 import com.continuum.assurance.domain.AssuranceModel.AssessedAccount;
 import com.continuum.assurance.domain.AssuranceModel.AssessmentData;
 import com.continuum.assurance.domain.AssuranceModel.Claim;
+import com.continuum.assurance.domain.AssuranceModel.DecisionRecord;
 import com.continuum.assurance.domain.AssuranceModel.EvidenceCheck;
 import com.continuum.assurance.domain.AssuranceModel.HrRecord;
 import com.continuum.assurance.domain.AssuranceModel.IdentityRecord;
@@ -65,7 +66,9 @@ public class RunService {
       Instant startedAt,
       Instant completedAt,
       UUID startedBy,
-      String reviewState) {}
+      String reviewState,
+      String controlFamily,
+      UUID decisionSnapshotId) {}
 
   public record TestView(
       String testId,
@@ -174,6 +177,14 @@ public class RunService {
 
   public RunDetail start(
       CommandContext ctx, UUID versionId, UUID hrSnapshotId, UUID identitySnapshotId) {
+    return start(ctx, versionId, Map.of("HR", hrSnapshotId, "IDENTITY", identitySnapshotId));
+  }
+
+  /**
+   * Starts a run; {@code snapshotIds} must hold exactly the snapshot kinds the version's family
+   * requires (for example HR and IDENTITY, plus REVIEW_DECISION for access recertification).
+   */
+  public RunDetail start(CommandContext ctx, UUID versionId, Map<String, UUID> snapshotIds) {
     return runner.execute(
         ctx,
         "assurance.run.execute",
@@ -184,14 +195,23 @@ public class RunService {
                   .version(versionId)
                   .orElseThrow(() -> new NotFoundException("Assessment version not found"));
           ControlFamily family = families.require(version.controlFamily());
-          if (!family.requiredSnapshotKinds().equals(List.of("HR", "IDENTITY"))) {
-            // The start request still carries exactly an HR and an identity snapshot (ADR-031).
-            throw new ConflictException(
-                "FAMILY_SNAPSHOTS_UNSUPPORTED",
-                "Runs of " + family.key() + " need snapshot kinds this API version cannot supply");
+          if (!snapshotIds
+              .keySet()
+              .equals(new java.util.HashSet<>(family.requiredSnapshotKinds()))) {
+            throw new ValidationException(
+                "SNAPSHOTS_MISMATCH",
+                "A run of "
+                    + family.key()
+                    + " needs exactly these snapshots: "
+                    + String.join(", ", family.requiredSnapshotKinds()));
           }
+          UUID hrSnapshotId = snapshotIds.get("HR");
+          UUID identitySnapshotId = snapshotIds.get("IDENTITY");
+          UUID decisionSnapshotId = snapshotIds.get("REVIEW_DECISION");
           SnapshotRow hr = snapshot(hrSnapshotId, "HR");
           SnapshotRow idn = snapshot(identitySnapshotId, "IDENTITY");
+          SnapshotRow dec =
+              decisionSnapshotId == null ? null : snapshot(decisionSnapshotId, "REVIEW_DECISION");
           Policy policy =
               new Policy(
                   Duration.ofDays(properties.hrMaxAgeDays()),
@@ -200,7 +220,7 @@ public class RunService {
           Instant started = clock.instant();
           Inputs inputs;
           try {
-            inputs = inputs(ctx.tenantId(), version, hr, idn, policy);
+            inputs = inputs(ctx.tenantId(), version, hr, idn, dec, policy);
           } catch (SubjectErased e) {
             throw new ConflictException(
                 "SUBJECT_ERASED",
@@ -227,7 +247,8 @@ public class RunService {
                   started,
                   clock.instant(),
                   ctx.actor().id(),
-                  family.key()));
+                  family.key(),
+                  decisionSnapshotId));
           persist(runId, outcome);
           scope
               .detail("runId", runId.toString())
@@ -316,7 +337,11 @@ public class RunService {
           VersionRow version = repository.version(run.versionId()).orElseThrow();
           SnapshotRow hr = repository.snapshot(run.hrSnapshotId()).orElseThrow();
           SnapshotRow idn = repository.snapshot(run.identitySnapshotId()).orElseThrow();
-          for (UUID evidenceId : evidenceIds(version, hr, idn)) {
+          SnapshotRow dec =
+              run.decisionSnapshotId() == null
+                  ? null
+                  : repository.snapshot(run.decisionSnapshotId()).orElseThrow();
+          for (UUID evidenceId : evidenceIds(version, hr, idn, dec)) {
             if ("PURGED".equals(evidence.integrityStatus(ctx.tenantId(), evidenceId))) {
               missing.add("evidence " + evidenceId + " has been deleted");
             }
@@ -328,7 +353,7 @@ public class RunService {
           Inputs replayInputs = null;
           if (missing.isEmpty()) {
             try {
-              replayInputs = inputs(ctx.tenantId(), version, hr, idn, policy(run.policy()));
+              replayInputs = inputs(ctx.tenantId(), version, hr, idn, dec, policy(run.policy()));
             } catch (SubjectErased e) {
               missing.add("personal data used by this run has been erased");
             }
@@ -566,7 +591,9 @@ public class RunService {
         r.startedAt(),
         r.completedAt(),
         r.startedBy(),
-        reviews.state(r.runId()));
+        reviews.state(r.runId()),
+        r.controlFamily(),
+        r.decisionSnapshotId());
   }
 
   // --------------------------------------------------------------------------------- inputs
@@ -580,15 +607,19 @@ public class RunService {
     return s;
   }
 
-  private List<UUID> evidenceIds(VersionRow v, SnapshotRow hr, SnapshotRow idn) {
+  private List<UUID> evidenceIds(VersionRow v, SnapshotRow hr, SnapshotRow idn, SnapshotRow dec) {
     List<UUID> ids = new ArrayList<>();
     repository.refs(v.versionId()).forEach(r -> ids.add(r.evidenceId()));
     ids.add(hr.evidenceId());
     ids.add(idn.evidenceId());
+    if (dec != null) {
+      ids.add(dec.evidenceId());
+    }
     return ids;
   }
 
-  private Inputs inputs(UUID tenant, VersionRow v, SnapshotRow hr, SnapshotRow idn, Policy policy) {
+  private Inputs inputs(
+      UUID tenant, VersionRow v, SnapshotRow hr, SnapshotRow idn, SnapshotRow dec, Policy policy) {
     List<AssuranceRepository.ClaimRow> claimRows = repository.claims(v.versionId());
     List<AssuranceRepository.AccountRow> accountRows = repository.accounts(v.versionId());
     List<String> storedIds =
@@ -620,7 +651,8 @@ public class RunService {
             v.declaredCount(),
             claims,
             accounts,
-            refs.stream().map(AssuranceRepository.RefRow::logicalRef).toList());
+            refs.stream().map(AssuranceRepository.RefRow::logicalRef).toList(),
+            campaign(v));
 
     List<EvidenceCheck> checks = new ArrayList<>();
     for (var r : refs) {
@@ -628,7 +660,52 @@ public class RunService {
     }
     checks.add(check(tenant, hr.evidenceId()));
     checks.add(check(tenant, idn.evidenceId()));
-    return new Inputs(assessment, checks, hrSnapshot(hr), identitySnapshot(idn), policy);
+    if (dec != null) {
+      checks.add(check(tenant, dec.evidenceId()));
+    }
+    return new Inputs(
+        assessment,
+        checks,
+        hrSnapshot(hr),
+        identitySnapshot(idn),
+        policy,
+        dec == null ? null : decisionSnapshot(dec));
+  }
+
+  /** The campaign section of the stored canonical content; empty for families without one. */
+  private Map<String, Object> campaign(VersionRow v) {
+    try {
+      JsonNode c = json.readTree(v.content()).get("campaign");
+      Map<String, Object> out = new java.util.LinkedHashMap<>();
+      if (c != null && c.isObject()) {
+        for (String k : List.of("ref", "system", "startDate", "dueDate")) {
+          if (c.hasNonNull(k)) {
+            out.put(k, c.get(k).asString());
+          }
+        }
+      }
+      return out;
+    } catch (JacksonException e) {
+      throw new IllegalStateException("Stored assessment content is unreadable", e);
+    }
+  }
+
+  private Snapshot<DecisionRecord> decisionSnapshot(SnapshotRow s) {
+    List<DecisionRecord> records =
+        repository.decisionRecords(s.snapshotId()).stream()
+            .map(
+                r ->
+                    new DecisionRecord(
+                        r.row(),
+                        r.campaignRef(),
+                        r.provider(),
+                        r.accountId(),
+                        r.reviewerRef(),
+                        r.decision(),
+                        r.decidedAt(),
+                        r.sourceRecordId()))
+            .toList();
+    return new Snapshot<>(s.snapshotId(), s.asOf(), sha(s), records, issues(s));
   }
 
   private EvidenceCheck check(UUID tenant, UUID evidenceId) {
@@ -702,6 +779,15 @@ public class RunService {
     java.util.Set<String> candidates = new java.util.TreeSet<>();
     in.assessment().accounts().forEach(a -> candidates.add(a.accountId()));
     in.hr().records().forEach(r -> candidates.add(r.employeeId()));
+    if (in.decisions() != null) {
+      in.decisions()
+          .records()
+          .forEach(
+              r -> {
+                candidates.add(r.accountId());
+                candidates.add(r.reviewerRef());
+              });
+    }
     in.identity()
         .records()
         .forEach(

@@ -14,8 +14,16 @@ import tools.jackson.databind.JsonNode;
  */
 interface AssessmentCodec {
 
-  /** The reviewed-population section of an assessment. */
-  record Section(int declaredCount, List<AssessedAccount> accounts) {}
+  /**
+   * The family section of an assessment: a declared count, the accounts the producer says it
+   * reviewed (privileged access review) and a campaign description (recertification). Parts a
+   * family does not use are empty.
+   */
+  record Section(int declaredCount, List<AssessedAccount> accounts, Map<String, Object> campaign) {
+    Section(int declaredCount, List<AssessedAccount> accounts) {
+      this(declaredCount, accounts, Map.of());
+    }
+  }
 
   /** The {@code controlFamily} value this codec handles. */
   String family();

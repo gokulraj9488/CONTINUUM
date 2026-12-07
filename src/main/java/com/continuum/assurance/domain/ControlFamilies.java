@@ -24,6 +24,10 @@ public final class ControlFamilies {
       if (byKey.put(f.key(), f) != null) {
         throw new IllegalStateException("Duplicate control family " + f.key());
       }
+      if (!PopulationParser.KINDS.containsAll(f.requiredSnapshotKinds())) {
+        throw new IllegalStateException(
+            "Family " + f.key() + " requires a snapshot kind that no parser supports");
+      }
       for (ControlTest t : f.tests()) {
         if (!f.key().equals(t.family())) {
           throw new IllegalStateException(
@@ -37,7 +41,8 @@ public final class ControlFamilies {
 
   /** The families shipped with this build. */
   public static ControlFamilies standard() {
-    return new ControlFamilies(List.of(new PrivilegedAccessReview()));
+    return new ControlFamilies(
+        List.of(new PrivilegedAccessReview(), new UserAccessRecertification()));
   }
 
   public Optional<ControlFamily> find(String key) {

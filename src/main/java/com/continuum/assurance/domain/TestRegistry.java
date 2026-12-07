@@ -20,8 +20,13 @@ public final class TestRegistry {
     }
   }
 
+  /**
+   * The registry of the original (privileged access review) family only, kept for callers that test
+   * that family in isolation. The application uses {@link ControlFamilies#registry()}, which holds
+   * the tests of every family.
+   */
   public static TestRegistry standard() {
-    return ControlFamilies.standard().registry();
+    return new TestRegistry(PrivilegedAccessTests.all());
   }
 
   public static String key(String id, int version) {

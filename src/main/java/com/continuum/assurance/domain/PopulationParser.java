@@ -1,5 +1,6 @@
 package com.continuum.assurance.domain;
 
+import com.continuum.assurance.domain.AssuranceModel.DecisionRecord;
 import com.continuum.assurance.domain.AssuranceModel.HrRecord;
 import com.continuum.assurance.domain.AssuranceModel.IdentityRecord;
 import com.continuum.assurance.domain.AssuranceModel.Issue;
@@ -41,6 +42,18 @@ public final class PopulationParser {
           "source_record_id");
   private static final List<String> ID_REQUIRED =
       List.of("provider", "account_id", "account_status", "privileged", "source_record_id");
+  public static final Set<String> KINDS = Set.of("HR", "IDENTITY", "REVIEW_DECISION");
+
+  private static final List<String> DEC_COLUMNS =
+      List.of(
+          "campaign_ref",
+          "provider",
+          "account_id",
+          "reviewer_ref",
+          "decision",
+          "decided_at",
+          "source_record_id");
+  private static final Set<String> DECISIONS = Set.of("CERTIFY", "REVOKE", "MODIFY");
   private static final Set<String> HR_STATUS = Set.of("ACTIVE", "TERMINATED", "ON_LEAVE");
 
   public record Parsed<T>(int rowsTotal, List<T> records, List<Issue> issues) {}
@@ -163,6 +176,70 @@ public final class PopulationParser {
     return new Parsed<>(t.rows.size(), accepted, issues);
   }
 
+  /** Reviewer decisions of one or more campaigns; a second decision for an account conflicts. */
+  public static Parsed<DecisionRecord> decisions(String csv) {
+    Table t = table(csv, DEC_COLUMNS, DEC_COLUMNS);
+    List<Issue> issues = new ArrayList<>();
+    Map<String, List<DecisionRecord>> byKey = new LinkedHashMap<>();
+    for (Csv.Row r : t.rows) {
+      String campaign = value(t, r, "campaign_ref");
+      String provider = value(t, r, "provider");
+      String account = value(t, r, "account_id");
+      String reviewer = value(t, r, "reviewer_ref");
+      String decision = value(t, r, "decision").toUpperCase(Locale.ROOT);
+      String at = value(t, r, "decided_at");
+      String source = value(t, r, "source_record_id");
+      String bad =
+          missing(
+              r.number(),
+              issues,
+              "campaign_ref",
+              campaign,
+              "provider",
+              provider,
+              "account_id",
+              account,
+              "reviewer_ref",
+              reviewer,
+              "decision",
+              decision,
+              "decided_at",
+              at,
+              "source_record_id",
+              source);
+      if (bad != null
+          || tooLong(r.number(), issues, campaign, provider, account, reviewer, source)) {
+        continue;
+      }
+      if (!DECISIONS.contains(decision)) {
+        issues.add(
+            issue(r.number(), "INVALID_VALUE", "decision must be CERTIFY, REVOKE or MODIFY"));
+        continue;
+      }
+      java.time.Instant decidedAt;
+      try {
+        decidedAt = java.time.Instant.parse(at);
+      } catch (DateTimeParseException e) {
+        issues.add(
+            issue(r.number(), "INVALID_DATE", "decided_at must be an ISO-8601 instant (UTC)"));
+        continue;
+      }
+      byKey
+          .computeIfAbsent(campaign + "|" + provider + "|" + account, k -> new ArrayList<>())
+          .add(
+              new DecisionRecord(
+                  r.number(), campaign, provider, account, reviewer, decision, decidedAt, source));
+    }
+    List<DecisionRecord> accepted = new ArrayList<>();
+    for (var entry : byKey.entrySet()) {
+      accepted.addAll(
+          resolveDuplicates(
+              "decision " + entry.getKey().replace('|', '/'), entry.getValue(), issues));
+    }
+    accepted.sort(java.util.Comparator.comparingInt(DecisionRecord::row));
+    return new Parsed<>(t.rows.size(), accepted, issues);
+  }
+
   // ----------------------------------------------------------------------------------------------
 
   private record Table(List<String> header, List<Csv.Row> rows) {}
@@ -274,6 +351,9 @@ public final class PopulationParser {
   }
 
   private static int rowOf(Object r) {
+    if (r instanceof DecisionRecord d) {
+      return d.row();
+    }
     return r instanceof HrRecord h ? h.row() : ((IdentityRecord) r).row();
   }
 
@@ -285,6 +365,16 @@ public final class PopulationParser {
           h.startDate(),
           String.valueOf(h.endDate()),
           h.sourceRecordId());
+    }
+    if (r instanceof DecisionRecord d) {
+      return List.of(
+          d.campaignRef(),
+          d.provider(),
+          d.accountId(),
+          d.reviewerRef(),
+          d.decision(),
+          d.decidedAt(),
+          d.sourceRecordId());
     }
     IdentityRecord i = (IdentityRecord) r;
     return List.of(

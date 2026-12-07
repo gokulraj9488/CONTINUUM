@@ -198,7 +198,7 @@ class ControlFamiliesTest {
     List<Claim> claims = List.of(new Claim("c1", "NO_TERMINATED_HOLDERS", "x", null));
     Inputs in = inputs(List.of(PERSON), claims);
     Outcome viaFamily = AssuranceEngine.execute(pa, fam.registry().latest(pa.key()), in);
-    Outcome viaShorthand = AssuranceEngine.execute(fam.registry().latest(), in);
+    Outcome viaShorthand = AssuranceEngine.execute(fam.registry().latest(pa.key()), in);
     assertThat(AssuranceEngine.resultHash(viaShorthand))
         .isEqualTo(AssuranceEngine.resultHash(viaFamily));
     assertThat(pa.claimTypes()).contains("NO_TERMINATED_HOLDERS", "POPULATION_COUNT");

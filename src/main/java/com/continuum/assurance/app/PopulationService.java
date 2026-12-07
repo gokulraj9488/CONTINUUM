@@ -77,8 +77,9 @@ public class PopulationService {
   }
 
   public SnapshotView importSnapshot(CommandContext ctx, ImportCommand cmd) {
-    if (!"HR".equals(cmd.kind()) && !"IDENTITY".equals(cmd.kind())) {
-      throw new ValidationException("SNAPSHOT_KIND_INVALID", "kind must be HR or IDENTITY");
+    if (!PopulationParser.KINDS.contains(cmd.kind())) {
+      throw new ValidationException(
+          "SNAPSHOT_KIND_INVALID", "kind must be HR, IDENTITY or REVIEW_DECISION");
     }
     if (cmd.asOf() == null) {
       throw new ValidationException("SNAPSHOT_AS_OF_REQUIRED", "asOf is required");
@@ -98,7 +99,12 @@ public class PopulationService {
                   cmd.content() == null ? new byte[0] : cmd.content(), StandardCharsets.UTF_8);
           PopulationParser.Parsed<?> parsed;
           try {
-            parsed = hr ? PopulationParser.hr(text) : PopulationParser.identity(text);
+            parsed =
+                switch (cmd.kind()) {
+                  case "HR" -> PopulationParser.hr(text);
+                  case "IDENTITY" -> PopulationParser.identity(text);
+                  default -> PopulationParser.decisions(text);
+                };
           } catch (AssuranceInputException e) {
             throw new ValidationException(e.code(), e.getMessage());
           }
@@ -109,7 +115,11 @@ public class PopulationService {
                   scope,
                   new AssuranceEvidenceService.IngestCommand(
                       cmd.logicalRef(),
-                      hr ? "HR_SNAPSHOT" : "IDENTITY_SNAPSHOT",
+                      switch (cmd.kind()) {
+                        case "HR" -> "HR_SNAPSHOT";
+                        case "IDENTITY" -> "IDENTITY_SNAPSHOT";
+                        default -> "REVIEW_DECISION_SNAPSHOT";
+                      },
                       cmd.sourceSystem(),
                       "text/csv",
                       "RESTRICTED",
@@ -142,6 +152,21 @@ public class PopulationService {
                       r.status(),
                       r.startDate(),
                       r.endDate(),
+                      r.sourceRecordId()));
+            }
+          } else if ("REVIEW_DECISION".equals(cmd.kind())) {
+            for (Object o : parsed.records()) {
+              var r = (com.continuum.assurance.domain.AssuranceModel.DecisionRecord) o;
+              repository.insertDecision(
+                  id,
+                  new AssuranceRepository.DecisionRow(
+                      r.row(),
+                      r.campaignRef(),
+                      r.provider(),
+                      r.accountId(),
+                      r.reviewerRef(),
+                      r.decision(),
+                      r.decidedAt(),
                       r.sourceRecordId()));
             }
           } else {

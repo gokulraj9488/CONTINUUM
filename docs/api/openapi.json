@@ -3097,6 +3097,10 @@
       },
       "RunRequest" : {
         "properties" : {
+          "decisionSnapshotId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "hrSnapshotId" : {
             "format" : "uuid",
             "type" : "string"
@@ -3117,6 +3121,13 @@
         "properties" : {
           "completedAt" : {
             "format" : "date-time",
+            "type" : "string"
+          },
+          "controlFamily" : {
+            "type" : "string"
+          },
+          "decisionSnapshotId" : {
+            "format" : "uuid",
             "type" : "string"
           },
           "hrSnapshotId" : {

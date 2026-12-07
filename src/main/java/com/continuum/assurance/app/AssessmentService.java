@@ -362,7 +362,8 @@ public class AssessmentService {
         p.declaredCount(),
         claims,
         accounts,
-        p.evidenceRefs());
+        p.evidenceRefs(),
+        p.campaign());
   }
 
   private String write(Object o) {

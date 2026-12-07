@@ -70,8 +70,12 @@ public class AssuranceController {
       @NotBlank @Size(max = 500) String reason,
       Boolean purgeOriginals) {}
 
+  /** {@code decisionSnapshotId} is required for families that test reviewer decisions. */
   public record RunRequest(
-      @NotNull UUID versionId, @NotNull UUID hrSnapshotId, @NotNull UUID identitySnapshotId) {}
+      @NotNull UUID versionId,
+      @NotNull UUID hrSnapshotId,
+      @NotNull UUID identitySnapshotId,
+      UUID decisionSnapshotId) {}
 
   public record ReviewRequest(
       @NotBlank String disposition,
@@ -308,7 +312,13 @@ public class AssuranceController {
       operationId = "startAssuranceRun",
       summary = "Test an assessment's claims against the pinned evidence and populations")
   public RunService.RunDetail start(CommandContext ctx, @Valid @RequestBody RunRequest r) {
-    return runs.start(ctx, r.versionId(), r.hrSnapshotId(), r.identitySnapshotId());
+    java.util.Map<String, UUID> snapshots = new java.util.LinkedHashMap<>();
+    snapshots.put("HR", r.hrSnapshotId());
+    snapshots.put("IDENTITY", r.identitySnapshotId());
+    if (r.decisionSnapshotId() != null) {
+      snapshots.put("REVIEW_DECISION", r.decisionSnapshotId());
+    }
+    return runs.start(ctx, r.versionId(), snapshots);
   }
 
   @GetMapping("/runs")

@@ -64,6 +64,16 @@ public class AssuranceRepository {
       java.time.LocalDate endDate,
       String sourceRecordId) {}
 
+  public record DecisionRow(
+      int row,
+      String campaignRef,
+      String provider,
+      String accountId,
+      String reviewerRef,
+      String decision,
+      Instant decidedAt,
+      String sourceRecordId) {}
+
   public record IdentityRow(
       int row,
       String provider,
@@ -124,7 +134,8 @@ public class AssuranceRepository {
       Instant startedAt,
       Instant completedAt,
       UUID startedBy,
-      String controlFamily) {
+      String controlFamily,
+      UUID decisionSnapshotId) {
     public String resultHashHex() {
       return resultHash == null ? null : HexFormat.of().formatHex(resultHash);
     }
@@ -571,6 +582,47 @@ public class AssuranceRepository {
         .list();
   }
 
+  public void insertDecision(UUID snapshot, DecisionRow r) {
+    jdbc.sql(
+            """
+            INSERT INTO assurance.review_decision_record (tenant_id, snapshot_id, row_no, campaign_ref, provider,
+                account_id, reviewer_ref, decision, decided_at, source_record_id)
+            VALUES (:t, :s, :row, :camp, :prov, :acct, :rev, :dec, :at, :src)
+            """)
+        .param("t", tenant())
+        .param("s", snapshot)
+        .param("row", r.row())
+        .param("camp", r.campaignRef())
+        .param("prov", r.provider())
+        .param("acct", r.accountId())
+        .param("rev", r.reviewerRef())
+        .param("dec", r.decision())
+        .param("at", ts(r.decidedAt()))
+        .param("src", r.sourceRecordId())
+        .update();
+  }
+
+  public List<DecisionRow> decisionRecords(UUID snapshot) {
+    return jdbc.sql(
+            """
+            SELECT * FROM assurance.review_decision_record WHERE tenant_id = :t AND snapshot_id = :s ORDER BY row_no
+            """)
+        .param("t", tenant())
+        .param("s", snapshot)
+        .query(
+            (rs, i) ->
+                new DecisionRow(
+                    rs.getInt("row_no"),
+                    rs.getString("campaign_ref"),
+                    rs.getString("provider"),
+                    rs.getString("account_id"),
+                    rs.getString("reviewer_ref"),
+                    rs.getString("decision"),
+                    instant(rs, "decided_at"),
+                    rs.getString("source_record_id")))
+        .list();
+  }
+
   public List<HrRow> hrRecords(UUID snapshot) {
     return jdbc.sql(
             """
@@ -829,7 +881,8 @@ public class AssuranceRepository {
   private static final String RUN_SELECT =
       "SELECT run_id, version_id, hr_snapshot_id, identity_snapshot_id, registry_version,"
           + " policy::text AS policy, status, verdict, verdict_reasons::text AS verdict_reasons,"
-          + " result_hash, error_class, started_at, completed_at, started_by, control_family FROM assurance.assurance_run";
+          + " result_hash, error_class, started_at, completed_at, started_by, control_family,"
+          + " decision_snapshot_id FROM assurance.assurance_run";
 
   private static RunRow run(ResultSet rs, int i) throws SQLException {
     return new RunRow(
@@ -847,7 +900,8 @@ public class AssuranceRepository {
         instant(rs, "started_at"),
         instant(rs, "completed_at"),
         uuid(rs, "started_by"),
-        rs.getString("control_family"));
+        rs.getString("control_family"),
+        uuid(rs, "decision_snapshot_id"));
   }
 
   public void insertRun(RunRow r) {
@@ -855,9 +909,9 @@ public class AssuranceRepository {
             """
             INSERT INTO assurance.assurance_run (tenant_id, run_id, version_id, hr_snapshot_id, identity_snapshot_id,
                 registry_version, policy, status, verdict, verdict_reasons, result_hash, error_class, started_at,
-                completed_at, started_by, control_family)
+                completed_at, started_by, control_family, decision_snapshot_id)
             VALUES (:t, :id, :v, :hr, :idn, :reg, CAST(:policy AS jsonb), :status, :verdict,
-                    CAST(:reasons AS jsonb), :hash, :err, :start, :end, :by, :family)
+                    CAST(:reasons AS jsonb), :hash, :err, :start, :end, :by, :family, :dec)
             """)
         .param("t", tenant())
         .param("id", r.runId())
@@ -875,6 +929,7 @@ public class AssuranceRepository {
         .param("end", ts(r.completedAt()))
         .param("by", r.startedBy())
         .param("family", r.controlFamily())
+        .param("dec", r.decisionSnapshotId(), java.sql.Types.OTHER)
         .update();
   }
 
