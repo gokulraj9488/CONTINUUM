@@ -275,7 +275,7 @@ export type SandboxInfo = {
 
 /* ------------------------------------------------------------------ Phase 5: AI enrichment (advisory) */
 
-export type Capability = "CONSEQUENCE_ANALYSIS" | "SIMILAR_CASES" | "SCOPE_SUGGESTION" | "DRAFT_NARRATIVE";
+export type Capability = "CONSEQUENCE_ANALYSIS" | "SIMILAR_CASES" | "SCOPE_SUGGESTION" | "DRAFT_NARRATIVE" | "ASSURANCE_EXPLANATION";
 
 export type Statement = {
   id: string;
@@ -286,7 +286,7 @@ export type Statement = {
 };
 
 /** An alias of the context package resolved to the record it stands for (never sent to a model). */
-export type ResolvedAlias = { type: string; id: string; entityId?: string; predicate?: string };
+export type ResolvedAlias = { type: string; id: string; entityId?: string; predicate?: string; ref?: string };
 
 export type EnrichmentContent = {
   schemaVersion: string;

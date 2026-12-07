@@ -55,6 +55,11 @@ public class DemoController {
     return sandboxes.setEnabled(ctx, ref, false);
   }
 
+  @PostMapping("/org-change")
+  public Map<String, Object> orgChange(CommandContext ctx) {
+    return sandboxes.publishOrgChange(ctx);
+  }
+
   @PostMapping("/idp/accounts/{ref}/enable")
   public Map<String, Object> enable(CommandContext ctx, @PathVariable String ref) {
     return sandboxes.setEnabled(ctx, ref, true);

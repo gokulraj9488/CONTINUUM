@@ -7,6 +7,7 @@ import { Badge, Button, Card, CardHeader, ErrorPanel, Field, FormError, Hash, Ke
 import { ClassificationBadge, OutcomeBadge, ReviewStateBadge, VERDICT_MEANING, VerdictBadge } from "@/components/assurance";
 import { Person } from "@/components/session";
 import { VerifyButton } from "@/components/trust";
+import { AssuranceExplanation } from "@/components/ai/assurance-explanation";
 import { api } from "@/lib/api";
 import { useApi, useMutation } from "@/lib/hooks";
 import { fmtDateTime } from "@/lib/format";
@@ -168,6 +169,7 @@ export default function RunPage() {
         </Table>
       </Card>
 
+      <AssuranceExplanation runId={run.runId} />
       <ChangePanel runId={run.runId} onDone={d.reload} />
       <ReviewPanel run={run} reviews={d.data.reviews} findings={d.data.findings} current={current} onDone={d.reload} />
       <ReplayPanel runId={run.runId} replays={d.data.replays} onDone={d.reload} />

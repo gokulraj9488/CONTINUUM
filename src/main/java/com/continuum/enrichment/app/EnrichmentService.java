@@ -17,6 +17,7 @@ import com.continuum.platform.authz.AuthorisationService;
 import com.continuum.platform.command.CommandRunner;
 import com.continuum.platform.error.NotFoundException;
 import com.continuum.platform.error.ValidationException;
+import com.continuum.platform.explain.ExplanationSource;
 import com.continuum.platform.outbox.OutboxPublisher;
 import com.continuum.platform.tenancy.TenantTransactions;
 import com.continuum.platform.time.TimeSupport;
@@ -181,6 +182,9 @@ public class EnrichmentService {
   private final JsonMapper json;
   private final Clock clock;
 
+  private final java.util.Map<String, ExplanationSource> explanationSources =
+      new java.util.LinkedHashMap<>();
+
   public EnrichmentService(
       TenantTransactions transactions,
       CommandRunner runner,
@@ -195,7 +199,9 @@ public class EnrichmentService {
       AiProperties properties,
       OutboxPublisher outbox,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      java.util.List<ExplanationSource> sources) {
+    sources.forEach(s -> this.explanationSources.put(s.subjectKind(), s));
     this.transactions = transactions;
     this.runner = runner;
     this.authorisation = authorisation;
@@ -263,6 +269,10 @@ public class EnrichmentService {
         ctx.tenantId(),
         () -> {
           authorisation.require(ctx, Action.ENRICHMENT_READ);
+          if (explanationSources.containsKey(kind)) {
+            // An explanation never reveals more than the person may read directly.
+            explanationSource(kind).requireReadable(ctx, subjectId);
+          }
           AiPolicy policy = policies.currentWithinCommand().policy();
           BudgetLedger.Snapshot snapshot =
               budget.snapshotWithinCommand(policy.budget(), TimeSupport.now(clock));
@@ -272,7 +282,7 @@ public class EnrichmentService {
               repository.requestsOfSubject(kind, subjectId, 200);
           List<CapabilityStatus> out = new ArrayList<>();
           for (AiCapability c : AiCapability.values()) {
-            if (("INVESTIGATION".equals(kind)) != (c == AiCapability.DRAFT_NARRATIVE)) {
+            if (!c.subjectKind().equals(kind)) {
               continue;
             }
             RequestSummary latest = null;
@@ -302,7 +312,11 @@ public class EnrichmentService {
         ctx.tenantId(),
         () -> {
           authorisation.require(ctx, Action.ENRICHMENT_READ);
-          return view(ctx, find(enrichmentId));
+          EnrichmentRepository.EnrichmentRow found = find(enrichmentId);
+          if (explanationSources.containsKey(found.subjectKind())) {
+            explanationSource(found.subjectKind()).requireReadable(ctx, found.subjectId());
+          }
+          return view(ctx, found);
         });
   }
 
@@ -489,10 +503,11 @@ public class EnrichmentService {
     } catch (IllegalArgumentException e) {
       throw new ValidationException("ENRICHMENT_CAPABILITY_INVALID", "Unknown capability");
     }
-    if (("INVESTIGATION".equals(kind)) != (capability == AiCapability.DRAFT_NARRATIVE)) {
+    if (!capability.subjectKind().equals(kind)) {
       throw new ValidationException(
           "ENRICHMENT_CAPABILITY_SUBJECT",
-          "A draft narrative is for an investigation; the other capabilities are for a finding");
+          "A draft narrative is for an investigation, an assurance explanation for an assurance"
+              + " run; the other capabilities are for a finding");
     }
     return runner.execute(
         ctx,
@@ -506,10 +521,16 @@ public class EnrichmentService {
           scope.detail("subjectKind", kind);
           scope.detail("subjectId", cmd.subjectId());
           scope.detail("capability", capability.name());
-          int version =
-              "FINDING".equals(kind)
-                  ? findings.getWithinCommand(ctx, cmd.subjectId()).summary().version()
-                  : subjectVersionOfInvestigation(ctx, cmd.subjectId());
+          int version;
+          if ("FINDING".equals(kind)) {
+            version = findings.getWithinCommand(ctx, cmd.subjectId()).summary().version();
+          } else if ("INVESTIGATION".equals(kind)) {
+            version = subjectVersionOfInvestigation(ctx, cmd.subjectId());
+          } else {
+            // An assurance run is immutable: the person must be able to read it themselves.
+            explanationSource(kind).requireReadable(ctx, cmd.subjectId());
+            version = 0;
+          }
           repository.lockSubject(cmd.subjectId());
           for (EnrichmentRepository.RequestRow r :
               repository.requestsOfSubject(kind, cmd.subjectId(), 50)) {
@@ -641,11 +662,19 @@ public class EnrichmentService {
   }
 
   private static String subjectKind(String kind) {
-    if (!"FINDING".equals(kind) && !"INVESTIGATION".equals(kind)) {
+    if (!"FINDING".equals(kind) && !"INVESTIGATION".equals(kind) && !"ASSURANCE_RUN".equals(kind)) {
       throw new ValidationException(
-          "ENRICHMENT_SUBJECT_KIND", "subjectKind must be FINDING or INVESTIGATION");
+          "ENRICHMENT_SUBJECT_KIND", "subjectKind must be FINDING, INVESTIGATION or ASSURANCE_RUN");
     }
     return kind;
+  }
+
+  private ExplanationSource explanationSource(String kind) {
+    ExplanationSource s = explanationSources.get(kind);
+    if (s == null) {
+      throw new ValidationException("ENRICHMENT_SUBJECT_KIND", "No explanation for " + kind);
+    }
+    return s;
   }
 
   private static BigDecimal usd(long micro) {

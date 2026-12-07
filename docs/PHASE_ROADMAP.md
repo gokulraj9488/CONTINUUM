@@ -269,4 +269,4 @@ Every phase and post-build milestone exit requires:
 
 ## AP-3 addendum: control families, change intelligence, live source (2026-12-07)
 
-AP-3 status: M1 families, M2 recertification, M3 investigation and change intelligence, M4 Entra read-only source are implemented and locally verified (see AP_3_TEST_RESULTS.md). Not done: scheduled sync, a dedicated assurance-explaining AI capability, a real-directory manual check, verified CI. AP-4 has not been started.
+AP-3 status: M1 families, M2 recertification, M3 investigation and change intelligence, M4 Entra read-only source are implemented and locally verified (see AP_3_TEST_RESULTS.md). Final gap closure (2026-12-07): the demo is integrated into the real sandbox and guided tour (Playwright-verified); the dedicated ASSURANCE_EXPLANATION AI capability is implemented (stub provider). Not done: scheduled sync, a real-directory check (PENDING EXTERNAL ACCESS, procedure in AP_3_ENTRA_VALIDATION.md), verified CI. AP-4 has not been started.

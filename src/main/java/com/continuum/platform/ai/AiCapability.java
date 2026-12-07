@@ -10,7 +10,12 @@ public enum AiCapability {
   CONSEQUENCE_ANALYSIS(1, true),
   SIMILAR_CASES(2, true),
   SCOPE_SUGGESTION(3, true),
-  DRAFT_NARRATIVE(4, false);
+  DRAFT_NARRATIVE(4, false),
+  /**
+   * AP-3: explains one finished assurance run in plain language, from its stored results and
+   * evidence references. Only on a person's request; it can never change the run (ADR-033).
+   */
+  ASSURANCE_EXPLANATION(4, false);
 
   private final int priority;
   private final boolean automatic;
@@ -18,6 +23,15 @@ public enum AiCapability {
   AiCapability(int priority, boolean automatic) {
     this.priority = priority;
     this.automatic = automatic;
+  }
+
+  /** The kind of subject this capability works on. */
+  public String subjectKind() {
+    return switch (this) {
+      case DRAFT_NARRATIVE -> "INVESTIGATION";
+      case ASSURANCE_EXPLANATION -> "ASSURANCE_RUN";
+      default -> "FINDING";
+    };
   }
 
   public int priority() {

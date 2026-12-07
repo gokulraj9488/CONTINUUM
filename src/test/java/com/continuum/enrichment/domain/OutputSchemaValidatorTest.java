@@ -37,13 +37,19 @@ class OutputSchemaValidatorTest {
           case "SIMILAR_CASES" -> "PRECEDENT";
           case "SCOPE_SUGGESTION" -> "ADDITIONAL_ENTITY";
           case "DRAFT_NARRATIVE" -> "SUMMARY";
+          case "ASSURANCE_EXPLANATION" -> "VERDICT_BASIS";
           default -> "ACCESS_REACH";
         };
+    String alias = "ASSURANCE_EXPLANATION".equals(capability) ? "T1" : "F1";
     return "{\"schemaVersion\":\"1\",\"capability\":\""
         + capability
         + "\",\"statements\":[{\"id\":\"S1\",\"kind\":\"CLAIM\",\"topic\":\""
         + topic
-        + "\",\"text\":\"Supported (F1).\",\"citations\":[\"F1\"]}],"
+        + "\",\"text\":\"Supported ("
+        + alias
+        + ").\",\"citations\":[\""
+        + alias
+        + "\"]}],"
         + "\"uncertainty\":{\"unknowns\":[],\"assumptions\":[\"Recorded facts are current.\"]}"
         + extra
         + "}";

@@ -22,3 +22,7 @@ V032 (new; V029–V031 untouched): widens CHECKs (snapshot kind, evidence purpos
 - IT: AccessRecertificationIT (6: planted defects, clean campaign, snapshot mismatch, malformed file, erasure + replay UNAVAILABLE, tenant isolation), AssuranceIT (22), assurance and memory ErasureIT, MigrationAndPrivilegeIT, MigrationUpgradeIT, OpenApiContractIT, ProvisioningIT, TenantIsolationApiIT — 0 failures; SpotBugs 0.
 - Two test changes, not weakenings: the registry assertion now lists AR-01..07 as well, and the erasure IT counts are scoped by tenant (they previously counted other tenants' rows).
 - Not yet run: full `verify`, console, Playwright.
+
+## Final gap closure (2026-12-07)
+
+The recertification run is now part of the real demo sandbox (UAR-2026-Q4, with planted defects AR-03..AR-06) and of the guided tour; Playwright `23-demo-ap3-tour.spec.ts` checks it.

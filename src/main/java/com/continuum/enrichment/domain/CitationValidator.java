@@ -71,7 +71,7 @@ public final class CitationValidator {
   }
 
   public static final Pattern ALIAS_TOKEN =
-      Pattern.compile("(?<![A-Za-z0-9])[NIARVOFEX][1-9][0-9]{0,3}(?![A-Za-z0-9])");
+      Pattern.compile("(?<![A-Za-z0-9])[NIARVOFEXT][1-9][0-9]{0,3}(?![A-Za-z0-9])");
   static final Pattern FORBIDDEN =
       Pattern.compile(
           "(?i)(?:https?://|www\\.|ftp://|mailto:|javascript:|(?<![a-z0-9])data:)|<\\s*[a-z/!]|\\]\\(|```|[\\p{Cc}&&[^\\n\\t]]");

@@ -2,11 +2,12 @@ import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers";
 
 // These run first, against the freshly seeded environment: one investigation closed (verified), one
-// waiting for an approval, and three findings nobody has taken up.
+// waiting for an approval, and three findings nobody has taken up. AP-3 adds one open investigation:
+// the one opened from the leaver finding of the privileged access review (assurance-opened).
 
 test("the dashboard shows the real state of the tenant", async ({ page }) => {
   await signIn(page, "analyst");
-  await expect(page.getByTestId("tile-open")).toHaveText("1");
+  await expect(page.getByTestId("tile-open")).toHaveText("2");
   await expect(page.getByTestId("tile-approvals")).toHaveText("1");
   await expect(page.getByTestId("tile-verification")).toHaveText("0");
   await expect(page.getByTestId("tile-findings")).toHaveText("3");
@@ -38,7 +39,7 @@ test("the finding queue and the investigation list show real records", async ({ 
 
 test("loading state: a slow answer shows progress, then the data", async ({ page }) => {
   await signIn(page, "analyst");
-  await expect(page.getByTestId("tile-open")).toHaveText("1");
+  await expect(page.getByTestId("tile-open")).toHaveText("2");
   await page.route("**/api/backend/api/v1/investigations?limit=200", async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
     await route.continue();

@@ -82,20 +82,33 @@ class DemoSandboxIT extends IntegrationFlowTest {
     assertThat(findings.list()).hasSizeGreaterThanOrEqualTo(4);
     var investigations = api().get(analyst, "/api/v1/investigations?limit=50").list();
     assertThat(investigations).extracting(i -> i.get("state")).contains("CLOSED");
-    assertThat(investigations).hasSize(2);
+    // Two from the signature scenario, one opened from the assurance finding.
+    assertThat(investigations).hasSize(3);
 
     // AP-2: the AI-generated review that claims PASSED was independently tested; the leaver's
     // privileged account is found, the verdict is UNSUPPORTED and awaits a human decision.
     var runs = api().get(analyst, "/api/v1/assurance/runs?limit=10").list();
-    assertThat(runs).hasSize(1);
-    assertThat(runs.get(0).get("verdict")).isEqualTo("UNSUPPORTED");
-    assertThat(runs.get(0).get("reviewState")).isEqualTo("UNREVIEWED");
-    var detail = api().get(analyst, "/api/v1/assurance/runs/" + runs.get(0).get("runId"));
-    assertThat(detail.body()).contains("arivera");
+    assertThat(runs).hasSize(2);
+    String runId = null;
+    String uarRunId = null;
+    for (var r : runs) {
+      assertThat(r.get("verdict")).isEqualTo("UNSUPPORTED");
+      assertThat(r.get("reviewState")).isEqualTo("UNREVIEWED");
+      String body = api().get(analyst, "/api/v1/assurance/runs/" + r.get("runId")).body();
+      if (body.contains("AR-06")) {
+        uarRunId = (String) r.get("runId");
+        // The recertification defects planted in the synthetic campaign are found from the data.
+        assertThat(body).contains("AR-03", "AR-04", "AR-05", "AR-06", "arivera");
+      } else {
+        runId = (String) r.get("runId");
+        assertThat(body).contains("arivera");
+      }
+    }
+    assertThat(runId).isNotNull();
+    assertThat(uarRunId).isNotNull();
 
     // The human decision: the approver (not the submitter) rejects, the decision is stored, and
     // the replay of the preserved run reproduces the same result.
-    String runId = (String) runs.get(0).get("runId");
     String approver = token(s, "approver");
     var review =
         api()
@@ -111,6 +124,29 @@ class DemoSandboxIT extends IntegrationFlowTest {
     var replay = api().post(analyst, "/api/v1/assurance/runs/" + runId + "/replay", Map.of());
     assertThat(replay.status()).as(replay.body()).isEqualTo(200);
     assertThat(replay.body()).contains("EQUIVALENT");
+
+    // The controlled organisational change: HR republishes, every earlier run is stale for a stated
+    // reason, and a person-started reassessment keeps the original run and the signed decision.
+    assertThat(api().get(analyst, "/api/v1/assurance/runs/" + uarRunId + "/staleness").body())
+        .contains("\"CURRENT\"");
+    var change = api().post(analyst, "/api/v1/demo/org-change", Map.of());
+    assertThat(change.status()).as(change.body()).isEqualTo(200);
+    var stale = api().get(analyst, "/api/v1/assurance/runs/" + uarRunId + "/staleness");
+    assertThat(stale.body()).contains("\"STALE\"").contains("NEWER_SNAPSHOT");
+    var again =
+        api()
+            .post(
+                analyst,
+                "/api/v1/assurance/runs/" + uarRunId + "/reassess",
+                Map.of("reason", "HR reported a further leaver"));
+    assertThat(again.status()).as(again.body()).isEqualTo(201);
+    assertThat(api().get(analyst, "/api/v1/assurance/runs/" + uarRunId).body())
+        .contains("UNSUPPORTED");
+    assertThat(api().get(analyst, "/api/v1/assurance/runs/" + uarRunId + "/reassessments").list())
+        .hasSize(1);
+    // Only a person who may import populations can publish: the auditor cannot.
+    assertThat(api().post(token(s, "auditor"), "/api/v1/demo/org-change", Map.of()).status())
+        .isIn(401, 403);
 
     // The secret buys a token only for a predefined person; a wrong secret is "not found".
     String id = (String) s.get("sandboxId");

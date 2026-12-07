@@ -237,6 +237,11 @@ public class DemoSandboxService {
     return Map.of("accountRef", accountRef, "enabled", enabled);
   }
 
+  /** The controlled organisational change of the guided tour (synthetic HR republishes). */
+  public Map<String, Object> publishOrgChange(CommandContext ctx) {
+    return scenario.publishOrgChange(ofCaller(ctx).seeded(), ctx);
+  }
+
   private Sandbox ofCaller(CommandContext ctx) {
     UUID id = sandboxOfTenant.get(ctx.tenantId());
     if (id == null) {

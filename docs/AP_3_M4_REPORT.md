@@ -20,3 +20,7 @@ V034 (new): `snapshot_source_config`, `snapshot_source_fetch` (insert-only, forc
 
 ## Verified
 EntraIdSnapshotSourceTest (13), EntraSourceIT (5: configuration and roles, complete read becomes an ordinary identity snapshot, seven failure modes leave no snapshot and recovery clears the warning, missing secret makes no request, tenant isolation), OpenApiContractIT, TenantIsolationApiIT, ArchitectureTest, Migration ITs, ProvisioningIT (290), AiActorPolicyIT; SpotBugs 0.
+
+## Final gap closure (2026-12-07)
+
+Final gap closure: no authorised Entra test tenant or credential was available, so no live call was made. Status: VERIFIED AGAINST STUB; real-directory validation PENDING EXTERNAL ACCESS. Exact permissions, configuration and a 13-check repeatable procedure are in `AP_3_ENTRA_VALIDATION.md`.

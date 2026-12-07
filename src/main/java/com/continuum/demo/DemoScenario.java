@@ -192,7 +192,12 @@ public class DemoScenario {
     }
     ObjectNode routes = (ObjectNode) policy.path("routes");
     for (String c :
-        List.of("CONSEQUENCE_ANALYSIS", "SIMILAR_CASES", "SCOPE_SUGGESTION", "DRAFT_NARRATIVE")) {
+        List.of(
+            "CONSEQUENCE_ANALYSIS",
+            "SIMILAR_CASES",
+            "SCOPE_SUGGESTION",
+            "DRAFT_NARRATIVE",
+            "ASSURANCE_EXPLANATION")) {
       var r = routes.putArray(c).add("stub-a");
       if (second) {
         r.add("stub-b");
@@ -627,6 +632,21 @@ public class DemoScenario {
   /** Lets CONTINUUM ingest what the synthetic identity provider now reports. */
   public void pollIdp(UUID tenantId) {
     connectors.pollNow(tenantId, "idp");
+  }
+
+  /**
+   * The demonstration's controlled organisational change: HR republishes its export reporting one
+   * more leaver. Imported by the caller through the real import service.
+   */
+  public Map<String, Object> publishOrgChange(Seeded s, CommandContext caller) {
+    UUID snapshot =
+        assurance.publishOrgChange(caller, s.accounts(), TimeSupport.now(clock), clock.millis());
+    return Map.of(
+        "snapshotId",
+        snapshot,
+        "change",
+        "HR now reports Robin Chen (E2005) as having left; every earlier assurance run is now"
+            + " stale because newer HR data exists.");
   }
 
   /** Accounts as the synthetic provider reports them now. */

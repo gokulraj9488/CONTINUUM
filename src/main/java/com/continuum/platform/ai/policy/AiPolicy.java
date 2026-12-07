@@ -232,6 +232,12 @@ public record AiPolicy(
     }
     for (AiCapability c : AiCapability.values()) {
       if (!caps.containsKey(c)) {
+        if (c == AiCapability.ASSURANCE_EXPLANATION) {
+          // Added in AP-3: a policy saved earlier has no entry and keeps working, enabled by
+          // default (it still needs a route, which an administrator must add).
+          caps.put(c, new CapabilityPolicy(true, c.priority()));
+          continue;
+        }
         throw invalid("AI_POLICY_KEY_MISSING", "Missing capabilities." + c.name());
       }
     }

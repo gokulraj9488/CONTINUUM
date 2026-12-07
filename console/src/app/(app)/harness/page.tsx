@@ -27,6 +27,24 @@ export default function HarnessPage() {
           earlier one, and conclusions that relied on the account being disabled are flagged as potentially outdated.
         </div>
       </div>
+      <Card className="mb-6">
+        <CardHeader title="Organisational change (synthetic HR)" subtitle="Demonstration only: stands in for the HR system republishing its export." />
+        <div className="space-y-3 px-5 py-4 text-sm text-slate-700">
+          <p>
+            Publish a revised synthetic HR export in which Robin Chen has now left. It is imported through the ordinary population import, as yourself. Nothing already recorded changes: every earlier assurance run
+            becomes stale for a stated reason, and a person may then start a reassessment.
+          </p>
+          <Button
+            data-testid="publish-org-change"
+            busy={m.busy}
+            onClick={async () => {
+              await m.run(() => harness<unknown>("/org-change", "POST"), "Revised HR export published. Earlier assurance runs are now stale.");
+            }}
+          >
+            Publish revised HR export
+          </Button>
+        </div>
+      </Card>
       <Card>
         <CardHeader title="Accounts at the provider" />
         {accounts.error ? (

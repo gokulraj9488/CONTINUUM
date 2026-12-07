@@ -24,3 +24,7 @@ RunCurrencyTest (5), ArchitectureTest (51, incl. the two new rules), AssuranceCh
 
 ## Not yet done
 Console screens and Playwright for M2/M3; AI explanation (enrichment module); demo scenario; documentation roll-up.
+
+## Final gap closure (2026-12-07)
+
+Investigation from a finding, organisational change, staleness and reassessment are now in the real demo sandbox and guided tour (Playwright-verified, 8 tests), and the AI explanation (`ASSURANCE_EXPLANATION`, ADR-033) can explain the run without changing it.

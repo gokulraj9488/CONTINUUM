@@ -19,7 +19,8 @@ type Step = {
   why: string;
 };
 
-type Ids = { alexInvestigation?: string; alexFinding?: string };
+type Ids = { alexInvestigation?: string; alexFinding?: string; parRun?: string; uarRun?: string; assuranceInvestigation?: string };
+type RunSummary = { runId: string; controlFamily: string; startedAt: string };
 
 const inv = (ids: Ids, tab = "overview") => (ids.alexInvestigation ? `/investigations/${ids.alexInvestigation}?tab=${tab}` : "/investigations");
 
@@ -175,6 +176,78 @@ const STEPS: Step[] = [
     what: "On the run page, press Replay. CONTINUUM recomputes the result from the pinned inputs and test versions and reports whether it is the same (EQUIVALENT).",
     why: "An auditor can re-perform the test later and get the same answer, or see exactly what changed.",
   },
+  {
+    id: "uar-claim",
+    title: "A second AI claim: access recertification",
+    as: "analyst",
+    href: () => "/assurance",
+    what: "On the Assessments tab, open the user access recertification UAR-2026-Q4. A fictional AI tool says every account was reviewed, no leaver was certified, every revocation was carried out and reviewers were independent. Again it is only a claim.",
+    why: "Reviewers' decisions are evidence too. CONTINUUM imported them separately (Populations tab, “Reviewer decisions”) so the claim can be tested against them.",
+  },
+  {
+    id: "uar-tests",
+    title: "Tests AR-01 to AR-07 judge the recertification",
+    as: "analyst",
+    href: (ids) => (ids.uarRun ? `/assurance/runs/${ids.uarRun}` : "/assurance"),
+    what: "Open the recertification run. Seven deterministic tests ran over the HR, identity and decision data: a leaver was certified (AR-06), a revocation was never carried out (AR-04), a reviewer reviewed their own access (AR-05) and an account was never reviewed (AR-03). The verdict is “Not supported”.",
+    why: "Same engine, same rules as the privileged access review: a verdict from evidence, never from the report's own conclusion.",
+  },
+  {
+    id: "investigate",
+    title: "Open an investigation from a finding",
+    as: "analyst",
+    href: (ids) => (ids.parRun ? `/assurance/runs/${ids.parRun}` : "/assurance"),
+    what: "On the privileged access review run, press Investigate next to the leaver finding. This opens (or returns) the persistent investigation linked to that finding. One was already opened for you.",
+    why: "Findings are not dead ends: they become owned, tracked investigations, linked back to exactly the run and finding they came from.",
+  },
+  {
+    id: "provenance",
+    title: "See why, and where it came from",
+    as: "analyst",
+    href: (ids) => (ids.assuranceInvestigation ? `/assurance/investigations/${ids.assuranceInvestigation}` : "/assurance"),
+    what: "The investigation page explains why it was opened, which finding and test it rests on, the run's verdict and currency, the human decisions and any reassessments. On the run page, finding evidence shows the imported snapshots it came from.",
+    why: "Provenance: every statement points to stored evidence, and the explanation is assembled by rules, not guessed.",
+  },
+  {
+    id: "explain-ai",
+    title: "Ask AI to explain the result (advisory)",
+    as: "analyst",
+    href: (ids) => (ids.parRun ? `/assurance/runs/${ids.parRun}` : "/assurance"),
+    what: "On the run page press “Explain this result (AI)”. The answer separates verified facts (each citing an item of the run), AI interpretation (labelled not verified) and suggestions for a person. Open Trace to see exactly what was sent.",
+    why: "AI can only explain. It cannot change the verdict, a test, evidence or a decision, and if it is unavailable everything above still works.",
+  },
+  {
+    id: "org-change",
+    title: "A controlled organisational change",
+    as: "analyst",
+    href: () => "/harness",
+    what: "Open the demonstration page and press “Publish revised HR export”. Synthetic HR now reports that Robin Chen has left, imported through the ordinary import as you.",
+    why: "Real organisations change after an assessment. The question is whether anyone notices that an earlier conclusion rests on old data.",
+  },
+  {
+    id: "stale",
+    title: "CONTINUUM notices and explains",
+    as: "analyst",
+    href: (ids) => (ids.uarRun ? `/assurance/runs/${ids.uarRun}` : "/assurance"),
+    what: "Open either run: “Currency and reassessment” now says stale, with the reason (a newer HR snapshot was imported after the run used its snapshot). The verdict and any signed decision are unchanged.",
+    why: "Stale is not wrong and not a verdict: it says the result may no longer reflect the data that exists now.",
+  },
+  {
+    id: "reassess",
+    title: "A person starts the reassessment",
+    as: "analyst",
+    href: (ids) => (ids.uarRun ? `/assurance/runs/${ids.uarRun}` : "/assurance"),
+    what: "Enter a reason and press Start reassessment. A new run is created on the latest data. Back on the original run the Reassessments table records who started it, why, and what differs. The original run, its verdict and the approver's signed decision are untouched.",
+    why: "Nothing happens by itself, and history is never overwritten: you can always see what was concluded, when, and what changed since.",
+  },
+  {
+    id: "history",
+    title: "Full history, and replay",
+    as: "analyst",
+    href: (ids) => (ids.parRun ? `/assurance/runs/${ids.parRun}` : "/assurance"),
+    what: "On the original run press Replay again. It is still reproduced from its pinned inputs (EQUIVALENT) even though newer data exists. Open the investigation to see the run, its decisions and reassessments together.",
+    why: "An auditor can re-perform any past result exactly, and see separately what the data says today.",
+  },
 ];
 
 export function GuidedTour({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -186,7 +259,19 @@ export function GuidedTour({ open, onClose }: { open: boolean; onClose: () => vo
   const list = useApi<Summary[]>(sb ? "/investigations?limit=50" : null);
   const alex = useMemo(() => list.data?.find((i) => i.title.includes("Alex Rivera")), [list.data]);
   const detail = useApi<Investigation>(alex ? `/investigations/${alex.investigationId}` : null);
-  const ids: Ids = { alexInvestigation: alex?.investigationId, alexFinding: detail.data?.findingIds[0] };
+  const assuranceInv = useMemo(() => list.data?.find((i) => i.title.startsWith("Leaver's privileged account")), [list.data]);
+  const runs = useApi<RunSummary[]>(sb ? "/assurance/runs?limit=50" : null);
+  const oldest = (family: string) =>
+    (runs.data ?? [])
+      .filter((r) => r.controlFamily === family)
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt))[0]?.runId;
+  const ids: Ids = {
+    alexInvestigation: alex?.investigationId,
+    alexFinding: detail.data?.findingIds[0],
+    parRun: oldest("PRIVILEGED_ACCESS_REVIEW"),
+    uarRun: oldest("USER_ACCESS_RECERTIFICATION"),
+    assuranceInvestigation: assuranceInv?.investigationId,
+  };
 
   useEffect(() => {
     let saved: Record<string, boolean> | null = null;
@@ -248,6 +333,9 @@ export function GuidedTour({ open, onClose }: { open: boolean; onClose: () => vo
         >
           <X className="h-4 w-4" />
         </button>
+      </div>
+      <div className="mx-5 mb-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700" data-testid="tour-legend">
+        <strong>How to read what follows.</strong> A <em>claim</em> is what someone says. <em>Evidence</em> is data CONTINUUM imported and hashed itself. A <em>verdict</em> comes from deterministic tests over that evidence, never from AI. A <em>human decision</em> is a named person&apos;s separate, signed judgement. All data here is synthetic and fictional (Northwind Assurance); nothing is a real result or a certification.
       </div>
       <div className="px-5 py-3 text-xs text-slate-600">
         Alex Rivera left Northwind Assurance three days ago, but their privileged account still works. Follow the case from the first warning to a verified fix. Dana Whitfield&apos;s case shows the same journey already completed.

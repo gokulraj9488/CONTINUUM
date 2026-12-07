@@ -21,6 +21,7 @@ import com.continuum.platform.ai.AiCapability;
 import com.continuum.platform.ai.AiProperties;
 import com.continuum.platform.ai.policy.AiPolicy;
 import com.continuum.platform.ai.policy.PersonalDataCategory;
+import com.continuum.platform.explain.ExplanationSource;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -178,6 +179,7 @@ public class ContextPackager {
   private final PredicateCatalogueService catalogue;
   private final AiProperties properties;
   private final JsonMapper json;
+  private final Map<String, ExplanationSource> sources = new LinkedHashMap<>();
 
   public ContextPackager(
       FindingQueryService findings,
@@ -187,7 +189,9 @@ public class ContextPackager {
       SimilarCaseRetriever similar,
       PredicateCatalogueService catalogue,
       AiProperties properties,
-      JsonMapper json) {
+      JsonMapper json,
+      List<ExplanationSource> explanationSources) {
+    explanationSources.forEach(s -> this.sources.put(s.subjectKind(), s));
     this.findings = findings;
     this.memory = memory;
     this.evidence = evidence;
@@ -309,6 +313,51 @@ public class ContextPackager {
       default -> throw new IllegalArgumentException("not a finding capability: " + capability);
     }
     return s.finish(view, status, v.recordedAt());
+  }
+
+  // =================================================================== explained subjects
+
+  /**
+   * The package of a subject another module explains through the read-only {@link
+   * ExplanationSource} port (an assurance run). Every item gets an alias the model must cite; the
+   * model sees enumerated and opaque values only, and any outside free text only if the tenant's
+   * policy allows it, marked untrusted. Keys, identifiers and the alias map are never sent.
+   */
+  public Built buildForExplainedSubject(
+      CommandContext ctx,
+      String subjectKind,
+      UUID subjectId,
+      AiCapability capability,
+      AiPolicy policy,
+      Instant now) {
+    ExplanationSource source = sources.get(subjectKind);
+    if (source == null) {
+      throw new IllegalArgumentException("no explanation source for " + subjectKind);
+    }
+    ExplanationSource.Explained ex =
+        source
+            .explain(ctx, subjectId)
+            .orElseThrow(() -> new com.continuum.platform.error.NotFoundException("Not found"));
+    Session s = new Session(ctx, policy, now);
+    ObjectNode view = s.header(capability);
+    boolean humanText = s.humanTextIncluded();
+    ArrayNode items = view.putArray("items");
+    for (ExplanationSource.Item it : ex.items()) {
+      UUID id =
+          UUID.nameUUIDFromBytes(
+              (subjectId + "|" + it.key()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      ObjectNode o = items.addObject();
+      o.put("alias", s.aliases.alias(AliasKind.T, id, null, null, it.key()));
+      o.put("type", it.type());
+      for (Map.Entry<String, String> a : new TreeMap<>(it.attributes()).entrySet()) {
+        if (it.untrusted().contains(a.getKey())) {
+          s.humanText(o, a.getKey(), a.getValue(), humanText);
+        } else if (a.getValue() != null) {
+          o.put(a.getKey(), s.scrubber.scrub(a.getValue()));
+        }
+      }
+    }
+    return s.finish(view, Status.READY, ex.recordedAt());
   }
 
   // =================================================================== investigations

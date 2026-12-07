@@ -621,7 +621,7 @@ Status of acceptance is as in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md)
 
 ## ADR-033: Bounded AI assistance for assurance (AP-3 decision D4)
 
-**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); partly implemented.** Existing DRAFT_NARRATIVE enrichment works on source-opened investigations and is structurally isolated from assurance (ArchUnit `enrichmentHasNoPathToAssurance`, `AssuranceAiBoundaryIT`). A dedicated assurance-explaining capability is not built; the explainability view is deterministic.
+**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); implemented (final gap closure, 2026-12-07).** The dedicated capability `ASSURANCE_EXPLANATION` explains a finished run through the existing gateway, policy, budget, citation and trace machinery. Assurance is read only through a neutral read-only port (`platform.explain.ExplanationSource`, implemented by `assurance.app.RunExplanationSource`), so enrichment still has no dependency on assurance and assurance still has none on AI (ArchUnit, `AssuranceAiBoundaryIT`, `AssuranceExplanationIT`). Subject kind `ASSURANCE_RUN`; citations are alias kind `T` (one item of the run); migration V035. The AI actor remains denied every assurance action; the request is authorised against `assurance.run.read` for the requesting person. Deterministic explanation is unchanged and works with AI off.
 
 **Decision.** AI may produce **plain-language summaries and explanations** of a finished run or investigation through the existing `enrichment` gateway (ADR-020, ADR-022), on the deterministic stub unless a separate, recorded decision approves a live provider. Every statement cites finding or evidence identifiers or is labelled a hypothesis; the output is stored apart from results and is visibly marked AI-generated and advisory. AI cannot choose tests or inputs, set a verdict, or approve, reject or qualify; AI actors are denied every assurance write action. Provider failure leaves deterministic assurance unaffected. An architecture test asserts the assurance engine has no dependency on `enrichment`. Narrative-claim extraction (roadmap 3.4) remains deferred.
 
@@ -673,6 +673,6 @@ Status of acceptance is as in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md)
 | 029 | Programme phase naming AP-1 to AP-4 | **Accepted, in use**; basis: AP-2 brief |
 | 030 | Retrospective record of the 2026-11-18 product-evolution decisions | Implemented; recorded retrospectively |
 | 031 | Control families; second family User Access Recertification (D1, D6) | **Accepted (AP-3 approval 2026-12-07)**; M1 abstraction implemented |
-| 032 | Snapshot capability beside connector contract v1; Entra ID first (D2, D3, D7) | **Accepted**; not implemented (M5) |
-| 033 | Bounded AI assistance for assurance (D4) | **Accepted**; not implemented (M6) |
-| 034 | Staleness and human-started reassessment (D5) | **Accepted**; not implemented (M4) |
+| 032 | Snapshot capability beside connector contract v1; Entra ID first (D2, D3, D7) | **Accepted**; implemented against a stub; live directory PENDING EXTERNAL ACCESS |
+| 033 | Bounded AI assistance for assurance (D4) | **Accepted, implemented** (final gap closure; stub provider) |
+| 034 | Staleness and human-started reassessment (D5) | **Accepted, implemented** (M3) |

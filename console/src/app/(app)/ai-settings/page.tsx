@@ -8,7 +8,7 @@ import { fmtDate, fmtDateTime, label } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/hooks";
 import type { AiBudgetView, AiCatalogue, AiPolicyDocument, AiPolicyView } from "@/lib/types";
 
-const CAPABILITIES = ["CONSEQUENCE_ANALYSIS", "SIMILAR_CASES", "SCOPE_SUGGESTION", "DRAFT_NARRATIVE"] as const;
+const CAPABILITIES = ["CONSEQUENCE_ANALYSIS", "SIMILAR_CASES", "SCOPE_SUGGESTION", "DRAFT_NARRATIVE", "ASSURANCE_EXPLANATION"] as const;
 
 /**
  * The tenant's AI policy: the tenant kill switch, allowed providers, the model routed to for each

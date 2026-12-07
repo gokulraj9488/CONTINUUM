@@ -17,7 +17,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public final class AliasMap {
 
-  public static final Pattern ALIAS = Pattern.compile("^[NIARVOFEX][1-9][0-9]{0,3}$");
+  public static final Pattern ALIAS = Pattern.compile("^[NIARVOFEXT][1-9][0-9]{0,3}$");
 
   /**
    * What an alias resolves to. For a fact, {@code entityId} and {@code predicate} identify its

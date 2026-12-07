@@ -13,7 +13,9 @@ public enum AliasKind {
   O("OUTCOME"),
   F("FACT"),
   E("EVIDENCE"),
-  X("ENTITY");
+  X("ENTITY"),
+  /** An item of a finished assurance run (a test result, claim, finding, evidence reference). */
+  T("ASSURANCE_ITEM");
 
   private final String itemType;
 

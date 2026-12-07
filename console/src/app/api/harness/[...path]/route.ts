@@ -29,10 +29,13 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
   }
   const listing = method === "GET" && rel === "idp/accounts";
   const disabling = method === "POST" && /^idp\/accounts\/[a-z0-9-]+\/(disable|enable)$/.test(rel);
-  if (!listing && !disabling) {
+  // The guided tour's controlled organisational change: only in a self-service sandbox, where the
+  // backend publishes a revised synthetic HR export as the signed-in person.
+  const orgChange = sandbox && method === "POST" && rel === "org-change";
+  if (!listing && !disabling && !orgChange) {
     return problem(404, "HARNESS_PATH_NOT_ALLOWED", "Not available");
   }
-  if (disabling && request.headers.get("x-continuum-console") !== "1") {
+  if ((disabling || orgChange) && request.headers.get("x-continuum-console") !== "1") {
     return problem(403, "CSRF_HEADER_MISSING", "Missing console header");
   }
   try {

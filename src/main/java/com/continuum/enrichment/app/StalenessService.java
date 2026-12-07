@@ -65,9 +65,12 @@ public class StalenessService {
       if (latest > e.subjectVersion()) {
         reasons.add("FINDING_NEWER_VERSION");
       }
-    } else if (investigationChanged(ctx, e.subjectId(), packagedView)) {
+    } else if ("INVESTIGATION".equals(e.subjectKind())
+        && investigationChanged(ctx, e.subjectId(), packagedView)) {
       reasons.add("INVESTIGATION_CHANGED");
     }
+    // An assurance run never changes; whether it is still current is the run's own, separate
+    // currency (assurance staleness), shown beside the explanation, not folded into it.
     if (citedFactsSuperseded(ctx, e)) {
       reasons.add("CITED_FACT_SUPERSEDED");
     }

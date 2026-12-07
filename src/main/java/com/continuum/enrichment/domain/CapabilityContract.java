@@ -56,7 +56,24 @@ public enum CapabilityContract {
           "ACTION", EnumSet.of(AliasKind.A),
           "VERIFICATION", EnumSet.of(AliasKind.R, AliasKind.V),
           "OUTCOME", EnumSet.of(AliasKind.O, AliasKind.I),
-          "OPEN_POINT", EnumSet.allOf(AliasKind.class)));
+          "OPEN_POINT", EnumSet.allOf(AliasKind.class))),
+  /**
+   * An explanation of a finished assurance run: every statement cites items of that run (T). A
+   * claim restates a stored result; interpretation and suggestions are hypotheses, which is what
+   * keeps verified facts, AI interpretation and human action apart. At least one claim must be
+   * valid, so an explanation made only of guesses is rejected.
+   */
+  ASSURANCE_EXPLANATION(
+      AiCapability.ASSURANCE_EXPLANATION,
+      null,
+      true,
+      topics(
+          "VERDICT_BASIS", EnumSet.of(AliasKind.T),
+          "TEST_RESULT", EnumSet.of(AliasKind.T),
+          "EVIDENCE_SUPPORT", EnumSet.of(AliasKind.T),
+          "MISSING_EVIDENCE", EnumSet.of(AliasKind.T),
+          "REASSESSMENT_TRIGGER", EnumSet.of(AliasKind.T),
+          "NEXT_STEP", EnumSet.of(AliasKind.T)));
 
   public static final Set<String> SECTION_HEADINGS =
       Set.of("SUMMARY", "ACTIONS", "VERIFICATION", "OUTCOME");

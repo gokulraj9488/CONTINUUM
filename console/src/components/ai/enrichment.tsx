@@ -18,12 +18,13 @@ export const CAPABILITY_LABEL: Record<Capability, string> = {
   SIMILAR_CASES: "Similar earlier cases",
   SCOPE_SUGGESTION: "Scope suggestions",
   DRAFT_NARRATIVE: "Draft closing narrative",
+  ASSURANCE_EXPLANATION: "Explanation of an assurance result",
 };
 
 const RATINGS = ["USEFUL_CORRECT", "USEFUL_WITH_ERRORS", "CORRECT_NOT_USEFUL", "NOT_USEFUL_INCORRECT"] as const;
 
 /** Reads what the AI produced for a finding or investigation. */
-export function useEnrichments(subjectKind: "FINDING" | "INVESTIGATION", subjectId: string | null) {
+export function useEnrichments(subjectKind: "FINDING" | "INVESTIGATION" | "ASSURANCE_RUN", subjectId: string | null) {
   return useApi<EnrichmentList>(subjectId ? `/enrichment/enrichments?subjectKind=${subjectKind}&subjectId=${subjectId}` : null);
 }
 
@@ -158,6 +159,12 @@ export function Citation({ alias, resolved }: { alias: string; resolved: Record<
         <Link href={`/findings/${r.id}`} data-testid={`cite-${alias}`} className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[11px] text-indigo-800 ring-1 ring-indigo-200 ring-inset hover:underline">
           {alias} finding {shortId(r.id)}
         </Link>
+      );
+    case "ASSURANCE_ITEM":
+      return (
+        <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] text-emerald-900 ring-1 ring-emerald-200 ring-inset" title="An item of this assurance run" data-testid={`cite-${alias}`}>
+          {alias} {(r.ref ?? "").replace(/:[0-9a-f-]{36}$/, "")}
+        </span>
       );
     case "INVESTIGATION":
       return (

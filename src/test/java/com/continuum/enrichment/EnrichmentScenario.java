@@ -103,7 +103,12 @@ abstract class EnrichmentScenario extends IntegrationFlowTest {
     allowed.add("stub-b");
     ObjectNode routes = p.putObject("routes");
     for (String c :
-        List.of("CONSEQUENCE_ANALYSIS", "SIMILAR_CASES", "SCOPE_SUGGESTION", "DRAFT_NARRATIVE")) {
+        List.of(
+            "CONSEQUENCE_ANALYSIS",
+            "SIMILAR_CASES",
+            "SCOPE_SUGGESTION",
+            "DRAFT_NARRATIVE",
+            "ASSURANCE_EXPLANATION")) {
       ArrayNode r = routes.putArray(c);
       for (String key : route) {
         r.add(key);

@@ -227,10 +227,16 @@ public class InvokeHandler
     Instant subjectRecordedAt = request.requestedAt();
     if (pkg == null) {
       ContextPackager.Built built =
-          "INVESTIGATION".equals(request.subjectKind())
-              ? packager.buildForInvestigation(ctx, request.subjectId(), policy, now)
-              : packager.buildForFinding(
-                  ctx, capability, request.subjectId(), request.subjectVersion(), policy, now);
+          switch (request.subjectKind()) {
+            case "INVESTIGATION" ->
+                packager.buildForInvestigation(ctx, request.subjectId(), policy, now);
+            case "FINDING" ->
+                packager.buildForFinding(
+                    ctx, capability, request.subjectId(), request.subjectVersion(), policy, now);
+            default ->
+                packager.buildForExplainedSubject(
+                    ctx, request.subjectKind(), request.subjectId(), capability, policy, now);
+          };
       subjectRecordedAt = built.subjectRecordedAt();
       switch (built.status()) {
         case NO_CASES -> {
@@ -856,6 +862,9 @@ public class InvokeHandler
                 ObjectNode o = out.putObject(alias);
                 o.put("type", e.kind().itemType());
                 o.put("id", e.id().toString());
+                if (e.kind() == AliasKind.T) {
+                  o.put("ref", e.predicate());
+                }
                 if (e.kind() == AliasKind.F && e.entityId() != null) {
                   o.put("entityId", e.entityId().toString());
                   o.put("predicate", e.predicate());
