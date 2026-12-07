@@ -1969,6 +1969,51 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
           }
           return null;
         });
+    // ---- AP-3 live source: one tenant's directory, health and fetches are never another's.
+    c.put(
+        "PUT /api/v1/assurance/sources/entra-id",
+        () -> {
+          secretProvider.put("isolationentra", 1, "isolation-entra-secret".getBytes());
+          Map<String, Object> cfgA =
+              Map.of(
+                  "directoryId", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                  "clientId", "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+                  "secretRef", "isolationentra");
+          Map<String, Object> cfgB =
+              Map.of(
+                  "directoryId", "cccccccc-cccc-cccc-cccc-cccccccccccc",
+                  "clientId", "dddddddd-dddd-dddd-dddd-dddddddddddd",
+                  "secretRef", "isolationentra");
+          assertThat(api.put(aAdmin, as + "/sources/entra-id", cfgA).status()).isEqualTo(200);
+          assertThat(api.put(bAdmin, as + "/sources/entra-id", cfgB).status()).isEqualTo(200);
+          assertThat(api.get(aAnalyst, as + "/sources").body())
+              .contains("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+              .doesNotContain("cccccccc-cccc-cccc-cccc-cccccccccccc");
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/sources",
+        () -> {
+          assertThat(api.get(bAnalyst, as + "/sources").body())
+              .doesNotContain("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+          return null;
+        });
+    c.put(
+        "POST /api/v1/assurance/sources/entra-id/sync",
+        () -> {
+          // B has no configuration of its own to fetch with and never reaches A's.
+          Response r = api.post(bAnalyst, as + "/sources/entra-id/sync", Map.of());
+          assertThat(r.status()).isIn(200, 409);
+          assertThat(r.body()).doesNotContain("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+          return null;
+        });
+    c.put(
+        "GET /api/v1/assurance/sources/entra-id/fetches",
+        () -> {
+          assertThat(api.get(bAnalyst, as + "/sources/entra-id/fetches").body())
+              .doesNotContain("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+          return null;
+        });
     return c;
   }
 

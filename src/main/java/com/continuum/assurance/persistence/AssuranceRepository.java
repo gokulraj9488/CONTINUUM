@@ -1340,6 +1340,134 @@ public class AssuranceRepository {
         .list();
   }
 
+  // ---------------------------------------------------------- AP-3 M4: live snapshot sources
+
+  public record SourceConfigRow(
+      UUID configId,
+      String sourceKey,
+      String directoryId,
+      String clientId,
+      String secretRef,
+      UUID configuredBy,
+      Instant configuredAt) {}
+
+  public record FetchRow(
+      UUID fetchId,
+      String sourceKey,
+      String status,
+      String failureClass,
+      String message,
+      int pages,
+      int users,
+      int roles,
+      int attempts,
+      int invalidRecords,
+      int duplicates,
+      UUID snapshotId,
+      Instant startedAt,
+      Instant completedAt,
+      UUID requestedBy) {}
+
+  public void insertSourceConfig(SourceConfigRow c) {
+    jdbc.sql(
+            """
+            INSERT INTO assurance.snapshot_source_config (tenant_id, config_id, source_key, directory_id, client_id,
+                secret_ref, configured_by, configured_at)
+            VALUES (:t, :id, :key, :dir, :client, :ref, :by, :at)
+            """)
+        .param("t", tenant())
+        .param("id", c.configId())
+        .param("key", c.sourceKey())
+        .param("dir", c.directoryId())
+        .param("client", c.clientId())
+        .param("ref", c.secretRef())
+        .param("by", c.configuredBy())
+        .param("at", ts(c.configuredAt()))
+        .update();
+  }
+
+  public Optional<SourceConfigRow> latestSourceConfig(String sourceKey) {
+    return jdbc.sql(
+            """
+            SELECT config_id, source_key, directory_id, client_id, secret_ref, configured_by, configured_at
+              FROM assurance.snapshot_source_config WHERE tenant_id = :t AND source_key = :key
+             ORDER BY configured_at DESC, config_id LIMIT 1
+            """)
+        .param("t", tenant())
+        .param("key", sourceKey)
+        .query(
+            (rs, i) ->
+                new SourceConfigRow(
+                    uuid(rs, "config_id"),
+                    rs.getString("source_key"),
+                    rs.getString("directory_id"),
+                    rs.getString("client_id"),
+                    rs.getString("secret_ref"),
+                    uuid(rs, "configured_by"),
+                    instant(rs, "configured_at")))
+        .optional();
+  }
+
+  public void insertFetch(FetchRow f) {
+    jdbc.sql(
+            """
+            INSERT INTO assurance.snapshot_source_fetch (tenant_id, fetch_id, source_key, status, failure_class, message,
+                pages, users, roles, attempts, invalid_records, duplicates, snapshot_id, started_at, completed_at,
+                requested_by)
+            VALUES (:t, :id, :key, :status, :fc, :msg, :pages, :users, :roles, :attempts, :invalid, :dup, :snap,
+                :started, :completed, :by)
+            """)
+        .param("t", tenant())
+        .param("id", f.fetchId())
+        .param("key", f.sourceKey())
+        .param("status", f.status())
+        .param("fc", f.failureClass(), java.sql.Types.VARCHAR)
+        .param("msg", f.message())
+        .param("pages", f.pages())
+        .param("users", f.users())
+        .param("roles", f.roles())
+        .param("attempts", f.attempts())
+        .param("invalid", f.invalidRecords())
+        .param("dup", f.duplicates())
+        .param("snap", f.snapshotId(), java.sql.Types.OTHER)
+        .param("started", ts(f.startedAt()))
+        .param("completed", ts(f.completedAt()))
+        .param("by", f.requestedBy())
+        .update();
+  }
+
+  public List<FetchRow> recentFetches(String sourceKey, int limit) {
+    return jdbc.sql(
+            """
+            SELECT fetch_id, source_key, status, failure_class, message, pages, users, roles, attempts,
+                   invalid_records, duplicates, snapshot_id, started_at, completed_at, requested_by
+              FROM assurance.snapshot_source_fetch WHERE tenant_id = :t AND source_key = :key
+             ORDER BY completed_at DESC, fetch_id LIMIT :n
+            """)
+        .param("t", tenant())
+        .param("key", sourceKey)
+        .param("n", limit)
+        .query(
+            (rs, i) ->
+                new FetchRow(
+                    uuid(rs, "fetch_id"),
+                    rs.getString("source_key"),
+                    rs.getString("status"),
+                    rs.getString("failure_class"),
+                    rs.getString("message"),
+                    rs.getInt("pages"),
+                    rs.getInt("users"),
+                    rs.getInt("roles"),
+                    rs.getInt("attempts"),
+                    rs.getInt("invalid_records"),
+                    rs.getInt("duplicates"),
+                    rs.getObject("snapshot_id", UUID.class),
+                    instant(rs, "started_at"),
+                    instant(rs, "completed_at"),
+                    uuid(rs, "requested_by")))
+        .list();
+  }
+
   public List<ReviewRow> reviews(UUID run) {
     return jdbc.sql(
             REVIEW_SELECT + " WHERE tenant_id = :t AND run_id = :r ORDER BY reviewed_at, review_id")

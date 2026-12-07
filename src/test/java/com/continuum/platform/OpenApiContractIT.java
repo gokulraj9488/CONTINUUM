@@ -40,6 +40,35 @@ class OpenApiContractIT extends MemoryIntegrationTest {
 
   @LocalServerPort int port;
 
+  @org.springframework.beans.factory.annotation.Autowired
+  com.continuum.testsupport.TestSecretProvider testSecrets;
+
+  /**
+   * The in-process Entra stub the live-source operations are exercised against (synthetic only).
+   */
+  static final com.continuum.demo.EntraStubServer ENTRA_STUB =
+      com.continuum.demo.EntraStubServer.start(
+          "contract-test-entra-secret",
+          List.of(
+              new com.continuum.demo.EntraStubServer.StubUser(
+                  "00000000-0000-0000-0000-000000000001", "c1@synthetic.test", true, "E1")),
+          List.of(),
+          10);
+
+  @org.springframework.test.context.DynamicPropertySource
+  static void entra(org.springframework.test.context.DynamicPropertyRegistry r) {
+    r.add("continuum.assurance.entra.enabled", () -> "true");
+    r.add("continuum.assurance.entra.graph-base-url", ENTRA_STUB::baseUrl);
+    r.add("continuum.assurance.entra.login-base-url", ENTRA_STUB::baseUrl);
+    r.add("continuum.assurance.entra.max-attempts", () -> "2");
+    r.add("continuum.assurance.entra.base-backoff-millis", () -> "1");
+  }
+
+  @org.junit.jupiter.api.AfterAll
+  static void stopEntraStub() {
+    ENTRA_STUB.close();
+  }
+
   private TestApi api;
   private OpenApiInteractionValidator validator;
   private String specText;
@@ -1755,6 +1784,25 @@ class OpenApiContractIT extends MemoryIntegrationTest {
         analyst,
         null,
         200);
+
+    // AP-3 live source: Microsoft Entra ID (read-only) against the in-process stub
+    testSecrets.put("contractentra", 1, "contract-test-entra-secret".getBytes(u8));
+    String src = as + "/sources";
+    Map<String, Object> entraCfg =
+        Map.of(
+            "directoryId",
+            "11111111-1111-1111-1111-111111111111",
+            "clientId",
+            "22222222-2222-2222-2222-222222222222",
+            "secretRef",
+            "contractentra");
+    call("listSnapshotSources", "GET", src, analyst, null, 200);
+    call("configureEntraSource", "PUT", src + "/entra-id", admin, entraCfg, 200);
+    call("configureEntraSource", "PUT", src + "/entra-id", analyst, entraCfg, 403);
+    call("configureEntraSource", "PUT", src + "/entra-id", admin, Map.of(), 400);
+    Response synced = call("syncEntraSource", "POST", src + "/entra-id/sync", analyst, null, 200);
+    assertThat(synced.map().get("status")).isEqualTo("SUCCEEDED");
+    call("listEntraFetches", "GET", src + "/entra-id/fetches?limit=10", analyst, null, 200);
 
     // erasure (last: it removes the synthetic subjects used above)
     call(

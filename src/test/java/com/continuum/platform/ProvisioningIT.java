@@ -56,7 +56,7 @@ class ProvisioningIT extends MemoryIntegrationTest {
                 .param("t", t.id())
                 .query(Long.class)
                 .single())
-        .isEqualTo(279);
+        .isEqualTo(290);
   }
 
   @Test

@@ -283,13 +283,20 @@ class ArchitectureTest {
           .doNotHaveFullyQualifiedName("com.continuum.platform.ai.provider.ModelHttpClient")
           .and()
           .doNotHaveFullyQualifiedName("com.continuum.platform.identity.OidcService")
+          .and()
+          .doNotHaveFullyQualifiedName("com.continuum.assurance.source.EntraIdSnapshotSource")
+          .and()
+          .doNotHaveFullyQualifiedName("com.continuum.assurance.source.SnapshotSourceConfig")
           .should()
           .dependOnClassesThat()
           .resideInAPackage("java.net.http..")
           .because(
               "SSRF protection: webhook delivery (validated destinations), the model HTTP client (A6:"
-                  + " one configured host per provider, HTTPS, no redirects) and federated sign-in (issuers"
-                  + " configured by the operator only, HTTPS, no redirects) are the only outbound HTTP");
+                  + " one configured host per provider, HTTPS, no redirects), federated sign-in (issuers"
+                  + " configured by the operator only, HTTPS, no redirects) and the read-only Entra source"
+                  + " (AP-3 M4: endpoints are deployment configuration, never tenant input; HTTPS except"
+                  + " loopback; no redirects; paging links must stay on the configured host) are the only"
+                  + " outbound HTTP");
 
   @ArchTest
   static final ArchRule webhookDeliveryNeverFollowsAnythingButTheValidatedDestination =
