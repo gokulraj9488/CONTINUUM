@@ -176,3 +176,7 @@ CONTINUUM's own compliance programme is a credibility requirement for selling in
 | OQ-S2 | Should pooled-tier tenants have the option of customer-managed keys (BYOK)? | Dedicated tier only, initially. |
 | OQ-S3 | Which regions are offered at pilot? | Decide with design partners (ADR-013). |
 | OQ-S4 | Do we allow tenant-authored AI prompt templates? | No in Phases 2–5 and the post-build milestones; templates are product-managed. |
+
+## AP-3 addendum: control families, change intelligence, live source (2026-12-07)
+
+Entra source: secrets resolved only via SecretProvider by reference, never stored in the database or logged; endpoints are deployment configuration only; HTTPS (or loopback for the stub), no redirects, paging links must stay on the configured host; fail closed on any partial or invalid sync; tenant isolation by forced RLS on all new tables; new actions ASSURANCE_INVESTIGATION_LINK, ASSURANCE_SOURCE_MANAGE/SYNC/READ with explicit `ai_system` DENY rules (policy rules now 290). Reassessment differences hold tokens and ids only, so erasure of subjects remains complete. Not verified: behaviour against a real Entra directory.

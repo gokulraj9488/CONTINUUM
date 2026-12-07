@@ -116,9 +116,11 @@ test.describe.serial("recertification, investigation, staleness and reassessment
     await expect(page.getByTestId("stale-reasons")).toContainText(/snapshot/i);
     await expect(page.getByTestId("verdict")).toContainText("Not supported");
     await expect(page.getByTestId("reviews-table")).toContainText(/reject/i);
-    // The investigation says its conclusion may be stale and does not change it.
+    // The investigation shows the run as stale, and changes nothing. (Its conclusion is flagged as
+    // possibly stale only once it has one: this investigation is still open.)
     await page.goto(`/assurance/investigations/${investigationId}`);
-    await expect(page.getByTestId("possibly-stale")).toBeVisible();
+    await expect(page.getByTestId("investigation-runs")).toContainText(/stale/i);
+    await expect(page.getByTestId("possibly-stale")).toHaveCount(0);
   });
 
   test("a person starts the reassessment; history is preserved and differences recorded", async ({ page }) => {
@@ -126,6 +128,7 @@ test.describe.serial("recertification, investigation, staleness and reassessment
     await page.goto(`/assurance/runs/${runId}`);
     await page.getByTestId("reassess-reason").fill("HR corrected the leaver's end date");
     await page.getByTestId("reassess-run").click();
+    await expect(page).not.toHaveURL(new RegExp(runId));
     await expect(page).toHaveURL(/\/assurance\/runs\/[0-9a-f-]{36}/);
     const newRun = page.url().match(/runs\/([0-9a-f-]{36})/)![1];
     expect(newRun).not.toBe(runId);
@@ -141,10 +144,18 @@ test.describe.serial("recertification, investigation, staleness and reassessment
     await expect(page.getByTestId("reassessments-table")).toContainText("HR corrected");
   });
 
-  test("tenant restrictions: a person without assurance rights cannot reassess", async () => {
-    const r = await backend("viewer", "POST", `/api/v1/assurance/runs/${runId}/reassess`, { reason: "should be refused" });
-    expect([401, 403, 404]).toContain(r.status);
-    expect(persona("viewer")).toBeTruthy();
+  test("tenant restrictions: another tenant and a read-only role cannot see or reassess it", async () => {
+    // A person of another tenant cannot see the run at all.
+    const other = await backend("other", "GET", `/api/v1/assurance/runs/${runId}/staleness`);
+    expect(other.status).toBe(404);
+    const otherReassess = await backend("other", "POST", `/api/v1/assurance/runs/${runId}/reassess`, { reason: "cross-tenant attempt" });
+    expect(otherReassess.status).toBe(404);
+    // A role without the right to run assurance is refused, and nothing is created.
+    const before = await backend<unknown[]>("analyst", "GET", `/api/v1/assurance/runs/${runId}/reassessments`);
+    const refused = await backend("auditor", "POST", `/api/v1/assurance/runs/${runId}/reassess`, { reason: "should be refused" });
+    expect([401, 403]).toContain(refused.status);
+    const after = await backend<unknown[]>("analyst", "GET", `/api/v1/assurance/runs/${runId}/reassessments`);
+    expect(after.body).toHaveLength(before.body.length);
   });
 
   test("the live sources screen states the source's status and never shows a secret", async ({ page }) => {

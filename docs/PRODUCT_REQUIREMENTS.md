@@ -244,3 +244,12 @@ The signature use case is accepted when, using synthetic connectors in a single 
 | OQ-R2 | Which real connectors come first after synthetic ones? | Decided with design partners; architecture does not depend on this. |
 | OQ-R3 | Should CONTINUUM host a customer's full control library if they have no GRC tool? | No (NG-01), pending OQ-V2. |
 | OQ-R4 | Is conversational query over memory in scope for the pilot? | Not in pilot; read-model API only. |
+
+## AP-3 addendum: control families, change intelligence, live source (2026-12-07)
+
+- **AP3-R1** A second control family (user access recertification) with tests AR-01..07 and a reviewer-decision snapshot kind.
+- **AP3-R2** Persistent investigation reusing the investigation module, with finding links, provenance and human ownership.
+- **AP3-R3** Deterministic staleness with stated reasons; STALE, INCONCLUSIVE and UNSUPPORTED are distinct; staleness never changes a verdict or signed decision.
+- **AP3-R4** Human-started reassessment that records differences and preserves history.
+- **AP3-R5** Entra ID read-only source: pagination, rate limits, auth and expired credentials, retry/backoff; a partial sync is never a clean population; least privilege; no secrets in logs.
+- **AP3-R6** AI explanation cannot influence a verdict (not fully delivered: see AP_3_DEMO_READINESS.md, known limitations).

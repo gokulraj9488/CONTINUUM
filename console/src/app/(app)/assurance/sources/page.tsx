@@ -27,7 +27,7 @@ export default function SourcesPage() {
           <div className="space-y-3 px-5 py-4" data-testid="entra-status">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={entra?.configuration ? "green" : "slate"}>{entra?.configuration ? "configured" : "not configured"}</Badge>
-              {entra && <Badge tone={entra.health === "HEALTHY" ? "green" : "amber"} data-testid="source-health">{entra.health.toLowerCase().replace(/_/g, " ")}</Badge>}
+              {entra && <Badge tone={entra.health === "HEALTHY" ? "green" : "amber"} testId="source-health">{entra.health.toLowerCase().replace(/_/g, " ")}</Badge>}
               {entra && !entra.enabledByDeployment && <Badge tone="slate">disabled by this deployment</Badge>}
             </div>
             {entra?.note && <p className="text-xs text-slate-500">{entra.note}</p>}

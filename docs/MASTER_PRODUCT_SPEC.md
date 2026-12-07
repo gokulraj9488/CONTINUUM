@@ -261,3 +261,8 @@ The product now contains an independent assurance engine for **privileged access
 - **Human review:** ACCEPT, REJECT or QUALIFY, separate from the verdict; the submitter cannot review.
 - **Replay:** pinned to the test versions used; reports EQUIVALENT, DIFFERENT or UNAVAILABLE (a purged item or missing test version is detected, not ignored).
 - **Out of scope:** other control families, live connectors, AI assistance, staleness-triggered re-runs. (Pseudonymisation of derived results and personal-data erasure are in scope and implemented: V030, `docs/AP_2_SECURITY_REVIEW.md` §2.)
+
+## AP-3 addendum: control families, change intelligence, live source (2026-12-07)
+
+**Second control family.** Besides privileged access review, CONTINUUM tests **user access recertification** (AR-01..AR-07) from HR, identity and reviewer-decision snapshots, with the same verdicts, review, signing, replay and erasure.
+**Investigation of findings.** A person opens a persistent investigation from a finding; findings link append-only; an explainability view assembles why it was opened, what changed and the human decisions. **Change intelligence.** A run is reported stale (newer snapshot, changed evidence, newer test version, org change) at read time; a person may start a reassessment, which creates a new run and records differences and never alters history or a signed decision. **Live source.** A read-only Microsoft Entra ID source delivers a complete population through the existing import path; a partial sync never becomes evidence (manual sync only). **AI** stays bounded: it cannot reach assurance results or verdicts.

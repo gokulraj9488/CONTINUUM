@@ -551,3 +551,7 @@ An `ASSESSMENT_VERSION` also supersedes its predecessor (`version n+1` reference
 | Deletion record | Proof that content was purged (existence record: no content, no personal data) | Append-only |
 
 Verdict decision table (first match wins): confirmed discrepancy or control failure -> UNSUPPORTED; any inconclusive test or indeterminate claim -> INCONCLUSIVE; any other finding -> QUALIFIED; otherwise SUPPORTED.
+
+## AP-3 addendum: control families, change intelligence, live source (2026-12-07)
+
+New concepts: `ControlFamily` (closed set PRIVILEGED_ACCESS_REVIEW, USER_ACCESS_RECERTIFICATION); snapshot kind REVIEW_DECISION and table `review_decision_record` (V032); `assurance_run.decision_snapshot_id`; run evidence status baselines and assurance-to-investigation links (V033); reassessment record holding tokens and ids only (V033); snapshot source configuration and fetch log (V034). Currency (CURRENT/STALE/INCONCLUSIVE/UNSUPPORTED), verdict and `reassessable` are three separate things; staleness is computed at read time and never stored.

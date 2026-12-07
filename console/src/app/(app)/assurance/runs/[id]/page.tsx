@@ -315,7 +315,7 @@ function ChangePanel({ runId, onDone }: { runId: string; onDone: () => void }) {
         {cur.error ? <ErrorPanel error={cur.error} onRetry={cur.reload} /> : !c ? <Loading rows={2} /> : (
           <>
             <div className="flex flex-wrap items-center gap-3">
-              <Badge tone={c.state === "CURRENT" ? "green" : c.state === "STALE" ? "amber" : "slate"} data-testid="currency-state">{c.state.toLowerCase().replace(/_/g, " ")}</Badge>
+              <Badge tone={c.state === "CURRENT" ? "green" : c.state === "STALE" ? "amber" : "slate"} testId="currency-state">{c.state.toLowerCase().replace(/_/g, " ")}</Badge>
               <span className="text-xs text-slate-500">Verdict at the time: {c.verdict.toLowerCase()}</span>
             </div>
             {c.reasons.length > 0 && (

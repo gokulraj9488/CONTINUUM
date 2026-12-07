@@ -266,3 +266,7 @@ Every phase and post-build milestone exit requires:
 - AI (Phase 5) is deliberately last among the pillars so that the deterministic path is proven and AI's contribution can be measured against it rather than assumed.
 - Real connectors (Post-build Milestone 1) follow a connector contract frozen at the Phase 3 exit and validated by synthetic connectors, to avoid shaping the core around one vendor's quirks.
 - The two post-build milestones follow the five-phase build. They are the next stage after the complete synthetic demonstration, not prerequisites for it.
+
+## AP-3 addendum: control families, change intelligence, live source (2026-12-07)
+
+AP-3 status: M1 families, M2 recertification, M3 investigation and change intelligence, M4 Entra read-only source are implemented and locally verified (see AP_3_TEST_RESULTS.md). Not done: scheduled sync, a dedicated assurance-explaining AI capability, a real-directory manual check, verified CI. AP-4 has not been started.

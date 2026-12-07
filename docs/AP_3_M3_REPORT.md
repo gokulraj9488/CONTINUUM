@@ -2,7 +2,7 @@
 
 Status: backend complete and verified with focused tests; console, Playwright and the AI explanation are still open.
 
-## Investigation (ADR-033)
+## Investigation (ADR-031, decision D6)
 - No parallel lifecycle: `InvestigationService.openFromSourceWithinCommand` opens a normal investigation (same states, versions, owner, events, outcomes) with provenance on its CREATED event; `noteSourceEventWithinCommand` records later links on its timeline.
 - `assurance.finding_investigation_link` (V033, append-only, forced RLS) links a finding `(run, findingNo)` to an investigation. A finding belongs to one investigation (asking again returns it); an investigation may hold many findings, from several runs.
 - Endpoints: `POST /runs/{id}/findings/{n}/investigation`, `POST /investigations/{id}/findings`, `GET /investigations/{id}/explanation`.

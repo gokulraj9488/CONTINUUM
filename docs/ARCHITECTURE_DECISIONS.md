@@ -590,7 +590,7 @@ Status of acceptance is as in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md)
 
 ## ADR-031: Control families (AP-3 decisions D1 and D6, with the family abstraction of M1)
 
-**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07).** M1 (the family abstraction) is implemented; the second family is M2.
+**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07).** Implemented: M1 (family abstraction), M2 (user access recertification) and M3 (assurance-to-investigation link, D6).
 
 **Numbering note.** The AP-3 design report proposed ADR-030 to 033. ADR-030 already exists (retrospective record, 2026-11-18), so the AP-3 decisions are recorded as **ADR-031 to ADR-034**. Nothing existing was renumbered.
 
@@ -608,7 +608,7 @@ Status of acceptance is as in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md)
 
 ## ADR-032: Live connectors deliver snapshots through a new capability; Microsoft Entra ID first (AP-3 decisions D2 and D3)
 
-**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); not yet implemented (M5).**
+**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); implemented in M4 (Entra ID read-only snapshot source, manual sync; the scheduler is not built and a real-directory manual check has not been done).**
 
 **Decision.**
 1. **D3:** a new `SnapshotSource` interface sits **beside** connector contract v1. Contract v1 (frozen, tag `connector-contract-v1`) is not edited; existing connectors and consumers are untouched. A snapshot source returns a complete population or fails; it never returns a partial one.
@@ -621,13 +621,13 @@ Status of acceptance is as in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md)
 
 ## ADR-033: Bounded AI assistance for assurance (AP-3 decision D4)
 
-**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); not yet implemented (M6).**
+**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); partly implemented.** Existing DRAFT_NARRATIVE enrichment works on source-opened investigations and is structurally isolated from assurance (ArchUnit `enrichmentHasNoPathToAssurance`, `AssuranceAiBoundaryIT`). A dedicated assurance-explaining capability is not built; the explainability view is deterministic.
 
 **Decision.** AI may produce **plain-language summaries and explanations** of a finished run or investigation through the existing `enrichment` gateway (ADR-020, ADR-022), on the deterministic stub unless a separate, recorded decision approves a live provider. Every statement cites finding or evidence identifiers or is labelled a hypothesis; the output is stored apart from results and is visibly marked AI-generated and advisory. AI cannot choose tests or inputs, set a verdict, or approve, reject or qualify; AI actors are denied every assurance write action. Provider failure leaves deterministic assurance unaffected. An architecture test asserts the assurance engine has no dependency on `enrichment`. Narrative-claim extraction (roadmap 3.4) remains deferred.
 
 ## ADR-034: Staleness and human-started reassessment (AP-3 decision D5)
 
-**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); not yet implemented (M4).**
+**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); implemented in M3 (read-time staleness, human-started reassessment recording differences, V033).**
 
 **Decision.** A run records the inputs it depended on. It is reported **stale**, never silently current, when: a newer snapshot of the same kind and source exists; the status of evidence it used changed; a newer version of a test it used exists; or a relevant organisational change occurred after its as-of time. **Stale, inconclusive and unsupported are different states** and are shown separately. Reassessment is **started by a person** in AP-3; it creates a **new run** and records the exact differences (inputs, test versions, verdict, findings added and removed). The original run, its signed review and the evidence provenance are never modified or replaced. A linked investigation's conclusion is flagged through the existing flagged-conclusion mechanism, preserving the earlier closure. An AI explanation never overrides a deterministic result.
 

@@ -26,7 +26,7 @@ export default function AssuranceInvestigationPage() {
         <div className="space-y-3 px-5 py-4">
           <div className="flex gap-2">
             <Badge tone="slate">{e.state.toLowerCase()}</Badge>
-            {e.conclusionPossiblyStale && <Badge tone="amber" data-testid="possibly-stale">conclusion possibly stale</Badge>}
+            {e.conclusionPossiblyStale && <Badge tone="amber" testId="possibly-stale">conclusion possibly stale</Badge>}
           </div>
           <ul className="list-disc pl-5 text-sm text-slate-800" data-testid="narrative">{e.narrative.map((n, i) => <li key={i}>{n}</li>)}</ul>
           <p className="text-xs text-slate-500">{e.note}</p>
