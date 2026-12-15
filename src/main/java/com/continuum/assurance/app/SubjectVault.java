@@ -116,6 +116,7 @@ public class SubjectVault {
     byte[] sealed =
         box.seal(
             properties.evidenceKeyRef(),
+            tenant,
             identifier.getBytes(StandardCharsets.UTF_8),
             aad(tenant, token));
     if (repository.vaultInsert(token, currentLookup, sealed, clock.instant())) {
@@ -138,7 +139,8 @@ public class SubjectVault {
     requireKey();
     for (VaultRow r : repository.vaultByTokens(tokens)) {
       try {
-        byte[] plain = box.open(properties.evidenceKeyRef(), r.sealed(), aad(tenant, r.token()));
+        byte[] plain =
+            box.open(properties.evidenceKeyRef(), tenant, r.sealed(), aad(tenant, r.token()));
         out.put(r.token(), new String(plain, StandardCharsets.UTF_8));
       } catch (RuntimeException e) {
         // An entry that cannot be opened is treated as erased: never show a wrong identifier.
@@ -204,7 +206,7 @@ public class SubjectVault {
   }
 
   /** Reveals tokens in any of the given texts using a single vault lookup. */
-  public final class Revealer {
+  public static final class Revealer {
     private final Map<String, String> known;
 
     private Revealer(Map<String, String> known) {
