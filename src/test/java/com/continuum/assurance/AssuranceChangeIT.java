@@ -298,6 +298,25 @@ class AssuranceChangeIT extends IntegrationFlowTest {
     assertThat(((Map<?, ?>) diff.get("findings")).get("removed").toString())
         .contains("MISSING_DECISION");
     assertThat(((Map<?, ?>) diff.get("verdict")).get("from")).isEqualTo("UNSUPPORTED");
+    // Subjects are stored as vault tokens but shown to the reader as identifiers, as runs show
+    // them (a raw "~S:...~" token once reached the comparison panel).
+    assertThat(re.body()).doesNotContain("~S:");
+    assertThat(
+            ((List<?>) ((Map<?, ?>) diff.get("findings")).get("removed"))
+                .stream().map(f -> String.valueOf(((Map<?, ?>) f).get("subject"))).toList())
+        .isNotEmpty()
+        .allSatisfy(s -> assertThat(s).isNotBlank().doesNotContain("~S:"));
+    assertThat(api().get(w.analyst(), base + "/reassessments").body()).doesNotContain("~S:");
+    // ...while the stored record still holds tokens only, so an erasure keeps working.
+    assertThat(
+            superuser()
+                .sql(
+                    "SELECT differences::text FROM assurance.run_reassessment"
+                        + " WHERE new_run_id = CAST(:r AS uuid)")
+                .param("r", newRunId)
+                .query(String.class)
+                .single())
+        .contains("~S:");
 
     // The original run, its verdict and the signed human decision are exactly as they were.
     Response original = api().get(w.analyst(), base);

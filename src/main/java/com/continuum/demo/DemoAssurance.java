@@ -85,25 +85,7 @@ public class DemoAssurance {
             signoff.getBytes(StandardCharsets.UTF_8)));
 
     StringBuilder hr = hrCsv(accounts, hired, left, false, now);
-    StringBuilder idp =
-        new StringBuilder(
-            "provider,account_id,employee_ref,account_status,privileged,role,source_record_id\n");
-    for (Account a : accounts) {
-      idp.append(PROVIDER)
-          .append(',')
-          .append(a.login())
-          .append(',')
-          .append(a.employeeId())
-          .append(',')
-          .append(disabledRefs.contains(a.ref()) ? "DISABLED" : "ENABLED")
-          .append(',')
-          .append(a.privileged())
-          .append(',')
-          .append(a.privileged() ? "Administrator" : "User")
-          .append(',')
-          .append(a.ref())
-          .append('\n');
-    }
+    StringBuilder idp = idpCsv(accounts, disabledRefs);
     UUID hrSnapshot =
         snapshot(analyst, "HR", "hris-export-" + SOURCE_REF, "synthetic-hris", hr, now);
     UUID idSnapshot =
@@ -254,6 +236,49 @@ public class DemoAssurance {
         now);
   }
 
+  /** The identity export: one row per account, with the accounts named in disabledRefs disabled. */
+  private static StringBuilder idpCsv(List<Account> accounts, List<String> disabledRefs) {
+    StringBuilder idp =
+        new StringBuilder(
+            "provider,account_id,employee_ref,account_status,privileged,role,source_record_id\n");
+    for (Account a : accounts) {
+      idp.append(PROVIDER)
+          .append(',')
+          .append(a.login())
+          .append(',')
+          .append(a.employeeId())
+          .append(',')
+          .append(disabledRefs.contains(a.ref()) ? "DISABLED" : "ENABLED")
+          .append(',')
+          .append(a.privileged())
+          .append(',')
+          .append(a.privileged() ? "Administrator" : "User")
+          .append(',')
+          .append(a.ref())
+          .append('\n');
+    }
+    return idp;
+  }
+
+  /**
+   * A revised identity export in which the leaver's privileged account has been disabled by the
+   * administrator (Dana's and Kim's were already). It is imported through the same service as any
+   * export under the SAME logical reference as the original, so it becomes a new, separate version
+   * of that evidence: the original export, its hash and every earlier run stay exactly as they
+   * were, and only a person-started reassessment uses the new version.
+   */
+  public UUID publishIdentityChange(CommandContext analyst, List<Account> accounts, Instant now) {
+    List<String> disabled = new java.util.ArrayList<>(List.of("acct-dana", "acct-kim"));
+    accounts.stream().filter(Account::privileged).forEach(a -> disabled.add(a.ref()));
+    return snapshot(
+        analyst,
+        "IDENTITY",
+        "idp-export-" + SOURCE_REF,
+        "synthetic-idp",
+        idpCsv(accounts, disabled),
+        now);
+  }
+
   private static StringBuilder hrCsv(
       List<Account> accounts, Instant hired, Instant left, boolean robinLeft, Instant now) {
     StringBuilder hr =
@@ -267,7 +292,7 @@ public class DemoAssurance {
           .append(',')
           .append(date(hired))
           .append(',')
-          .append(stillEmployed ? "" : date(robin ? now.minusSeconds(86400) : left))
+          .append(stillEmployed ? "" : date(endDate(a, now, left)))
           .append(",HR-")
           .append(a.employeeId())
           .append('\n');
@@ -276,9 +301,26 @@ public class DemoAssurance {
   }
 
   /**
-   * The reviewer decisions of the fictional Q4 campaign, with deliberate defects: leavers were
-   * certified, a revocation was never carried out, a reviewer reviewed their own access and one
-   * account was never reviewed. Robin Chen (E2005) is the reviewer.
+   * When each leaver left. Morgan Ellis left BEFORE the Q4 campaign's decisions were made (they are
+   * dated 15 days ago), so certifying Morgan's access is a certified-leaver defect that AR-06 must
+   * find. Alex Rivera left three days ago, after the decisions, so Alex's certification was
+   * legitimate when it was made (AR-06 correctly does not fire for Alex; the privileged access
+   * review finds Alex's still-enabled account instead).
+   */
+  static Instant endDate(Account a, Instant now, Instant left) {
+    if (a.person().startsWith("Robin")) {
+      return now.minusSeconds(86400);
+    }
+    if (a.person().startsWith("Morgan")) {
+      return now.minusSeconds(20L * 86400);
+    }
+    return left;
+  }
+
+  /**
+   * The reviewer decisions of the fictional Q4 campaign, with deliberate defects: a leaver (Morgan
+   * Ellis) was certified, a revocation was never carried out, a reviewer reviewed their own access
+   * and one account was never reviewed. Robin Chen (E2005) is the reviewer.
    */
   private static StringBuilder decisions(Instant now) {
     String at = now.minusSeconds(15L * 86400).toString();

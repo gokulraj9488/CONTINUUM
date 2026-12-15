@@ -29,7 +29,8 @@ import tools.jackson.databind.JsonNode;
  * <p>The rules as implemented: SEC-50 is a floor under every rule (a claimant never verifies their
  * own action, whatever roles they hold); SOURCE_NOT_CLAIMANT also refuses an attestation that cites
  * evidence registered by a claimant; SOURCE_IS_SYSTEM_OF_RECORD accepts only connector read-back;
- * NONE (low-impact actions only) adds nothing above the floor; TWO_PERSON is not available.
+ * NONE (low-impact actions only) adds nothing above the floor; TWO_PERSON (attestations only) needs
+ * a VERIFIED attestation from two different people who are not claimants.
  */
 class VerificationIndependenceIT extends InvestigationScenario {
 
@@ -230,7 +231,89 @@ class VerificationIndependenceIT extends InvestigationScenario {
     ActionView medium = requestAction(w, id, "MEDIUM");
     assertThatThrownBy(() -> attestation(w, id, medium.actionId(), "NONE"))
         .isInstanceOf(ValidationException.class);
-    assertThatThrownBy(() -> attestation(w, id, null, "TWO_PERSON"))
-        .isInstanceOf(ValidationException.class);
+  }
+
+  /**
+   * FR-I-06 two-person rule: a VERIFIED attestation counts only when a second, different person
+   * also attests VERIFIED. The first is recorded as INCONCLUSIVE (awaiting the second person) and
+   * changes nothing; the first person cannot be the second; a read-back cannot use the rule.
+   */
+  @Test
+  void underTheTwoPersonRuleASecondDifferentPersonMustAlsoAttest() {
+    World w = seed();
+    UUID id = investigating(w).investigationId();
+    ActionView medium = requestAction(w, id, "MEDIUM");
+
+    assertThatThrownBy(() -> readbackRequirementWithRule(w, id, medium.actionId(), "TWO_PERSON"))
+        .isInstanceOf(ValidationException.class)
+        .satisfies(
+            e ->
+                assertThat(((ValidationException) e).code())
+                    .isEqualTo("INDEPENDENCE_RULE_INCOMPATIBLE"));
+
+    RequirementView twoPerson = attestation(w, id, medium.actionId(), "TWO_PERSON");
+    assertThat(twoPerson.independenceRule()).isEqualTo("TWO_PERSON");
+    UUID claimantEvidence = evidenceBy(w.iamAdmin(), "claimant-note");
+    UUID first = evidenceBy(w.verifier(), "first-check");
+    claim(w, medium.actionId());
+
+    // the claimant's own evidence is refused, as under SOURCE_NOT_CLAIMANT
+    assertThatThrownBy(
+            () ->
+                verification.attest(
+                    w.verifier(),
+                    twoPerson.requirementId(),
+                    new AttestCommand("VERIFIED", "Seen", List.of(claimantEvidence))))
+        .isInstanceOf(AuthorisationDeniedException.class);
+
+    RequirementView afterFirst =
+        verification.attest(
+            w.verifier(),
+            twoPerson.requirementId(),
+            new AttestCommand("VERIFIED", "I checked it", List.of(first)));
+    assertThat(afterFirst.latestResult()).isEqualTo("INCONCLUSIVE");
+    assertThat(afterFirst.attempts()).isEqualTo(1);
+    assertThat(investigations.get(w.analyst(), id, null).state())
+        .isEqualTo("AWAITING_VERIFICATION");
+
+    // the same person again is not a second person
+    assertThatThrownBy(
+            () ->
+                verification.attest(
+                    w.verifier(),
+                    twoPerson.requirementId(),
+                    new AttestCommand("VERIFIED", "Again", List.of(first))))
+        .isInstanceOf(AuthorisationDeniedException.class)
+        .satisfies(
+            e -> assertThat(((AuthorisationDeniedException) e).reason()).contains("two-person"));
+    assertThat(requirement(w, id).attempts()).isEqualTo(1);
+
+    CommandContext secondVerifier = humanWithRole(w.tenant(), "verifier-2", "verifier");
+    UUID second = evidenceBy(secondVerifier, "second-check");
+    RequirementView done =
+        verification.attest(
+            secondVerifier,
+            twoPerson.requirementId(),
+            new AttestCommand("VERIFIED", "I checked it too", List.of(second)));
+    assertThat(done.latestResult()).isEqualTo("VERIFIED");
+    assertThat(done.attempts()).isEqualTo(2);
+    assertThat(investigations.get(w.analyst(), id, null).state()).isEqualTo("VERIFIED");
+  }
+
+  @Test
+  void underTheTwoPersonRuleOneFailedAttestationCountsAtOnce() {
+    World w = seed();
+    UUID id = investigating(w).investigationId();
+    ActionView medium = requestAction(w, id, "MEDIUM");
+    RequirementView twoPerson = attestation(w, id, medium.actionId(), "TWO_PERSON");
+    UUID seen = evidenceBy(w.verifier(), "still-enabled");
+    claim(w, medium.actionId());
+    RequirementView failed =
+        verification.attest(
+            w.verifier(),
+            twoPerson.requirementId(),
+            new AttestCommand("FAILED", "Still enabled", List.of(seen)));
+    assertThat(failed.latestResult()).isEqualTo("FAILED");
+    assertThat(investigations.get(w.analyst(), id, null).state()).isEqualTo("AWAITING_ACTION");
   }
 }

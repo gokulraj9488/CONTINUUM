@@ -79,8 +79,9 @@ public class InvestigationController {
   @Operation(
       operationId = "createInvestigation",
       summary =
-          "Create an investigation from a finding. A finding belongs to at most one investigation:"
-              + " asking again returns the existing one (200) and creates nothing",
+          "Create an investigation from a finding, or manually without one (then a title is"
+              + " required). A finding belongs to at most one investigation: asking again returns"
+              + " the existing one (200) and creates nothing",
       responses = {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "201",
@@ -141,6 +142,23 @@ public class InvestigationController {
   public InvestigationView details(
       CommandContext ctx, @PathVariable UUID id, @RequestBody DetailsCommand body) {
     return investigations.updateDetails(ctx, id, body);
+  }
+
+  /**
+   * Body of a finding link. Named distinctly: the assurance API has its own link request, and two
+   * schemas with one name would overwrite each other in the published document.
+   */
+  public record InvestigationFindingLink(UUID findingId) {}
+
+  @PostMapping("/{id}/findings")
+  @Operation(
+      operationId = "linkInvestigationFinding",
+      summary =
+          "Link a further finding to an open investigation (a finding belongs to at most one"
+              + " investigation; linking it again changes nothing)")
+  public InvestigationView linkFinding(
+      CommandContext ctx, @PathVariable UUID id, @RequestBody InvestigationFindingLink body) {
+    return investigations.linkFinding(ctx, id, body == null ? null : body.findingId());
   }
 
   @PostMapping("/{id}/start")
@@ -285,6 +303,15 @@ public class InvestigationController {
       summary = "The full evidentiary record as JSON, with every evidence hash and a content hash")
   public JsonNode export(CommandContext ctx, @PathVariable UUID id) {
     return exports.export(ctx, id);
+  }
+
+  @GetMapping("/{id}/export/pdf")
+  @Operation(
+      operationId = "exportInvestigationPdf",
+      summary =
+          "The same evidentiary record rendered as a PDF (base64, with its SHA-256); the PDF states the record's content hash and the JSON export stays authoritative")
+  public InvestigationExportService.PdfExport exportPdf(CommandContext ctx, @PathVariable UUID id) {
+    return exports.exportPdf(ctx, id);
   }
 
   @GetMapping("/notifications")

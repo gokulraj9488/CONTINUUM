@@ -139,6 +139,11 @@ abstract class InvestigationScenario extends IntegrationFlowTest {
 
   /** A read-back requirement: the account must be disabled, per the identity provider. */
   protected RequirementView readbackRequirement(World w, UUID investigationId, UUID actionId) {
+    return readbackRequirementWithRule(w, investigationId, actionId, "SOURCE_NOT_CLAIMANT");
+  }
+
+  protected RequirementView readbackRequirementWithRule(
+      World w, UUID investigationId, UUID actionId, String independenceRule) {
     JsonNode predicate =
         JSON.valueToTree(
             Map.of(
@@ -158,7 +163,7 @@ abstract class InvestigationScenario extends IntegrationFlowTest {
         w.analyst(),
         investigationId,
         new VerificationService.DefineCommand(
-            actionId, predicate, "CONNECTOR_READBACK", "SOURCE_NOT_CLAIMANT", null, null, true));
+            actionId, predicate, "CONNECTOR_READBACK", independenceRule, null, null, true));
   }
 
   protected ActionView requestAction(World w, UUID investigationId, String impact) {

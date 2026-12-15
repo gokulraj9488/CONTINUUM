@@ -197,6 +197,7 @@ public class DemoScenario {
             "SIMILAR_CASES",
             "SCOPE_SUGGESTION",
             "DRAFT_NARRATIVE",
+            "DRAFT_ACTIONS",
             "ASSURANCE_EXPLANATION")) {
       var r = routes.putArray(c).add("stub-a");
       if (second) {
@@ -647,6 +648,22 @@ public class DemoScenario {
         "change",
         "HR now reports Robin Chen (E2005) as having left; every earlier assurance run is now"
             + " stale because newer HR data exists.");
+  }
+
+  /**
+   * The administrator has disabled the leaver's privileged account and the identity export is
+   * republished. Imported by the caller through the real import service as a new version of the
+   * identity evidence; nothing recorded so far changes.
+   */
+  public Map<String, Object> publishIdentityChange(Seeded s, CommandContext caller) {
+    UUID snapshot = assurance.publishIdentityChange(caller, s.accounts(), TimeSupport.now(clock));
+    return Map.of(
+        "snapshotId",
+        snapshot,
+        "change",
+        "The identity export now reports Alex Rivera's privileged account (arivera) as disabled."
+            + " It is a new version of the identity evidence; earlier runs are stale until a person"
+            + " reassesses them.");
   }
 
   /** Accounts as the synthetic provider reports them now. */

@@ -617,6 +617,117 @@ class InvestigationControlsIT extends InvestigationScenario {
         .contains("OUTCOME_RECORDED", "REOPENED_BY_PERSON");
   }
 
+  /**
+   * FR-I-09: duplicate, superseded and not-applicable closures, through the service (not only the
+   * state machine). Each needs the investigating state, no open actions and a reason; duplicate and
+   * superseded also need a reference to an investigation that exists. The reference is kept.
+   */
+  @Test
+  void duplicateSupersededAndNotApplicableClosuresKeepTheirReasonAndReference() {
+    World w = seed();
+    UUID primary = investigating(w).investigationId();
+    UUID duplicate = manual(w, "Same leaver, reported again");
+    UUID superseded = manual(w, "Earlier review of the same access");
+    UUID notApplicable = manual(w, "Contractor account outside scope");
+
+    // not yet investigating
+    assertThatThrownBy(
+            () ->
+                outcomes.close(
+                    w.analyst(), duplicate, new CloseCommand("DUPLICATE", "Same", primary)))
+        .isInstanceOf(ConflictException.class)
+        .extracting(e -> ((ConflictException) e).code())
+        .isEqualTo("CLOSURE_REQUIRES_INVESTIGATING_STATE");
+    investigations.start(w.analyst(), duplicate);
+    investigations.start(w.analyst(), superseded);
+    investigations.start(w.analyst(), notApplicable);
+
+    // the reference must be an investigation that exists in the tenant
+    assertThatThrownBy(
+            () ->
+                outcomes.close(
+                    w.analyst(),
+                    duplicate,
+                    new CloseCommand("DUPLICATE", "Same", UUID.randomUUID())))
+        .isInstanceOf(ValidationException.class)
+        .extracting(e -> ((ValidationException) e).code())
+        .isEqualTo("REFERENCE_UNKNOWN");
+    assertThatThrownBy(
+            () ->
+                outcomes.close(
+                    w.analyst(), superseded, new CloseCommand("SUPERSEDED", "Replaced", null)))
+        .isInstanceOf(ConflictException.class)
+        .extracting(e -> ((ConflictException) e).code())
+        .isEqualTo("CLOSURE_REQUIRES_REFERENCE");
+    // a person with no close permission cannot record any of them
+    assertThatThrownBy(
+            () ->
+                outcomes.close(
+                    w.auditor(), notApplicable, new CloseCommand("NOT_APPLICABLE", "No", null)))
+        .isInstanceOf(AuthorisationDeniedException.class);
+    // requesting an action moves the investigation on; it can no longer close this way
+    requestAction(w, notApplicable, "LOW");
+    assertThat(investigations.get(w.analyst(), notApplicable, null).state())
+        .isNotEqualTo("INVESTIGATING");
+    assertThatThrownBy(
+            () ->
+                outcomes.close(
+                    w.analyst(),
+                    notApplicable,
+                    new CloseCommand("NOT_APPLICABLE", "Out of scope", null)))
+        .isInstanceOf(ConflictException.class)
+        .extracting(e -> ((ConflictException) e).code())
+        .isEqualTo("CLOSURE_REQUIRES_INVESTIGATING_STATE");
+
+    InvestigationView dup =
+        outcomes.close(
+            w.analyst(),
+            duplicate,
+            new CloseCommand("DUPLICATE", "The same leaver as the primary", primary));
+    assertThat(dup.state()).isEqualTo("CLOSED");
+    assertThat(dup.outcome()).isEqualTo("DUPLICATE");
+    assertThat(dup.outcomes()).hasSize(1);
+    assertThat(dup.outcomes().get(0).referenceId()).isEqualTo(primary);
+    assertThat(dup.outcomes().get(0).summary()).isEqualTo("The same leaver as the primary");
+
+    InvestigationView sup =
+        outcomes.close(
+            w.analyst(),
+            superseded,
+            new CloseCommand("SUPERSEDED", "Replaced by the primary", primary));
+    assertThat(sup.outcome()).isEqualTo("SUPERSEDED");
+    assertThat(sup.outcomes().get(0).referenceId()).isEqualTo(primary);
+
+    UUID na = manual(w, "Shared mailbox, not a person");
+    investigations.start(w.analyst(), na);
+    InvestigationView notApp =
+        outcomes.close(
+            w.analyst(), na, new CloseCommand("NOT_APPLICABLE", "Not a person's account", null));
+    assertThat(notApp.outcome()).isEqualTo("NOT_APPLICABLE");
+    assertThat(notApp.outcomes().get(0).referenceId()).isNull();
+
+    // the primary is untouched by being referenced
+    assertThat(investigations.get(w.analyst(), primary, null).state()).isEqualTo("INVESTIGATING");
+    assertThat(investigations.timeline(w.analyst(), duplicate, null))
+        .extracting(e -> e.kind())
+        .contains("OUTCOME_RECORDED");
+    assertThat(
+            auditRecords(w.admin()).stream()
+                .filter(
+                    r ->
+                        r.commandType().equals("investigation.close")
+                            && r.outcome() == AuditOutcome.SUCCESS)
+                .count())
+        .isEqualTo(3);
+  }
+
+  private UUID manual(World w, String title) {
+    return investigations
+        .create(
+            w.analyst(), new CreateCommand(null, title, w.analyst().actor().id(), null, null, null))
+        .investigationId();
+  }
+
   @Test
   void ownershipScopeAndHypothesisAreVersionedAndEarlierVersionsRemainVisibleAsOfTheirTime() {
     World w = seed();

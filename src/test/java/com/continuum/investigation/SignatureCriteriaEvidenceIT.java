@@ -188,7 +188,7 @@ class SignatureCriteriaEvidenceIT extends InvestigationScenario {
   // ------------------------------------------------------------------ recurrence
 
   @Test
-  void aRecurrenceIsANewEpisodeLinkedToItsPredecessorAndTheClosedInvestigationStaysClosed() {
+  void aRecurrenceIsANewEpisodeThatReopensTheVerifiedInvestigationByRuleKeepingItsClosure() {
     World w = seed();
     UUID id = investigating(w).investigationId();
     ActionView a = requestAction(w, id, "MEDIUM");
@@ -212,10 +212,60 @@ class SignatureCriteriaEvidenceIT extends InvestigationScenario {
     FindingSummary second = all.stream().filter(f -> f.episode() == 2).findFirst().orElseThrow();
     assertThat(second.predecessorId()).isEqualTo(w.findingId());
     assertThat(second.findingId()).isNotEqualTo(w.findingId());
-    InvestigationView earlier = investigations.get(w.analyst(), id, null);
-    assertThat(earlier.state()).as("the earlier investigation is not reopened").isEqualTo("CLOSED");
-    assertThat(earlier.findingIds()).doesNotContain(second.findingId());
+    // FR-I-10 (product-owner decision 2026-12-13, revising ADR-019): the re-enabled account
+    // contradicts the "resolved, verified" closure, so the investigation is reopened by rule, the
+    // new episode joins it, the closure stays in the record and the owner is told.
+    InvestigationView reopened = investigations.get(w.analyst(), id, null);
+    assertThat(reopened.state()).isEqualTo("OPEN");
+    assertThat(reopened.findingIds()).contains(w.findingId(), second.findingId());
+    assertThat(reopened.outcomes()).extracting(o -> o.kind()).containsExactly("RESOLVED_VERIFIED");
+    var rule =
+        investigations.timeline(w.analyst(), id, null).stream()
+            .filter(e -> e.kind().equals("REOPENED_BY_RULE"))
+            .toList();
+    assertThat(rule).hasSize(1);
+    assertThat(rule.get(0).payload().path("rule").asString()).isEqualTo("CONTRADICTING_EVENT");
+    assertThat(rule.get(0).payload().path("findingId").asString())
+        .isEqualTo(second.findingId().toString());
     assertThat(investigations.list(w.analyst(), null, 50)).hasSize(1);
+    assertThat(
+            superuser()
+                .sql(
+                    "select count(*) from investigation.notification where tenant_id = :t"
+                        + " and kind = 'INVESTIGATION_REOPENED'")
+                .param("t", w.tenant().id())
+                .query(Long.class)
+                .single())
+        .isEqualTo(1L);
+    assertThat(audit.verify(w.admin()).valid()).isTrue();
+
+    // Handling the same event again changes nothing.
+    drain();
+    assertThat(investigations.get(w.analyst(), id, null).findingIds()).hasSize(2);
+  }
+
+  @Test
+  void aRecurrenceDoesNotReopenAClosureThatNeverClaimedTheConditionWasGone() {
+    World w = seed();
+    UUID id = investigating(w).investigationId();
+    outcomes.close(
+        w.analyst(), id, new CloseCommand("FALSE_POSITIVE", "The person was rehired", null));
+    drain();
+    // The condition clears and then recurs.
+    clock.set(END.plus(Duration.ofDays(1)));
+    w.idp().disable("acct-1", clock.instant());
+    connectors.pollNow(w.tenant().id(), "idp");
+    drain();
+    clock.set(END.plus(Duration.ofDays(2)));
+    w.idp().enable("acct-1", clock.instant());
+    connectors.pollNow(w.tenant().id(), "idp");
+    drain();
+    List<FindingSummary> all = findings.list(w.admin(), w.person(), "R-ACCESS-001", 10);
+    assertThat(all).anyMatch(f -> f.episode() == 2);
+    InvestigationView still = investigations.get(w.analyst(), id, null);
+    assertThat(still.state()).isEqualTo("CLOSED");
+    assertThat(still.outcome()).isEqualTo("FALSE_POSITIVE");
+    assertThat(still.findingIds()).hasSize(1);
   }
 
   // ------------------------------------------------------------------ stale, pending reassessment

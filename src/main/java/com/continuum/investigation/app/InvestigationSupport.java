@@ -22,6 +22,7 @@ import com.continuum.platform.actor.CommandContext;
 import com.continuum.platform.command.CommandScope;
 import com.continuum.platform.error.ConflictException;
 import com.continuum.platform.error.NotFoundException;
+import com.continuum.platform.outbox.OutboxPublisher;
 import com.continuum.platform.time.TimeSupport;
 import java.time.Clock;
 import java.time.Instant;
@@ -47,11 +48,17 @@ public class InvestigationSupport {
   private final InvestigationRepository repository;
   private final Clock clock;
   private final JsonMapper json;
+  private final OutboxPublisher outbox;
 
-  public InvestigationSupport(InvestigationRepository repository, Clock clock, JsonMapper json) {
+  /** Published after every investigation state change, for outbound webhooks (FR-X-05). */
+  public static final String CHANGED_EVENT = "investigation.changed";
+
+  public InvestigationSupport(
+      InvestigationRepository repository, Clock clock, JsonMapper json, OutboxPublisher outbox) {
     this.repository = repository;
     this.clock = clock;
     this.json = json;
+    this.outbox = outbox;
   }
 
   public Instant now() {
@@ -184,6 +191,23 @@ public class InvestigationSupport {
       payload.put("reason", reason);
     }
     event(ctx, scope, investigationId, "STATE_CHANGED", payload);
+    // FR-X-05: subscribers learn of every state change. Identifiers and codes only: the reason may
+    // be a person's text and is never sent. The state row's sequence makes each change unique.
+    Map<String, Object> changed = new LinkedHashMap<>();
+    changed.put("investigationId", investigationId.toString());
+    changed.put("from", from.name());
+    changed.put("to", to.name());
+    if (outcome != null) {
+      changed.put("outcome", outcome.name());
+    }
+    changed.put("version", repository.latestState(investigationId).orElseThrow().seq());
+    outbox.publish(
+        ctx,
+        "investigation",
+        investigationId.toString(),
+        CHANGED_EVENT,
+        investigationId.toString(),
+        changed);
   }
 
   /** The latest state of every action of the investigation, excluding withdrawn ones. */

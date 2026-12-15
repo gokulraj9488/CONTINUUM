@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 @ConditionalOnProperty(name = "continuum.demo.enabled", havingValue = "true")
 public class DemoController {
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "DemoTokenRequest")
   public record TokenRequest(String secret, String persona) {}
 
   private final DemoSandboxService sandboxes;
@@ -58,6 +59,11 @@ public class DemoController {
   @PostMapping("/org-change")
   public Map<String, Object> orgChange(CommandContext ctx) {
     return sandboxes.publishOrgChange(ctx);
+  }
+
+  @PostMapping("/identity-change")
+  public Map<String, Object> identityChange(CommandContext ctx) {
+    return sandboxes.publishIdentityChange(ctx);
   }
 
   @PostMapping("/idp/accounts/{ref}/enable")

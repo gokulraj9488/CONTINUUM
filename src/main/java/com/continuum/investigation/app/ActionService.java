@@ -70,6 +70,18 @@ public class ActionService {
   }
 
   public ActionView request(CommandContext ctx, UUID investigationId, RequestActionCommand cmd) {
+    validateRequest(cmd);
+    return runner.execute(
+        ctx,
+        "investigation.action.request",
+        scope -> {
+          scope.detail("investigationId", investigationId);
+          return requestWithin(ctx, scope, investigationId, cmd);
+        });
+  }
+
+  /** The checks a request must pass before anything is read; also used to validate a template. */
+  static Impact validateRequest(RequestActionCommand cmd) {
     if (cmd == null) {
       throw new ValidationException("BODY_REQUIRED", "A request body is required");
     }
@@ -78,70 +90,68 @@ public class ActionService {
     if (cmd.assigneeId() == null) {
       throw new ValidationException("ASSIGNEE_REQUIRED", "assigneeId is required");
     }
-    Impact impact = parseImpact(cmd.impactClass());
-    return runner.execute(
+    return parseImpact(cmd.impactClass());
+  }
+
+  /**
+   * Requests an action inside a command that is already running: the same authorisation, state
+   * rules and approval routing as {@link #request}. Used when a template is applied, so that every
+   * action it creates obeys exactly the rules of an action requested by hand.
+   */
+  ActionView requestWithin(
+      CommandContext ctx, CommandScope scope, UUID investigationId, RequestActionCommand cmd) {
+    Impact impact = validateRequest(cmd);
+    authorisation.require(ctx, Action.ACTION_REQUEST);
+    support.requireInvestigation(investigationId);
+    InvestigationState state = support.currentState(investigationId);
+    if (state != InvestigationState.INVESTIGATING && state != InvestigationState.AWAITING_ACTION) {
+      throw new ConflictException(
+          "ACTION_NOT_ALLOWED_IN_STATE",
+          "An action cannot be requested while the investigation is " + state);
+    }
+    UUID actionId = UUID.randomUUID();
+    Instant now = support.now();
+    repository.insertAction(
+        new ActionRow(
+            actionId,
+            investigationId,
+            cmd.description(),
+            cmd.assigneeId(),
+            cmd.acceptanceCriteria(),
+            cmd.dueAt(),
+            impact.name(),
+            ctx.actor().id(),
+            now),
+        scope.commandId());
+    repository.insertActionState(
+        actionId, ActionState.REQUESTED.name(), null, ctx.actor().id(), now, scope.commandId());
+    scope.detail("actionId", actionId);
+    scope.detail("impactClass", impact.name());
+    support.event(
         ctx,
-        "investigation.action.request",
-        scope -> {
-          authorisation.require(ctx, Action.ACTION_REQUEST);
-          scope.detail("investigationId", investigationId);
-          support.requireInvestigation(investigationId);
-          InvestigationState state = support.currentState(investigationId);
-          if (state != InvestigationState.INVESTIGATING
-              && state != InvestigationState.AWAITING_ACTION) {
-            throw new ConflictException(
-                "ACTION_NOT_ALLOWED_IN_STATE",
-                "An action cannot be requested while the investigation is " + state);
-          }
-          UUID actionId = UUID.randomUUID();
-          Instant now = support.now();
-          repository.insertAction(
-              new ActionRow(
-                  actionId,
-                  investigationId,
-                  cmd.description(),
-                  cmd.assigneeId(),
-                  cmd.acceptanceCriteria(),
-                  cmd.dueAt(),
-                  impact.name(),
-                  ctx.actor().id(),
-                  now),
-              scope.commandId());
-          repository.insertActionState(
-              actionId,
-              ActionState.REQUESTED.name(),
-              null,
-              ctx.actor().id(),
-              now,
-              scope.commandId());
-          scope.detail("actionId", actionId);
-          scope.detail("impactClass", impact.name());
-          support.event(
-              ctx,
-              scope,
-              investigationId,
-              "ACTION_REQUESTED",
-              Map.of("actionId", actionId.toString(), "impactClass", impact.name()));
-          if (impact.needsApproval()) {
-            createActionApprovalRequest(ctx, scope, investigationId, actionId, now);
-            support.transition(
-                ctx,
-                scope,
-                investigationId,
-                InvestigationState.AWAITING_APPROVAL,
-                null,
-                "high-impact action proposed");
-          } else if (state == InvestigationState.INVESTIGATING) {
-            support.transition(
-                ctx,
-                scope,
-                investigationId,
-                InvestigationState.AWAITING_ACTION,
-                null,
-                "action requested");
-          }
-          return support.actionView(repository.findAction(actionId).orElseThrow(), null);
-        });
+        scope,
+        investigationId,
+        "ACTION_REQUESTED",
+        Map.of("actionId", actionId.toString(), "impactClass", impact.name()));
+    if (impact.needsApproval()) {
+      createActionApprovalRequest(ctx, scope, investigationId, actionId, now);
+      support.transition(
+          ctx,
+          scope,
+          investigationId,
+          InvestigationState.AWAITING_APPROVAL,
+          null,
+          "high-impact action proposed");
+    } else if (state == InvestigationState.INVESTIGATING) {
+      support.transition(
+          ctx,
+          scope,
+          investigationId,
+          InvestigationState.AWAITING_ACTION,
+          null,
+          "action requested");
+    }
+    return support.actionView(repository.findAction(actionId).orElseThrow(), null);
   }
 
   /**
@@ -356,8 +366,31 @@ public class ActionService {
                 null,
                 "verification scheduled");
             for (RequirementRow r : repository.requirementsOf(investigationId, null)) {
-              if (r.method().equals("CONNECTOR_READBACK")
-                  && r.timingJson().contains("\"immediate\"")) {
+              // "periodic" requirements (FR-I-13) are verified now as well; their re-checks start
+              // after a verified closure.
+              String timingKind = support.tree(r.timingJson()).path("kind").asString();
+              if (r.method().equals("CONNECTOR_READBACK") && timingKind.equals("scheduled")) {
+                // FR-I-05: read back at the stated time, or now if that time has passed.
+                Instant at = Instant.parse(support.tree(r.timingJson()).path("at").asString());
+                Instant due = at.isAfter(support.now()) ? at : support.now();
+                outbox.publish(
+                    ctx.correlationId(),
+                    "investigation",
+                    investigationId.toString(),
+                    "investigation.verification_due",
+                    investigationId.toString(),
+                    Map.<String, Object>of(
+                        "investigationId", investigationId.toString(),
+                        "requirementId", r.requirementId().toString()),
+                    due);
+                support.event(
+                    ctx,
+                    scope,
+                    investigationId,
+                    "VERIFICATION_DUE_AT",
+                    Map.of("requirementId", r.requirementId().toString(), "dueAt", due.toString()));
+              } else if (r.method().equals("CONNECTOR_READBACK")
+                  && (timingKind.equals("immediate") || timingKind.equals("periodic"))) {
                 outbox.publish(
                     ctx,
                     "investigation",

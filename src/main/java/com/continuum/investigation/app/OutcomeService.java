@@ -55,13 +55,16 @@ public class OutcomeService {
   private final CommandRunner runner;
   private final AuthorisationService authorisation;
   private final OutboxPublisher outbox;
+  private final VerificationService verification;
 
   public OutcomeService(
       InvestigationRepository repository,
       InvestigationSupport support,
       CommandRunner runner,
       AuthorisationService authorisation,
-      OutboxPublisher outbox) {
+      OutboxPublisher outbox,
+      VerificationService verification) {
+    this.verification = verification;
     this.repository = repository;
     this.support = support;
     this.runner = runner;
@@ -136,6 +139,10 @@ public class OutcomeService {
               investigationId,
               "OUTCOME_RECORDED",
               Map.of("outcomeId", outcomeId.toString(), "kind", kind.name()));
+          if (kind == OutcomeKind.RESOLVED_VERIFIED) {
+            // FR-I-13: requirements that need ongoing assurance are re-checked after closure.
+            verification.schedulePeriodic(ctx, scope, investigationId, outcomeId);
+          }
           scope.detail("outcomeId", outcomeId);
           return support.view(investigationId, null, false);
         });
@@ -305,6 +312,68 @@ public class OutcomeService {
         outcomeId,
         support.toJson(Map.of("reason", "RISK_ACCEPTANCE_EXPIRED")),
         support.now(),
+        scope.commandId());
+  }
+
+  /**
+   * FR-I-10 "new contradicting event": the condition of a finding was observed again after it had
+   * cleared (a new episode). If the investigation of the earlier episode is closed as resolved and
+   * verified, that closure is contradicted: the investigation is reopened by rule as the system
+   * process, the new episode is linked to it, and the owner is told. The closure stays in the
+   * record. Any other closure (risk accepted, false positive, not applicable, duplicate,
+   * superseded) did not claim the condition was gone, so it is left as it is, as is an
+   * investigation that is not closed or a new episode already linked elsewhere.
+   */
+  public void handleContradictingEvent(
+      CommandContext ctx, CommandScope scope, UUID findingId, UUID predecessorId) {
+    scope.detail("findingId", findingId);
+    scope.detail("predecessorId", predecessorId);
+    Optional<UUID> investigation = repository.investigationOfFinding(predecessorId);
+    if (investigation.isEmpty()) {
+      scope.detail("skipped", "the earlier episode has no investigation");
+      return;
+    }
+    UUID investigationId = investigation.get();
+    scope.detail("investigationId", investigationId);
+    if (support.currentState(investigationId) != InvestigationState.CLOSED) {
+      scope.detail("skipped", "not closed");
+      return;
+    }
+    List<OutcomeRow> outcomes = repository.outcomesOf(investigationId, null);
+    OutcomeRow latest = outcomes.get(outcomes.size() - 1);
+    if (!latest.kind().equals("RESOLVED_VERIFIED")) {
+      scope.detail("skipped", "closed as " + latest.kind());
+      return;
+    }
+    if (repository.investigationOfFinding(findingId).isPresent()) {
+      scope.detail("skipped", "the new episode is already investigated");
+      return;
+    }
+    Instant now = support.now();
+    repository.linkFinding(investigationId, findingId, ctx.actor().id(), now, scope.commandId());
+    support.transition(
+        ctx, scope, investigationId, InvestigationState.OPEN, null, "CONTRADICTING_EVENT");
+    support.event(
+        ctx,
+        scope,
+        investigationId,
+        "REOPENED_BY_RULE",
+        Map.of(
+            "rule",
+            "CONTRADICTING_EVENT",
+            "findingId",
+            findingId.toString(),
+            "predecessorId",
+            predecessorId.toString(),
+            "outcomeId",
+            latest.outcomeId().toString()));
+    repository.insertNotification(
+        support.currentVersion(investigationId).ownerId(),
+        "INVESTIGATION_REOPENED",
+        investigationId,
+        findingId,
+        support.toJson(Map.of("reason", "CONTRADICTING_EVENT", "findingId", findingId.toString())),
+        now,
         scope.commandId());
   }
 

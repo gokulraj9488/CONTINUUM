@@ -1366,7 +1366,11 @@ public class AssuranceRepository {
       UUID snapshotId,
       Instant startedAt,
       Instant completedAt,
-      UUID requestedBy) {}
+      UUID requestedBy,
+      String triggerKind) {}
+
+  public record ScheduleRow(
+      UUID scheduleId, String sourceKey, int intervalHours, UUID setBy, Instant setAt) {}
 
   public void insertSourceConfig(SourceConfigRow c) {
     jdbc.sql(
@@ -1413,9 +1417,9 @@ public class AssuranceRepository {
             """
             INSERT INTO assurance.snapshot_source_fetch (tenant_id, fetch_id, source_key, status, failure_class, message,
                 pages, users, roles, attempts, invalid_records, duplicates, snapshot_id, started_at, completed_at,
-                requested_by)
+                requested_by, trigger_kind)
             VALUES (:t, :id, :key, :status, :fc, :msg, :pages, :users, :roles, :attempts, :invalid, :dup, :snap,
-                :started, :completed, :by)
+                :started, :completed, :by, :trigger)
             """)
         .param("t", tenant())
         .param("id", f.fetchId())
@@ -1433,6 +1437,7 @@ public class AssuranceRepository {
         .param("started", ts(f.startedAt()))
         .param("completed", ts(f.completedAt()))
         .param("by", f.requestedBy())
+        .param("trigger", f.triggerKind())
         .update();
   }
 
@@ -1440,7 +1445,7 @@ public class AssuranceRepository {
     return jdbc.sql(
             """
             SELECT fetch_id, source_key, status, failure_class, message, pages, users, roles, attempts,
-                   invalid_records, duplicates, snapshot_id, started_at, completed_at, requested_by
+                   invalid_records, duplicates, snapshot_id, started_at, completed_at, requested_by, trigger_kind
               FROM assurance.snapshot_source_fetch WHERE tenant_id = :t AND source_key = :key
              ORDER BY completed_at DESC, fetch_id LIMIT :n
             """)
@@ -1464,8 +1469,44 @@ public class AssuranceRepository {
                     rs.getObject("snapshot_id", UUID.class),
                     instant(rs, "started_at"),
                     instant(rs, "completed_at"),
-                    uuid(rs, "requested_by")))
+                    uuid(rs, "requested_by"),
+                    rs.getString("trigger_kind")))
         .list();
+  }
+
+  public void insertSchedule(ScheduleRow s) {
+    jdbc.sql(
+            """
+            INSERT INTO assurance.snapshot_source_schedule (tenant_id, schedule_id, source_key, interval_hours, set_by, set_at)
+            VALUES (:t, :id, :key, :hours, :by, :at)
+            """)
+        .param("t", tenant())
+        .param("id", s.scheduleId())
+        .param("key", s.sourceKey())
+        .param("hours", s.intervalHours())
+        .param("by", s.setBy())
+        .param("at", ts(s.setAt()))
+        .update();
+  }
+
+  public Optional<ScheduleRow> latestSchedule(String sourceKey) {
+    return jdbc.sql(
+            """
+            SELECT schedule_id, source_key, interval_hours, set_by, set_at
+              FROM assurance.snapshot_source_schedule WHERE tenant_id = :t AND source_key = :key
+             ORDER BY set_at DESC, schedule_id LIMIT 1
+            """)
+        .param("t", tenant())
+        .param("key", sourceKey)
+        .query(
+            (rs, i) ->
+                new ScheduleRow(
+                    uuid(rs, "schedule_id"),
+                    rs.getString("source_key"),
+                    rs.getInt("interval_hours"),
+                    uuid(rs, "set_by"),
+                    instant(rs, "set_at")))
+        .optional();
   }
 
   public List<ReviewRow> reviews(UUID run) {

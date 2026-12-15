@@ -605,7 +605,14 @@ public class IntelligenceRepository {
       String url,
       String secretRef,
       String state,
-      Instant createdAt) {}
+      Instant createdAt,
+      List<String> eventKinds) {
+
+    /** Whether this subscription receives changes of the given kind (FINDING, INVESTIGATION). */
+    public boolean receives(String kind) {
+      return eventKinds.contains(kind);
+    }
+  }
 
   public record DeliveryRow(
       UUID subscriptionId,
@@ -622,7 +629,7 @@ public class IntelligenceRepository {
              COALESCE((SELECT st.state FROM intelligence.webhook_subscription_state st
                         WHERE st.tenant_id = s.tenant_id AND st.subscription_id = s.subscription_id
                         ORDER BY st.seq DESC LIMIT 1), 'DISABLED') AS state,
-             s.created_at
+             s.created_at, array_to_string(s.event_kinds, ',') AS event_kinds
         FROM intelligence.webhook_subscription s WHERE s.tenant_id = :tenant
       """;
 
@@ -633,22 +640,33 @@ public class IntelligenceRepository {
         rs.getString("destination_url"),
         rs.getString("secret_ref"),
         rs.getString("state"),
-        instant(rs, "created_at"));
+        instant(rs, "created_at"),
+        List.of(rs.getString("event_kinds").split(",")));
   }
 
   public void insertSubscription(
-      UUID id, String name, String url, String secretRef, Instant now, UUID by, UUID commandId) {
+      UUID id,
+      String name,
+      String url,
+      String secretRef,
+      List<String> eventKinds,
+      Instant now,
+      UUID by,
+      UUID commandId) {
     jdbc.sql(
             """
             INSERT INTO intelligence.webhook_subscription
-              (tenant_id, subscription_id, name, destination_url, secret_ref, created_at, created_by, command_id)
-            VALUES (:tenant, :id, :name, :url, :secret, :now, :by, :cmd)
+              (tenant_id, subscription_id, name, destination_url, secret_ref, event_kinds,
+               created_at, created_by, command_id)
+            VALUES (:tenant, :id, :name, :url, :secret, string_to_array(:kinds, ','),
+                    :now, :by, :cmd)
             """)
         .param("tenant", tenant())
         .param("id", id)
         .param("name", name)
         .param("url", url)
         .param("secret", secretRef)
+        .param("kinds", String.join(",", eventKinds))
         .param("now", TimeSupport.toDb(now))
         .param("by", by)
         .param("cmd", commandId)

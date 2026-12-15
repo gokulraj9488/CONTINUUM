@@ -58,6 +58,38 @@ public class InvestigationExportService {
     this.authorisation = authorisation;
   }
 
+  /**
+   * The same record rendered as a PDF for auditors (FR-I-15). The PDF states the record's content
+   * hash; the JSON export stays the authoritative form. Returned as JSON so the API stays uniformly
+   * JSON and contract-validated: the bytes are base64-encoded with their own SHA-256.
+   */
+  public record PdfExport(
+      String fileName,
+      String mediaType,
+      String recordContentHash,
+      String sha256,
+      int sizeBytes,
+      String contentBase64) {}
+
+  public PdfExport exportPdf(CommandContext ctx, UUID investigationId) {
+    JsonNode document = export(ctx, investigationId);
+    byte[] pdf = InvestigationPdfRenderer.render(document);
+    String sha256;
+    try {
+      sha256 =
+          HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(pdf));
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 is not available", e);
+    }
+    return new PdfExport(
+        "investigation-" + investigationId + ".pdf",
+        "application/pdf",
+        document.path("contentHash").asString(),
+        sha256,
+        pdf.length,
+        java.util.Base64.getEncoder().encodeToString(pdf));
+  }
+
   public JsonNode export(CommandContext ctx, UUID investigationId) {
     return transactions.executeReadOnly(
         ctx.tenantId(),

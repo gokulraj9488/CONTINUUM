@@ -97,8 +97,28 @@ class DemoSandboxIT extends IntegrationFlowTest {
       String body = api().get(analyst, "/api/v1/assurance/runs/" + r.get("runId")).body();
       if (body.contains("AR-06")) {
         uarRunId = (String) r.get("runId");
-        // The recertification defects planted in the synthetic campaign are found from the data.
-        assertThat(body).contains("AR-03", "AR-04", "AR-05", "AR-06", "arivera");
+        // The recertification defects planted in the synthetic campaign are found from the data:
+        // AR-03 (no decision), AR-04 (revoked but enabled), AR-05 (self-review) and AR-06 (a leaver
+        // who had left BEFORE the decision was certified). The condition itself is asserted, not
+        // the mere presence of the test in the table.
+        var uarFindings = findingsOf(analyst, (String) r.get("runId"));
+        assertThat(uarFindings)
+            .extracting(f -> f.get("testId") + ":" + f.get("subject"))
+            .containsExactlyInAnyOrder("AR-03:snovak", "AR-04:jlee", "AR-05:rchen", "AR-06:mellis");
+        assertThat(uarFindings)
+            .filteredOn(f -> "AR-06".equals(f.get("testId")))
+            .singleElement()
+            .satisfies(
+                f -> {
+                  assertThat(f.get("type")).isEqualTo("LEAVER_CERTIFIED");
+                  assertThat(f.get("classification")).isEqualTo("CONFIRMED_DISCREPANCY");
+                  assertThat((String) f.get("explanation"))
+                      .contains("left on")
+                      .contains("retained");
+                });
+        // Alex Rivera left AFTER the decisions, so certifying Alex was legitimate when made:
+        // AR-06 does not fire for Alex (the privileged access review finds the live account).
+        assertThat(uarFindings).noneMatch(f -> "arivera".equals(f.get("subject")));
       } else {
         runId = (String) r.get("runId");
         assertThat(body).contains("arivera");
@@ -118,6 +138,42 @@ class DemoSandboxIT extends IntegrationFlowTest {
                 Map.of("disposition", "REJECT", "reason", "A leaver holds privileged access"));
     assertThat(review.status()).as(review.body()).isEqualTo(201);
     assertThat(review.map().get("verdictReviewed")).isEqualTo("UNSUPPORTED");
+    // F5: the approver who signed the decision can verify that signature (read-only) ...
+    var verifyOwn =
+        api()
+            .post(
+                approver,
+                "/api/v1/trust/verify",
+                Map.of("recordType", "assurance.review", "recordId", review.map().get("reviewId")));
+    assertThat(verifyOwn.status()).as(verifyOwn.body()).isEqualTo(200);
+    // ... and verification grants nothing else: the approver still cannot submit an assessment,
+    // import a population or start a run, and an AI actor stays denied.
+    assertThat(
+            api()
+                .post(approver, "/api/v1/assurance/assessments", Map.of("document", "{}"))
+                .status())
+        .isIn(401, 403);
+    assertThat(api().post(approver, "/api/v1/demo/org-change", Map.of()).status()).isIn(401, 403);
+    assertThat(api().post(approver, "/api/v1/demo/identity-change", Map.of()).status())
+        .isIn(401, 403);
+    // The auditor (read-only) can verify too, and still cannot record a review.
+    assertThat(
+            api()
+                .post(
+                    token(s, "auditor"),
+                    "/api/v1/trust/verify",
+                    Map.of(
+                        "recordType", "assurance.review", "recordId", review.map().get("reviewId")))
+                .status())
+        .isEqualTo(200);
+    assertThat(
+            api()
+                .post(
+                    token(s, "auditor"),
+                    "/api/v1/assurance/runs/" + runId + "/reviews",
+                    Map.of("disposition", "ACCEPT", "reason", "x"))
+                .status())
+        .isIn(401, 403);
     assertThat(api().get(analyst, "/api/v1/assurance/runs/" + runId).map().get("run"))
         .extracting("reviewState")
         .isEqualTo("REJECT");
@@ -131,6 +187,57 @@ class DemoSandboxIT extends IntegrationFlowTest {
         .contains("\"CURRENT\"");
     var change = api().post(analyst, "/api/v1/demo/org-change", Map.of());
     assertThat(change.status()).as(change.body()).isEqualTo(200);
+
+    // F2: the administrator disables Alex's privileged account and the identity export is
+    // republished as a NEW VERSION of the same evidence. Nothing recorded changes; only a
+    // person-started reassessment uses it, and then the critical finding is gone.
+    var evidenceBefore = api().get(analyst, "/api/v1/assurance/evidence?limit=50").list();
+    String signedBefore = api().get(analyst, "/api/v1/assurance/runs/" + runId).body();
+    var identity = api().post(analyst, "/api/v1/demo/identity-change", Map.of());
+    assertThat(identity.status()).as(identity.body()).isEqualTo(200);
+    var evidenceAfter = api().get(analyst, "/api/v1/assurance/evidence?limit=50").list();
+    assertThat(evidenceAfter)
+        .hasSize(evidenceBefore.size() + 1); // exactly one new item: identity v2
+    assertThat(evidenceAfter)
+        .filteredOn(e -> String.valueOf(e.get("logicalRef")).startsWith("idp-export-PAR-2026-Q4"))
+        .extracting(e -> e.get("version"))
+        .containsExactlyInAnyOrder(1, 2);
+    assertThat(api().get(analyst, "/api/v1/assurance/runs/" + runId).body())
+        .isEqualTo(signedBefore);
+    var parAgain =
+        api()
+            .post(
+                analyst,
+                "/api/v1/assurance/runs/" + runId + "/reassess",
+                Map.of("reason", "Administrator disabled the leaver's privileged account"));
+    assertThat(parAgain.status()).as(parAgain.body()).isEqualTo(201);
+    var parDiff =
+        api().get(analyst, "/api/v1/assurance/runs/" + runId + "/reassessments").list().get(0);
+    assertThat(parDiff.toString()).contains("PA-03");
+    var newRunId = String.valueOf(((Map<?, ?>) parDiff).get("newRunId"));
+    // The same deterministic tests over the new evidence: the critical finding about the leaver's
+    // account is GONE (PA-03 now passes), and a different, lesser one appears because the AI review
+    // still declares one privileged account while the revised identity data has no enabled one
+    // (PA-05). The rules are unchanged; only the evidence changed.
+    var newFindings = findingsOf(analyst, newRunId);
+    assertThat(newFindings)
+        .singleElement()
+        .satisfies(
+            f -> {
+              assertThat(f.get("testId")).isEqualTo("PA-05");
+              assertThat(f.get("severity")).isEqualTo("MEDIUM");
+              assertThat(f.get("classification")).isEqualTo("CONFIRMED_DISCREPANCY");
+            });
+    assertThat(newFindings).noneMatch(f -> "PA-03".equals(f.get("testId")));
+    assertThat(parDiff.toString()).contains("PA-03", "PA-05", "evidenceVersions");
+    assertThat(api().get(analyst, "/api/v1/assurance/runs/" + newRunId).body())
+        .contains("UNSUPPORTED");
+    // The original run, its finding, its signed decision and its replay are exactly as before.
+    assertThat(api().get(analyst, "/api/v1/assurance/runs/" + runId).body())
+        .isEqualTo(signedBefore);
+    assertThat(findingsOf(analyst, runId)).hasSize(1);
+    assertThat(api().post(analyst, "/api/v1/assurance/runs/" + runId + "/replay", Map.of()).body())
+        .contains("EQUIVALENT");
     var stale = api().get(analyst, "/api/v1/assurance/runs/" + uarRunId + "/staleness");
     assertThat(stale.body()).contains("\"STALE\"").contains("NEWER_SNAPSHOT");
     var again =
@@ -232,5 +339,11 @@ class DemoSandboxIT extends IntegrationFlowTest {
         .map(r -> (Boolean) r.get("enabled"))
         .findFirst()
         .orElseThrow();
+  }
+
+  @SuppressWarnings("unchecked")
+  private java.util.List<Map<String, Object>> findingsOf(String token, String runId) {
+    return (java.util.List<Map<String, Object>>)
+        api().get(token, "/api/v1/assurance/runs/" + runId).map().get("findings");
   }
 }

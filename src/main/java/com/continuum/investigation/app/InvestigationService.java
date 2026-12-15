@@ -40,7 +40,10 @@ import org.springframework.stereotype.Service;
 @Service
 public class InvestigationService {
 
-  /** Everything optional except the finding. */
+  /**
+   * From a finding (everything else optional), or manually without one (FR-I-01): then the title is
+   * required and the scope, owner, hypothesis and priority (default MEDIUM) are as given.
+   */
   public record CreateCommand(
       UUID findingId,
       String title,
@@ -91,8 +94,11 @@ public class InvestigationService {
    * again returns the existing one and creates nothing (AC-11).
    */
   public InvestigationView create(CommandContext ctx, CreateCommand cmd) {
-    if (cmd == null || cmd.findingId() == null) {
-      throw new ValidationException("FINDING_REQUIRED", "findingId is required");
+    if (cmd == null) {
+      throw new ValidationException("BODY_REQUIRED", "A request body is required");
+    }
+    if (cmd.findingId() == null) {
+      return createManually(ctx, cmd);
     }
     return runner.execute(
         ctx,
@@ -148,6 +154,85 @@ public class InvestigationService {
   }
 
   /**
+   * FR-I-01: an investigation opened by a person without a finding (for example from an audit
+   * observation or a tip-off). Same lifecycle, authorisation, versions, events and audit as one
+   * opened from a finding; findings can be linked to it later ({@link #linkFinding}).
+   */
+  private InvestigationView createManually(CommandContext ctx, CreateCommand cmd) {
+    String title = cmd.title() == null ? "" : cmd.title().strip();
+    if (title.isEmpty() || title.length() > 200) {
+      throw new ValidationException(
+          "TITLE_REQUIRED", "An investigation opened without a finding needs a title (1-200)");
+    }
+    if (cmd.hypothesis() != null && cmd.hypothesis().length() > 4000) {
+      throw new ValidationException("HYPOTHESIS_TOO_LONG", "The hypothesis is too long");
+    }
+    List<UUID> scopeIds = cmd.scopeEntityIds() == null ? List.of() : cmd.scopeEntityIds();
+    if (scopeIds.size() > 100 || scopeIds.stream().anyMatch(java.util.Objects::isNull)) {
+      throw new ValidationException("SCOPE_INVALID", "At most 100 scope entities, none empty");
+    }
+    return runner.execute(
+        ctx,
+        "investigation.create",
+        scope -> {
+          scope.detail("manual", true);
+          UUID id =
+              open(
+                  ctx,
+                  scope,
+                  title,
+                  cmd.ownerId(),
+                  new ArrayList<>(new LinkedHashSet<>(scopeIds)),
+                  cmd.hypothesis(),
+                  cmd.priority() != null ? cmd.priority() : "MEDIUM",
+                  Map.of("origin", "MANUAL"));
+          scope.detail("ownerId", support.currentVersion(id).ownerId());
+          return support.view(id, null, false);
+        });
+  }
+
+  /**
+   * Links a further finding to an open investigation (FR-I-01: "from one or more findings"). A
+   * finding belongs to at most one investigation: linking it again to the same one changes nothing;
+   * a finding already in another investigation is refused.
+   */
+  public InvestigationView linkFinding(CommandContext ctx, UUID id, UUID findingId) {
+    if (findingId == null) {
+      throw new ValidationException("FINDING_REQUIRED", "findingId is required");
+    }
+    return runner.execute(
+        ctx,
+        "investigation.finding.link",
+        scope -> {
+          authorisation.require(ctx, Action.INVESTIGATION_UPDATE);
+          scope.detail("investigationId", id);
+          scope.detail("findingId", findingId);
+          support.requireInvestigation(id);
+          if (support.currentState(id) == InvestigationState.CLOSED) {
+            throw new ConflictException(
+                "INVESTIGATION_CLOSED",
+                "A closed investigation must be reopened before it is changed");
+          }
+          findings.getWithinCommand(ctx, findingId);
+          Optional<UUID> existing = repository.investigationOfFinding(findingId);
+          if (existing.isPresent()) {
+            if (existing.get().equals(id)) {
+              scope.detail("alreadyLinked", true);
+              scope.outcome(AuditOutcome.DUPLICATE);
+              return support.view(id, null, false);
+            }
+            throw new ConflictException(
+                "FINDING_ALREADY_INVESTIGATED",
+                "This finding already belongs to another investigation");
+          }
+          repository.linkFinding(id, findingId, ctx.actor().id(), support.now(), scope.commandId());
+          support.event(
+              ctx, scope, id, "FINDING_LINKED", Map.of("findingId", findingId.toString()));
+          return support.view(id, null, false);
+        });
+  }
+
+  /**
    * A case opened by another module's source (AP-3: an assurance finding) rather than by a finding
    * of the intelligence module. The investigation keeps the same lifecycle, versions, events and
    * history; {@code source} is the provenance recorded on its CREATED event (identifiers and codes
@@ -162,19 +247,37 @@ public class InvestigationService {
    */
   public UUID openFromSourceWithinCommand(
       CommandContext ctx, CommandScope scope, SourceCommand cmd) {
-    authorisation.require(ctx, Action.INVESTIGATION_CREATE);
-    String priority = cmd.priority() != null ? cmd.priority() : "MEDIUM";
-    requirePriority(priority);
     if (cmd.title() == null || cmd.title().isBlank()) {
       throw new ValidationException("TITLE_REQUIRED", "title is required");
     }
+    return open(
+        ctx,
+        scope,
+        cmd.title(),
+        cmd.ownerId(),
+        List.of(),
+        cmd.hypothesis(),
+        cmd.priority() != null ? cmd.priority() : "MEDIUM",
+        cmd.source());
+  }
+
+  private UUID open(
+      CommandContext ctx,
+      CommandScope scope,
+      String title,
+      UUID ownerId,
+      List<UUID> scopeIds,
+      String hypothesis,
+      String priority,
+      Map<String, Object> source) {
+    authorisation.require(ctx, Action.INVESTIGATION_CREATE);
+    requirePriority(priority);
     UUID id = UUID.randomUUID();
-    UUID owner = cmd.ownerId() != null ? cmd.ownerId() : ctx.actor().id();
+    UUID owner = ownerId != null ? ownerId : ctx.actor().id();
     var now = support.now();
-    repository.insertInvestigation(
-        id, cmd.title(), priority, ctx.actor().id(), now, scope.commandId());
+    repository.insertInvestigation(id, title, priority, ctx.actor().id(), now, scope.commandId());
     repository.insertVersion(
-        id, 1, owner, List.of(), cmd.hypothesis(), ctx.actor().id(), now, scope.commandId());
+        id, 1, owner, scopeIds, hypothesis, ctx.actor().id(), now, scope.commandId());
     repository.insertState(
         id,
         InvestigationState.PROPOSED.name(),
@@ -183,7 +286,7 @@ public class InvestigationService {
         ctx.actor().id(),
         now,
         scope.commandId());
-    support.event(ctx, scope, id, "CREATED", cmd.source() == null ? Map.of() : cmd.source());
+    support.event(ctx, scope, id, "CREATED", source == null ? Map.of() : source);
     support.event(ctx, scope, id, "OWNER_ASSIGNED", Map.of("ownerId", owner.toString()));
     support.transition(ctx, scope, id, InvestigationState.OPEN, null, "owner assigned");
     scope.detail("investigationId", id);

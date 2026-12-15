@@ -69,6 +69,7 @@ public class DemoSandboxService {
   public record PersonaView(String key, String name, String title, String role, String actorId) {}
 
   /** A persona's token, with the sandbox's description (so a console can rebuild its view). */
+  @io.swagger.v3.oas.annotations.media.Schema(name = "DemoToken")
   public record Token(
       String token,
       Instant expiresAt,
@@ -240,6 +241,11 @@ public class DemoSandboxService {
   /** The controlled organisational change of the guided tour (synthetic HR republishes). */
   public Map<String, Object> publishOrgChange(CommandContext ctx) {
     return scenario.publishOrgChange(ofCaller(ctx).seeded(), ctx);
+  }
+
+  /** The revised identity export of the guided tour (the leaver's privileged account disabled). */
+  public Map<String, Object> publishIdentityChange(CommandContext ctx) {
+    return scenario.publishIdentityChange(ofCaller(ctx).seeded(), ctx);
   }
 
   private Sandbox ofCaller(CommandContext ctx) {

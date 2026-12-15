@@ -17,6 +17,8 @@ import com.continuum.platform.actor.CommandContext;
 import com.continuum.platform.command.CommandScope;
 import com.continuum.platform.outbox.OutboxPublisher;
 import com.continuum.platform.time.TimeSupport;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -33,6 +35,11 @@ import tools.jackson.databind.json.JsonMapper;
  * Live rule evaluation. Called from outbox handlers, so it always runs inside the caller's tenant
  * transaction and never opens one. Each evaluation reads memory at one explicit instant, is stored
  * with its inputs and hash, and is idempotent per (rule version, root, trigger).
+ *
+ * <p>Every stored evaluation is timed in {@code continuum.rule.evaluation} (NFR-10), tagged with
+ * the rule, its outcome and the tenant, so evaluation volume, latency and outcome mix are visible
+ * per rule and per tenant. Replays of an already evaluated trigger count in {@code
+ * continuum.rule.evaluation.duplicates} instead.
  */
 @Service
 public class EvaluationService {
@@ -48,6 +55,7 @@ public class EvaluationService {
   private final OutboxPublisher outbox;
   private final JsonMapper json;
   private final Clock clock;
+  private final MeterRegistry meters;
   private final java.util.concurrent.ConcurrentHashMap<String, Rule> parsed =
       new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -60,7 +68,8 @@ public class EvaluationService {
       EventProvenanceService provenance,
       OutboxPublisher outbox,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      MeterRegistry meters) {
     this.queries = queries;
     this.resolution = resolution;
     this.repository = repository;
@@ -70,6 +79,7 @@ public class EvaluationService {
     this.outbox = outbox;
     this.json = json;
     this.clock = clock;
+    this.meters = meters;
   }
 
   /** The active rules at the given time, parsed. */
@@ -224,8 +234,10 @@ public class EvaluationService {
         || (rule.effectiveTo() != null && !now.isBefore(rule.effectiveTo()))) {
       return Optional.empty();
     }
+    long started = System.nanoTime();
     MemorySnapshot snap = new MemorySnapshot(queries, resolution, provenance, ctx, now, now);
     EvaluationResult result = RuleEvaluator.evaluate(rule, root, snap, now, catalog.functions());
+    long elapsed = System.nanoTime() - started;
     UUID evaluationId = UUID.randomUUID();
     boolean inserted =
         repository.insertEvaluation(
@@ -248,8 +260,23 @@ public class EvaluationService {
             now,
             scope.commandId());
     if (!inserted) {
+      meters
+          .counter(
+              "continuum.rule.evaluation.duplicates",
+              "rule",
+              pr.ruleKey(),
+              "tenant",
+              String.valueOf(ctx.tenantId()))
+          .increment();
       return Optional.empty();
     }
+    Timer.builder("continuum.rule.evaluation")
+        .description("Live rule evaluations: latency, volume and outcome")
+        .tag("rule", pr.ruleKey())
+        .tag("outcome", result.outcome().name())
+        .tag("tenant", String.valueOf(ctx.tenantId()))
+        .register(meters)
+        .record(elapsed, java.util.concurrent.TimeUnit.NANOSECONDS);
     findings.apply(ctx, scope, pr.version(), result, evaluationId, trigger, now);
     if (result.outcome() != Outcome.MATCH
         && result.dueAt() != null

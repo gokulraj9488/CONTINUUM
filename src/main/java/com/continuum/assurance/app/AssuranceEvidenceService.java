@@ -147,7 +147,7 @@ public class AssuranceEvidenceService {
     int days =
         repository.retentionDays(cmd.sensitivity()).orElse(properties.defaultRetentionDays());
     String sealedFor = aad(ctx.tenantId(), id, sha);
-    byte[] sealed = box.seal(properties.evidenceKeyRef(), cmd.content(), sealedFor);
+    byte[] sealed = box.seal(properties.evidenceKeyRef(), ctx.tenantId(), cmd.content(), sealedFor);
     EvidenceRow row =
         new EvidenceRow(
             id,
@@ -377,6 +377,7 @@ public class AssuranceEvidenceService {
       plain =
           box.open(
               sealed.get().keyRef(),
+              tenantId,
               sealed.get().bytes(),
               aad(tenantId, row.evidenceId(), row.sha256()));
     } catch (IllegalStateException e) {

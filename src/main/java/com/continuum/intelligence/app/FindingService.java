@@ -42,6 +42,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class FindingService {
 
+  /** A finding's condition was observed again after it had cleared: a new episode began. */
+  public static final String RECURRED_EVENT = "intelligence.finding.recurred";
+
   static final String NOT_OBSERVED = "CONDITION_NOT_CURRENTLY_OBSERVED";
   private static final String LINKAGE_NOTE =
       "Relationships listed show linkage between records. They do not show that one caused another.";
@@ -105,6 +108,22 @@ public class FindingService {
           link(id, trigger, now, scope);
           writeVersion(
               ctx, scope, id, 1, "OPEN_ASSESSED", result, ruleVersion, evaluationId, trigger, now);
+          if (episode.isPresent()) {
+            // FR-I-10: the condition is observed again after it had cleared. An investigation that
+            // was closed as resolved and verified on the earlier episode is contradicted by this.
+            Map<String, Object> recurred = new LinkedHashMap<>();
+            recurred.put("findingId", id.toString());
+            recurred.put("predecessorId", episode.get().findingId().toString());
+            recurred.put("episode", ep);
+            recurred.put("ruleKey", result.ruleKey());
+            outbox.publish(
+                ctx,
+                "finding",
+                id.toString(),
+                RECURRED_EVENT,
+                episode.get().findingId().toString(),
+                recurred);
+          }
           return Optional.of(new Applied(id, 1, "CREATED"));
         }
         UUID id = latest.get().findingId();

@@ -58,6 +58,7 @@ public class ReassessmentService {
   private final AuthorisationService authorisation;
   private final CommandRunner runner;
   private final TenantTransactions transactions;
+  private final SubjectVault vault;
   private final Clock clock;
   private final JsonMapper json;
 
@@ -69,6 +70,7 @@ public class ReassessmentService {
       AuthorisationService authorisation,
       CommandRunner runner,
       TenantTransactions transactions,
+      SubjectVault vault,
       Clock clock,
       JsonMapper json) {
     this.repository = repository;
@@ -78,6 +80,7 @@ public class ReassessmentService {
     this.authorisation = authorisation;
     this.runner = runner;
     this.transactions = transactions;
+    this.vault = vault;
     this.clock = clock;
     this.json = json;
   }
@@ -147,13 +150,14 @@ public class ReassessmentService {
               .detail("priorRunId", priorRunId.toString())
               .detail("newRunId", newRunId.toString())
               .detail("staleReasons", staleReasons.size());
+          String stored = write(differences);
           return new ReassessmentView(
               id,
               priorRunId,
               newRunId,
               reason.strip(),
               staleReasons,
-              differences,
+              read(vault.revealer(ctx.tenantId(), List.of(stored)).json(stored)),
               ctx.actor().id(),
               now);
         });
@@ -173,14 +177,22 @@ public class ReassessmentService {
     return repository.reassessmentsOf(runId).stream().map(this::view).toList();
   }
 
+  /**
+   * The stored record keeps subject identifiers as vault tokens (so an erasure removes them); the
+   * view reveals them for the reader, as runs and reviews do. An erased subject reads as erased.
+   */
   ReassessmentView view(ReassessmentRow r) {
+    SubjectVault.Revealer reveal =
+        vault.revealer(
+            com.continuum.platform.tenancy.TenantContext.require(),
+            List.of(r.differences(), r.staleReasons()));
     return new ReassessmentView(
         r.reassessmentId(),
         r.priorRunId(),
         r.newRunId(),
         r.reason(),
-        readReasons(r.staleReasons()),
-        read(r.differences()),
+        readReasons(reveal.json(r.staleReasons())),
+        read(reveal.json(r.differences())),
         r.startedBy(),
         r.startedAt());
   }
@@ -201,6 +213,16 @@ public class ReassessmentService {
       snaps.set("REVIEW_DECISION", change(prior.decisionSnapshotId(), next.decisionSnapshotId()));
     }
     d.set("snapshots", snaps);
+
+    // Which version of which evidence each side used (the snapshot hides this behind an id).
+    ObjectNode versions = json.createObjectNode();
+    versions.set("HR", evidenceChange(prior.hrSnapshotId(), next.hrSnapshotId()));
+    versions.set("IDENTITY", evidenceChange(prior.identitySnapshotId(), next.identitySnapshotId()));
+    if (prior.decisionSnapshotId() != null || next.decisionSnapshotId() != null) {
+      versions.set(
+          "REVIEW_DECISION", evidenceChange(prior.decisionSnapshotId(), next.decisionSnapshotId()));
+    }
+    d.set("evidenceVersions", versions);
 
     Map<String, TestResultRow> before = byTest(repository.testResults(prior.runId()));
     Map<String, TestResultRow> after = byTest(repository.testResults(next.runId()));
@@ -263,6 +285,33 @@ public class ReassessmentService {
     n.put("to", to == null ? null : to.toString());
     n.put("changed", !java.util.Objects.equals(from, to));
     return n;
+  }
+
+  private ObjectNode evidenceChange(UUID from, UUID to) {
+    ObjectNode n = json.createObjectNode();
+    n.set("from", evidenceOf(from));
+    n.set("to", evidenceOf(to));
+    n.put("changed", !java.util.Objects.equals(from, to));
+    return n;
+  }
+
+  /** Reference, version and content hash of the evidence behind a snapshot (identifiers only). */
+  private JsonNode evidenceOf(UUID snapshotId) {
+    if (snapshotId == null) {
+      return json.nullNode();
+    }
+    return repository
+        .snapshot(snapshotId)
+        .flatMap(sn -> repository.evidence(sn.evidenceId()))
+        .<JsonNode>map(
+            e -> {
+              ObjectNode n = json.createObjectNode();
+              n.put("logicalRef", e.logicalRef());
+              n.put("version", e.version());
+              n.put("sha256", java.util.HexFormat.of().formatHex(e.sha256()));
+              return n;
+            })
+        .orElse(json.nullNode());
   }
 
   private ObjectNode findingNode(FindingRow f) {

@@ -162,4 +162,109 @@ public final class InvestigationHandlers {
           UUID.fromString(payload.get("outcomeId").asString()));
     }
   }
+
+  /**
+   * FR-I-10: a finding's condition was observed again after it had cleared. Reopens by rule an
+   * investigation closed as resolved and verified on the earlier episode; never closes anything.
+   */
+  @Component
+  public static class ContradictingEvent implements OutboxHandler {
+
+    private final OutcomeService outcomes;
+    private final JsonMapper json;
+
+    public ContradictingEvent(OutcomeService outcomes, JsonMapper json) {
+      this.outcomes = outcomes;
+      this.json = json;
+    }
+
+    @Override
+    public String consumer() {
+      return "investigation.contradicting-event";
+    }
+
+    @Override
+    public String eventType() {
+      return com.continuum.intelligence.app.FindingService.RECURRED_EVENT;
+    }
+
+    @Override
+    public String commandType() {
+      return "investigation.reopen_on_contradicting_event";
+    }
+
+    @Override
+    public Action requiredAction() {
+      return Action.INVESTIGATION_SYSTEM;
+    }
+
+    @Override
+    public void handle(OutboxEvent event, CommandScope scope) {
+      throw new UnsupportedOperationException("A context is required");
+    }
+
+    @Override
+    public void handle(OutboxEvent event, CommandScope scope, CommandContext ctx) {
+      var payload = json.readTree(event.payloadJson());
+      outcomes.handleContradictingEvent(
+          ctx,
+          scope,
+          UUID.fromString(payload.get("findingId").asString()),
+          UUID.fromString(payload.get("predecessorId").asString()));
+    }
+  }
+
+  /**
+   * FR-I-13: a periodic re-check after a verified closure is due. Reopens by rule when the source
+   * no longer satisfies the requirement; never closes, never decides an outcome.
+   */
+  @Component
+  public static class PeriodicReverification implements OutboxHandler {
+
+    private final VerificationService verification;
+    private final JsonMapper json;
+
+    public PeriodicReverification(VerificationService verification, JsonMapper json) {
+      this.verification = verification;
+      this.json = json;
+    }
+
+    @Override
+    public String consumer() {
+      return "investigation.periodic-reverification";
+    }
+
+    @Override
+    public String eventType() {
+      return VerificationService.REVERIFY_EVENT;
+    }
+
+    @Override
+    public String commandType() {
+      return "investigation.verification.reverify.system";
+    }
+
+    @Override
+    public Action requiredAction() {
+      return Action.INVESTIGATION_SYSTEM;
+    }
+
+    @Override
+    public void handle(OutboxEvent event, CommandScope scope) {
+      throw new UnsupportedOperationException("A context is required");
+    }
+
+    @Override
+    public void handle(OutboxEvent event, CommandScope scope, CommandContext ctx) {
+      var payload = json.readTree(event.payloadJson());
+      verification.reverify(
+          ctx,
+          scope,
+          UUID.fromString(payload.get("investigationId").asString()),
+          UUID.fromString(payload.get("requirementId").asString()),
+          UUID.fromString(payload.get("outcomeId").asString()),
+          payload.get("occurrence").asInt(),
+          payload.get("attempt").asInt());
+    }
+  }
 }
