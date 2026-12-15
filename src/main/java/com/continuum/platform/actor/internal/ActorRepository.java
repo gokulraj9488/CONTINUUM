@@ -41,6 +41,24 @@ public class ActorRepository {
         .optional();
   }
 
+  public Optional<Actor> findById(UUID id) {
+    UUID tenant = TenantContext.require();
+    return jdbc.sql(
+            """
+            SELECT id, actor_type, subject FROM platform.actor
+             WHERE tenant_id = :tenant AND id = :id
+            """)
+        .param("tenant", tenant)
+        .param("id", id)
+        .query(
+            (rs, i) ->
+                new Actor(
+                    rs.getObject("id", UUID.class),
+                    ActorType.valueOf(rs.getString("actor_type")),
+                    rs.getString("subject")))
+        .optional();
+  }
+
   public boolean subjectExists(String subject) {
     return findBySubject(subject).isPresent();
   }

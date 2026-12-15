@@ -5,17 +5,24 @@ import com.continuum.platform.actor.ActorMembershipService;
 import com.continuum.platform.actor.CommandContext;
 import com.continuum.platform.authz.Action;
 import com.continuum.platform.authz.AuthorisationService;
+import com.continuum.platform.authz.PrivilegedAccess;
 import com.continuum.platform.error.AuthorisationDeniedException;
 import com.continuum.platform.error.ConflictException;
 import com.continuum.platform.error.NotFoundException;
+import com.continuum.platform.error.ServiceUnavailableException;
 import com.continuum.platform.error.UnauthenticatedException;
 import com.continuum.platform.error.ValidationException;
 import com.continuum.platform.identity.AccountService.Authenticated;
+import com.continuum.platform.identity.internal.IdentityDatabase;
 import com.continuum.platform.identity.internal.IdentityRepository;
 import com.continuum.platform.identity.internal.IdentityRepository.InvitationRow;
 import com.continuum.platform.identity.internal.IdentityRepository.MembershipRow;
 import com.continuum.platform.identity.internal.Secrets;
+import com.continuum.platform.tenancy.TenantResolver;
 import com.continuum.platform.tenancy.TenantTransactions;
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.UnknownHostException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -28,10 +35,17 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -51,11 +65,19 @@ import tools.jackson.databind.node.ObjectNode;
 @ConditionalOnProperty(prefix = "continuum.identity", name = "enabled", havingValue = "true")
 public class OrganisationService {
 
+  private static final Logger log = LoggerFactory.getLogger(OrganisationService.class);
+
+  private static final String UNIQUE_VIOLATION = "23505";
+
+  /** Creation normally takes well under a second; from here on the timings are a warning. */
+  private static final long SLOW_CREATION_MS = 2_000;
+
   private static final Pattern SLUG = Pattern.compile("^[a-z0-9][a-z0-9-]{1,62}$");
   private static final Duration INVITATION_TTL = Duration.ofDays(7);
   private static final java.util.Set<String> PROFILE_KEYS =
       java.util.Set.of("industry", "country", "description", "website", "contactEmail", "size");
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "OrganisationToken")
   public record Token(String accessToken, Instant expiresAt, UUID membershipId, UUID tenantId) {}
 
   public record Organisation(
@@ -88,11 +110,14 @@ public class OrganisationService {
 
   private final IdentityProperties properties;
   private final IdentityRepository repository;
+  private final IdentityDatabase database;
+  private final TenantResolver tenants;
   private final AccountService accounts;
   private final AccessTokenService tokens;
   private final ActorMembershipService members;
   private final AuthorisationService authorisation;
   private final TenantTransactions transactions;
+  private final PrivilegedAccess privileged;
   private final IdentityMail mail;
   private final JsonMapper json;
   private final Clock clock;
@@ -100,21 +125,27 @@ public class OrganisationService {
   public OrganisationService(
       IdentityProperties properties,
       IdentityRepository repository,
+      IdentityDatabase database,
+      TenantResolver tenants,
       AccountService accounts,
       AccessTokenService tokens,
       ActorMembershipService members,
       AuthorisationService authorisation,
       TenantTransactions transactions,
+      PrivilegedAccess privileged,
       IdentityMail mail,
       JsonMapper json,
       Clock clock) {
     this.properties = properties;
     this.repository = repository;
+    this.database = database;
+    this.tenants = tenants;
     this.accounts = accounts;
     this.tokens = tokens;
     this.members = members;
     this.authorisation = authorisation;
     this.transactions = transactions;
+    this.privileged = privileged;
     this.mail = mail;
     this.json = json;
     this.clock = clock;
@@ -122,7 +153,37 @@ public class OrganisationService {
 
   // --------------------------------------------------------------------------- organisations
 
+  /**
+   * Creates an organisation: first the tenant with its owner's actor (one transaction, as the
+   * provisioner role), then its directory entry, the owner's membership and the event (one
+   * transaction, as the identity role). The two cannot share a transaction, because neither role
+   * may touch the other's schema.
+   *
+   * <p>So a failure can only leave a tenant that no one can enter and that has no directory entry,
+   * never an organisation without an owner. That is logged and answered with {@code
+   * ORGANISATION_SETUP_INCOMPLETE}, and the same administrator creating the same identifier again
+   * finishes it: nothing is created twice. Anyone else gets {@code SLUG_TAKEN}.
+   */
   public IdentityRepository.MembershipChoice create(String sessionToken, String name, String slug) {
+    StepTimings timings = new StepTimings();
+    String outcome = "FAILED";
+    try {
+      var created = create(sessionToken, name, slug, timings);
+      outcome = "COMPLETED";
+      return created;
+    } finally {
+      long total = timings.stop();
+      if (total >= SLOW_CREATION_MS) {
+        log.warn("slow organisation creation outcome={} totalMs={} {}", outcome, total, timings);
+      } else {
+        log.info("organisation creation outcome={} totalMs={} {}", outcome, total, timings);
+      }
+    }
+  }
+
+  private IdentityRepository.MembershipChoice create(
+      String sessionToken, String name, String slug, StepTimings timings) {
+    timings.start("authenticate");
     Authenticated a = accounts.authenticate(sessionToken, true);
     if (!a.user().platformAdmin() && !properties.selfServiceOrganisations()) {
       throw new AuthorisationDeniedException(
@@ -134,55 +195,137 @@ public class OrganisationService {
       throw new ValidationException(
           "SLUG_INVALID", "Use 2 to 63 lower-case letters, digits and hyphens");
     }
+    timings.start("identifierCheck");
     if (repository.slugTaken(s)) {
-      throw new ConflictException("SLUG_TAKEN", "This identifier is already used");
+      throw slugTaken();
     }
     String subject = AccountService.SUBJECT_PREFIX + a.user().id();
-    UUID tenantId = provision(s, orgName, subject, a.user().displayName());
-    Actor owner = members.actor(tenantId, subject);
-    UUID membershipId = UUID.randomUUID();
-    repository.insertOrganisation(tenantId, s, orgName, a.user().id());
-    repository.insertMembership(
-        membershipId,
-        a.user().id(),
-        tenantId,
-        owner.id(),
-        ProductRole.ORGANISATION_OWNER.name(),
-        "ACTIVE");
-    accounts.event(a.user().id(), tenantId, "ORGANISATION_CREATED", Map.of("slug", s));
-    return new IdentityRepository.MembershipChoice(
-        membershipId, tenantId, s, orgName, ProductRole.ORGANISATION_OWNER.name(), "ACTIVE");
+    Optional<UUID> provisioned = provision(s, orgName, subject, a.user().displayName(), timings);
+    UUID tenantId;
+    if (provisioned.isPresent()) {
+      tenantId = provisioned.get();
+    } else {
+      timings.start("findUnfinished");
+      tenantId = tenants.resolve(properties.issuer(), s).orElseThrow(this::slugTaken);
+    }
+    try {
+      timings.start("ownerLookup");
+      // An unfinished tenant has exactly one person: the one whose request created it.
+      Actor owner = members.findActor(tenantId, subject).orElseThrow(this::slugTaken);
+      timings.start("record");
+      return record(tenantId, s, orgName, a.user().id(), owner.id(), provisioned.isEmpty());
+    } catch (DataAccessException | TransactionException e) {
+      log.error(
+          "Organisation setup incomplete: tenant {} has no directory entry ({}). The same"
+              + " administrator creating the same identifier again completes it",
+          tenantId,
+          e.getClass().getSimpleName());
+      throw new ServiceUnavailableException(
+          "ORGANISATION_SETUP_INCOMPLETE",
+          "The organisation could not be finished. Create it again with the same identifier to"
+              + " finish it; it will not be created twice",
+          e);
+    }
   }
 
-  private UUID provision(String slug, String name, String subject, String displayName) {
+  /** The directory entry, the owner's membership and the event: all of them or none. */
+  private IdentityRepository.MembershipChoice record(
+      UUID tenantId, String slug, String name, UUID userId, UUID actorId, boolean resumed) {
+    UUID membershipId = UUID.randomUUID();
+    String role = ProductRole.ORGANISATION_OWNER.name();
+    try {
+      return database.inTransaction(
+          () -> {
+            repository.insertOrganisation(tenantId, slug, name, userId);
+            repository.insertMembership(membershipId, userId, tenantId, actorId, role, "ACTIVE");
+            accounts.event(
+                userId,
+                tenantId,
+                "ORGANISATION_CREATED",
+                resumed ? Map.of("slug", slug, "resumed", true) : Map.of("slug", slug));
+            return new IdentityRepository.MembershipChoice(
+                membershipId, tenantId, slug, name, role, "ACTIVE");
+          });
+    } catch (DuplicateKeyException e) {
+      // Another request by the same person for the same identifier finished first: one
+      // organisation.
+      return repository.choicesFor(userId).stream()
+          .filter(m -> m.tenantId().equals(tenantId))
+          .findFirst()
+          .orElseThrow(this::slugTaken);
+    }
+  }
+
+  private ConflictException slugTaken() {
+    return new ConflictException("SLUG_TAKEN", "This identifier is already used");
+  }
+
+  /** The new tenant, or empty when a tenant with this identifier already exists. */
+  private Optional<UUID> provision(
+      String slug, String name, String subject, String displayName, StepTimings timings) {
     IdentityProperties.Database p = properties.provisioner();
     if (p.url() == null || p.username() == null || p.password() == null) {
       throw new IllegalStateException("continuum.identity.provisioner credentials are required");
     }
-    try (Connection c = DriverManager.getConnection(p.url(), p.username(), p.password());
-        PreparedStatement ps =
-            c.prepareStatement("SELECT platform.provision_product_tenant(?, ?, ?, ?, ?, ?)")) {
-      ps.setString(1, slug);
-      ps.setString(2, name);
-      ps.setString(3, properties.issuer());
-      ps.setString(4, slug);
-      ps.setString(5, subject);
-      ps.setString(6, displayName);
-      try (ResultSet rs = ps.executeQuery()) {
-        rs.next();
-        return rs.getObject(1, UUID.class);
+    // Bounded, so that a request cannot hang. Together they stay below the console's limit for this
+    // call (ORGANISATION_CREATE_TIMEOUT_MS in console/src/lib/server/identity.ts).
+    Properties login = new Properties();
+    login.setProperty("user", p.username());
+    login.setProperty("password", p.password());
+    login.setProperty("connectTimeout", "10");
+    login.setProperty("loginTimeout", "15");
+    login.setProperty("socketTimeout", "45");
+    timings.start("resolveHost");
+    resolveHost(p.url());
+    timings.start("connect");
+    try (Connection c = DriverManager.getConnection(p.url(), login)) {
+      timings.start("provision");
+      try (PreparedStatement ps =
+          c.prepareStatement("SELECT platform.provision_product_tenant(?, ?, ?, ?, ?, ?)")) {
+        ps.setString(1, slug);
+        ps.setString(2, name);
+        ps.setString(3, properties.issuer());
+        ps.setString(4, slug);
+        ps.setString(5, subject);
+        ps.setString(6, displayName);
+        try (ResultSet rs = ps.executeQuery()) {
+          rs.next();
+          return Optional.of(rs.getObject(1, UUID.class));
+        }
+      } finally {
+        timings.start("disconnect");
       }
     } catch (java.sql.SQLException e) {
-      throw new IllegalStateException("The organisation could not be provisioned", e);
+      if (UNIQUE_VIOLATION.equals(e.getSQLState())) {
+        return Optional.empty();
+      }
+      log.error("Organisation provisioning failed: sqlState={}", e.getSQLState());
+      throw new ServiceUnavailableException(
+          "ORGANISATION_SETUP_UNAVAILABLE",
+          "The organisation could not be set up now. Try again with the same identifier; it will not"
+              + " be created twice",
+          e);
+    }
+  }
+
+  /**
+   * Looks the database host up on its own, so that a slow name lookup is visible in the timings
+   * instead of being counted as connecting. The driver reports a lookup that fails.
+   */
+  private static void resolveHost(String jdbcUrl) {
+    try {
+      String host = URI.create(jdbcUrl.substring("jdbc:".length())).getHost();
+      if (host != null) {
+        InetAddress.getByName(host);
+      }
+    } catch (IllegalArgumentException | UnknownHostException e) {
+      log.debug("Database host lookup: {}", e.getClass().getSimpleName());
     }
   }
 
   /** An access token for one membership of the session's account. */
   public Token token(String sessionToken, UUID membershipId) {
     Authenticated a = accounts.authenticate(sessionToken, true);
-    if (a.user().mfaRequired() && !accounts.mfaEnabled(a.user().id())) {
-      throw new UnauthenticatedException("MFA_ENROLMENT_REQUIRED");
-    }
     MembershipRow m =
         repository
             .membership(membershipId)
@@ -190,6 +333,14 @@ public class OrganisationService {
             .orElseThrow(() -> new NotFoundException("No such membership"));
     if (!"ACTIVE".equals(m.status())) {
       throw new AuthorisationDeniedException("organisation.access", "The membership is not active");
+    }
+    // BUG-06: a privileged role needs a second factor. It is checked here against the live policy,
+    // so a role granted after sign-in takes effect when the next access token is minted (5 min).
+    if (!accounts.mfaEnabled(a.user().id())
+        && (accounts.mfaMandatory(a.user(), false)
+            || privileged.holds(m.tenantId(), m.actorId()))) {
+      accounts.flagMfaRequired(a.user().id());
+      throw new UnauthenticatedException("MFA_ENROLMENT_REQUIRED");
     }
     var org = repository.organisation(m.tenantId()).orElseThrow();
     AccessTokenService.Minted minted =

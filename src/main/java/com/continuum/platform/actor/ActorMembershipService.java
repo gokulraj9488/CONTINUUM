@@ -3,9 +3,12 @@ package com.continuum.platform.actor;
 import com.continuum.platform.actor.internal.ActorRepository;
 import com.continuum.platform.authz.Action;
 import com.continuum.platform.authz.AuthorisationService;
+import com.continuum.platform.authz.TenantPolicyService;
 import com.continuum.platform.command.CommandRunner;
+import com.continuum.platform.error.NotFoundException;
 import com.continuum.platform.error.ValidationException;
 import com.continuum.platform.tenancy.TenantTransactions;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -38,12 +41,15 @@ public class ActorMembershipService {
   private final TenantTransactions transactions;
   private final AuthorisationService authorisation;
   private final ActorRepository repository;
+  private final TenantPolicyService policies;
 
   public ActorMembershipService(
       CommandRunner runner,
       TenantTransactions transactions,
       AuthorisationService authorisation,
-      ActorRepository repository) {
+      ActorRepository repository,
+      TenantPolicyService policies) {
+    this.policies = policies;
     this.runner = runner;
     this.transactions = transactions;
     this.authorisation = authorisation;
@@ -60,9 +66,12 @@ public class ActorMembershipService {
   }
 
   public Actor actor(UUID tenantId, String subject) {
-    return transactions
-        .executeReadOnly(tenantId, () -> repository.findBySubject(subject))
+    return findActor(tenantId, subject)
         .orElseThrow(() -> new IllegalStateException("No actor " + subject));
+  }
+
+  public Optional<Actor> findActor(UUID tenantId, String subject) {
+    return transactions.executeReadOnly(tenantId, () -> repository.findBySubject(subject));
   }
 
   /**
@@ -90,7 +99,10 @@ public class ActorMembershipService {
         });
   }
 
-  /** Changes a member's roles to exactly the given set (a product-role change). */
+  /**
+   * Changes a member's built-in roles to exactly the given set (a product-role change). The
+   * member's custom roles (FR-A-02) are kept; they change only through {@link #setCustomRoles}.
+   */
   public void setRoles(CommandContext ctx, UUID actorId, Set<String> roles, String reason) {
     validate(roles);
     runner.execute(
@@ -100,8 +112,59 @@ public class ActorMembershipService {
           authorisation.require(ctx, Action.MEMBER_MANAGE);
           scope.detail("actorId", actorId);
           scope.detail("roles", new TreeSet<>(roles));
-          applyRoles(actorId, roles, ctx.actor().id(), reason);
+          Set<String> target = new TreeSet<>(roles);
+          repository.effectiveRoles(actorId).stream()
+              .filter(TenantPolicyService::isCustomRole)
+              .forEach(target::add);
+          applyRoles(actorId, target, ctx.actor().id(), reason);
           return null;
+        });
+  }
+
+  /**
+   * FR-A-02: sets a person's custom roles to exactly the given set, keeping their built-in roles.
+   * Each custom role must exist in the tenant's active policy; system actors cannot hold one.
+   */
+  public Set<String> setCustomRoles(
+      CommandContext ctx, UUID actorId, Set<String> customRoles, String reason) {
+    if (reason == null || reason.isBlank() || reason.length() > 300) {
+      throw new ValidationException(
+          "REASON_REQUIRED", "A reason of at most 300 characters is required");
+    }
+    for (String role : customRoles) {
+      if (!TenantPolicyService.isCustomRole(role)) {
+        throw new ValidationException("ROLE_NOT_CUSTOM", "'" + role + "' is not a custom role");
+      }
+    }
+    return runner.execute(
+        ctx,
+        "organisation.member.custom_roles.change",
+        scope -> {
+          authorisation.require(ctx, Action.MEMBER_MANAGE);
+          scope.detail("actorId", actorId);
+          scope.detail("customRoles", new TreeSet<>(customRoles));
+          Actor target =
+              repository
+                  .findById(actorId)
+                  .orElseThrow(() -> new NotFoundException("Member not found"));
+          if (target.type() != ActorType.HUMAN) {
+            throw new ValidationException(
+                "ROLE_NOT_ALLOWED", "A custom role can be held by a person only");
+          }
+          Set<String> existing = policies.customRoles();
+          for (String role : customRoles) {
+            if (!existing.contains(role)) {
+              throw new ValidationException(
+                  "CUSTOM_ROLE_UNKNOWN",
+                  "'" + role + "' has no permissions in the tenant's policy; define it first");
+            }
+          }
+          Set<String> wanted = new TreeSet<>(customRoles);
+          repository.effectiveRoles(actorId).stream()
+              .filter(r -> !TenantPolicyService.isCustomRole(r))
+              .forEach(wanted::add);
+          applyRoles(actorId, wanted, ctx.actor().id(), reason.strip());
+          return repository.effectiveRoles(actorId);
         });
   }
 

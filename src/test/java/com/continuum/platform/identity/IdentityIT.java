@@ -57,6 +57,7 @@ class IdentityIT extends IntegrationFlowTest {
   @Autowired IdentityMail mail;
   @Autowired AccessTokenService accessTokens;
   @Autowired AccountService accounts;
+  @Autowired IdentityProperties identityProperties;
   @Autowired com.continuum.platform.identity.internal.IdentityRepository identities;
 
   /**
@@ -123,6 +124,9 @@ class IdentityIT extends IntegrationFlowTest {
 
   /** Signs in the bootstrap administrator with an enrolled authenticator. */
   private String[] adminSession() {
+    // An earlier test may have moved the time on; signing in before that time would let the session
+    // go idle between the password and the code.
+    clock.set(testTime.isAfter(Instant.now()) ? testTime : Instant.now());
     var login =
         ok(id("POST", "/login", Map.of("email", ADMIN_EMAIL, "password", ADMIN_PASSWORD), null));
     String session = (String) login.get("sessionToken");
@@ -154,6 +158,23 @@ class IdentityIT extends IntegrationFlowTest {
             .map(m -> (String) m.get("membershipId"))
             .findFirst()
             .orElseThrow();
+  }
+
+  /** Signs a member in with the invitation password, enrols an authenticator, returns a token. */
+  private String enrolledToken(String email, String membership) {
+    var login =
+        ok(
+            id(
+                "POST",
+                "/login",
+                Map.of("email", email, "password", "Member-Passphrase-" + email.hashCode()),
+                null));
+    assertThat(login.get("mfaEnrolmentRequired")).isEqualTo(true);
+    String pending = (String) login.get("sessionToken");
+    var enrol = ok(id("POST", "/mfa/enrol", null, pending));
+    byte[] secret = base32((String) enrol.get("secretBase32"));
+    var confirmed = ok(id("POST", "/mfa/confirm", Map.of("code", nextCode(secret)), pending));
+    return accessToken((String) confirmed.get("sessionToken"), membership);
   }
 
   /** Creates an organisation and returns [slug, ownerMembershipId]. */
@@ -359,9 +380,24 @@ class IdentityIT extends IntegrationFlowTest {
                 "/api/v1/organisation/members/" + memberId + "/role",
                 Map.of("role", "AUDITOR"));
     assertThat(change.status()).as(change.body()).isEqualTo(204);
-    var after = api().get(accessToken(memberSession, membership), "/api/v1/organisation/me").map();
+    var refused = id("POST", "/token", Map.of("membershipId", membership), memberSession);
+    assertThat(refused.status())
+        .isEqualTo(401); // an auditor holds raw-data reads: authenticator first
+    var after = api().get(enrolledToken(email, membership), "/api/v1/organisation/me").map();
     assertThat((List<String>) after.get("policyRoles")).containsExactly("auditor_readonly");
     assertThat((List<String>) after.get("allowedActions")).doesNotContain("investigation.create");
+    // FR-A-03: the role change is in the tenant's hash-chained audit trail, attributed to the
+    // owner who made it and naming the roles granted.
+    var roleChanges =
+        api().get(ownerA, "/api/v1/audit/records?afterSequence=0&limit=500").list().stream()
+            .filter(r -> "organisation.member.role.change".equals(r.get("commandType")))
+            .toList();
+    assertThat(roleChanges).hasSize(1);
+    assertThat(roleChanges.get(0))
+        .containsEntry("outcome", "SUCCESS")
+        .containsEntry("actorType", "HUMAN");
+    assertThat((String) roleChanges.get(0).get("details")).contains("auditor_readonly");
+    assertThat(roleChanges.get(0).get("recordHash")).isNotNull();
   }
 
   @Test
@@ -373,7 +409,7 @@ class IdentityIT extends IntegrationFlowTest {
     String email = "suspended-" + UUID.randomUUID() + "@continuum.test";
     String memberSession = invitedMember(owner, email, "INVESTIGATOR");
     String membership = membershipOf(memberSession, org[0]);
-    String token = accessToken(memberSession, membership);
+    String token = enrolledToken(email, membership);
     assertThat(api().get(token, "/api/v1/organisation/me").status()).isEqualTo(200);
 
     var suspend =
@@ -572,6 +608,266 @@ class IdentityIT extends IntegrationFlowTest {
       org.assertj.core.api.Assertions.assertThatThrownBy(
               () -> s.executeQuery("SELECT * FROM platform.actor"))
           .hasMessageContaining("permission denied");
+    }
+  }
+
+  // ------------------------------------------------------- organisation creation, when it goes
+  // wrong
+
+  private static String newSlug() {
+    return "org-" + UUID.randomUUID().toString().substring(0, 8);
+  }
+
+  private TestApi.Response create(String session, String slug) {
+    return id(
+        "POST", "/organisations", Map.of("name", "Organisation " + slug, "slug", slug), session);
+  }
+
+  private static int count(String sql) throws SQLException {
+    try (Connection c = TestDatabase.superuserConnection();
+        Statement s = c.createStatement();
+        var rs = s.executeQuery(sql)) {
+      rs.next();
+      return rs.getInt(1);
+    }
+  }
+
+  private static void superuser(String sql) throws SQLException {
+    try (Connection c = TestDatabase.superuserConnection();
+        Statement s = c.createStatement()) {
+      s.execute(sql);
+    }
+  }
+
+  /** Exactly one tenant, one directory entry, one owner and one creation event. */
+  private static void assertOneCompleteOrganisation(String slug) throws SQLException {
+    assertThat(count("SELECT count(*) FROM platform.tenant WHERE slug = '" + slug + "'")).isOne();
+    assertThat(
+            count(
+                "SELECT count(*) FROM identity.organisation o JOIN platform.tenant t"
+                    + " ON t.id = o.tenant_id AND t.slug = o.slug WHERE o.slug = '"
+                    + slug
+                    + "'"))
+        .isOne();
+    assertThat(
+            count(
+                "SELECT count(*) FROM identity.membership m JOIN identity.organisation o"
+                    + " USING (tenant_id) JOIN platform.actor a ON a.tenant_id = m.tenant_id"
+                    + " AND a.id = m.actor_id WHERE m.product_role = 'ORGANISATION_OWNER'"
+                    + " AND m.status = 'ACTIVE' AND o.slug = '"
+                    + slug
+                    + "'"))
+        .isOne();
+    assertThat(
+            count(
+                "SELECT count(*) FROM identity.event WHERE event_type = 'ORGANISATION_CREATED'"
+                    + " AND detail->>'slug' = '"
+                    + slug
+                    + "'"))
+        .isOne();
+  }
+
+  @Test
+  @Order(11)
+  void aSlowCreationStillCompletesAndRepeatingItIsRefusedWithoutADuplicate() throws Exception {
+    String session = adminSession()[0];
+    String slug = newSlug();
+    TestApi.Response created;
+    try (Connection blocker = TestDatabase.superuserConnection();
+        Statement s = blocker.createStatement();
+        var executor = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+      blocker.setAutoCommit(false);
+      s.execute("LOCK TABLE platform.tenant IN SHARE MODE");
+      var pending = executor.submit(() -> create(session, slug));
+      Thread.sleep(3_000);
+      assertThat(pending.isDone()).isFalse();
+      blocker.rollback();
+      created = pending.get(60, java.util.concurrent.TimeUnit.SECONDS);
+    }
+    assertThat(created.status()).as(created.body()).isEqualTo(201);
+    assertOneCompleteOrganisation(slug);
+    // What the console does after an answer it never received: the session lists the organisation.
+    assertThat(membershipOf(session, slug)).isEqualTo(created.map().get("membershipId"));
+    var again = create(session, slug);
+    assertThat(again.status()).isEqualTo(409);
+    assertThat(again.body()).contains("SLUG_TAKEN");
+    assertOneCompleteOrganisation(slug);
+  }
+
+  @Test
+  @Order(12)
+  void simultaneousCreationsOfOneIdentifierLeaveOneOrganisation() throws Exception {
+    String session = adminSession()[0];
+    String slug = newSlug();
+    List<TestApi.Response> answers = new ArrayList<>();
+    try (Connection blocker = TestDatabase.superuserConnection();
+        Statement s = blocker.createStatement();
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      // Both requests pass the identifier check before either can create the tenant.
+      blocker.setAutoCommit(false);
+      s.execute("LOCK TABLE platform.tenant IN SHARE MODE");
+      var first = executor.submit(() -> create(session, slug));
+      var second = executor.submit(() -> create(session, slug));
+      Thread.sleep(2_000);
+      blocker.rollback();
+      answers.add(first.get(60, java.util.concurrent.TimeUnit.SECONDS));
+      answers.add(second.get(60, java.util.concurrent.TimeUnit.SECONDS));
+    }
+    String membership = membershipOf(session, slug);
+    assertThat(answers)
+        .allSatisfy(
+            r -> {
+              assertThat(r.status()).as(r.body()).isEqualTo(201);
+              assertThat(r.map().get("membershipId")).isEqualTo(membership);
+            });
+    assertOneCompleteOrganisation(slug);
+  }
+
+  @Test
+  @Order(13)
+  void aFailureHalfWayIsReportedLeavesNoPartialRecordAndIsFinishedByRepeatingIt() throws Exception {
+    String session = adminSession()[0];
+    String slug = newSlug();
+    superuser(
+        "CREATE FUNCTION public.fail_membership() RETURNS trigger LANGUAGE plpgsql AS"
+            + " $$ BEGIN RAISE EXCEPTION 'simulated failure'; END $$");
+    superuser(
+        "CREATE TRIGGER fail_membership BEFORE INSERT ON identity.membership"
+            + " FOR EACH ROW EXECUTE FUNCTION public.fail_membership()");
+    try {
+      var failed = create(session, slug);
+      assertThat(failed.status()).as(failed.body()).isEqualTo(503);
+      assertThat(failed.body())
+          .contains("ORGANISATION_SETUP_INCOMPLETE")
+          .doesNotContain("simulated failure");
+    } finally {
+      superuser("DROP TRIGGER fail_membership ON identity.membership");
+      superuser("DROP FUNCTION public.fail_membership()");
+    }
+    // The directory entry was rolled back with the membership: no organisation without an owner.
+    assertThat(count("SELECT count(*) FROM identity.organisation WHERE slug = '" + slug + "'"))
+        .isZero();
+    assertThat(count("SELECT count(*) FROM platform.tenant WHERE slug = '" + slug + "'")).isOne();
+
+    var resumed = create(session, slug);
+    assertThat(resumed.status()).as(resumed.body()).isEqualTo(201);
+    assertOneCompleteOrganisation(slug);
+    assertThat(accessToken(session, resumed.map().get("membershipId"))).isNotBlank();
+  }
+
+  @Test
+  @Order(14)
+  void anUnfinishedOrganisationOfSomeoneElseCannotBeTakenOver() throws Exception {
+    String session = adminSession()[0];
+    String slug = newSlug();
+    superuser(
+        "SELECT platform.provision_product_tenant('"
+            + slug
+            + "', 'Other', '"
+            + identityProperties.issuer()
+            + "', '"
+            + slug
+            + "', 'user:"
+            + UUID.randomUUID()
+            + "', 'Someone Else')");
+    var refused = create(session, slug);
+    assertThat(refused.status()).as(refused.body()).isEqualTo(409);
+    assertThat(refused.body()).contains("SLUG_TAKEN");
+    assertThat(count("SELECT count(*) FROM identity.organisation WHERE slug = '" + slug + "'"))
+        .isZero();
+  }
+
+  /**
+   * BUG-06: a second factor is mandatory for anyone holding a privileged permission (approve,
+   * accept risk, administer members, policy, integrations, retention, erasure). An ordinary role is
+   * not forced, and the requirement is checked at every access-token mint, so a role granted later
+   * takes effect and an authenticator held by a privileged account cannot be removed.
+   */
+  @Test
+  @Order(15)
+  @SuppressWarnings("unchecked")
+  void privilegedRolesMustUseASecondFactorAndOrdinaryRolesAreNotForced() {
+    String[] admin = adminSession();
+    String[] org = organisation(admin[0]);
+    String owner = accessToken(admin[0], org[1]);
+
+    // An ordinary role (risk analyst) gets a token without an authenticator and is not flagged.
+    String analystEmail = "ordinary-" + UUID.randomUUID() + "@continuum.test";
+    String analystSession = invitedMember(owner, analystEmail, "RISK_ANALYST");
+    String analystMembership = membershipOf(analystSession, org[0]);
+    assertThat(
+            id("POST", "/token", Map.of("membershipId", analystMembership), analystSession)
+                .status())
+        .isEqualTo(200);
+    assertThat(ok(id("GET", "/session", null, analystSession)).get("mfaRequired")).isEqualTo(false);
+
+    // A privileged role (GRC manager: approves and accepts risk) is refused until enrolled.
+    String grcEmail = "privileged-" + UUID.randomUUID() + "@continuum.test";
+    String grcSession = invitedMember(owner, grcEmail, "GRC_MANAGER");
+    String grcMembership = membershipOf(grcSession, org[0]);
+    var refused = id("POST", "/token", Map.of("membershipId", grcMembership), grcSession);
+    assertThat(refused.status()).isEqualTo(401);
+    assertThat(refused.body()).contains("MFA_ENROLMENT_REQUIRED");
+    // The account is now flagged: the next sign-in is routed to enrolment, and it cannot be undone.
+    var login =
+        ok(
+            id(
+                "POST",
+                "/login",
+                Map.of("email", grcEmail, "password", "Member-Passphrase-" + grcEmail.hashCode()),
+                null));
+    assertThat(login.get("mfaEnrolmentRequired")).isEqualTo(true);
+    String pending = (String) login.get("sessionToken");
+    var enrol = ok(id("POST", "/mfa/enrol", null, pending));
+    byte[] secret = base32((String) enrol.get("secretBase32"));
+    var confirmed = ok(id("POST", "/mfa/confirm", Map.of("code", nextCode(secret)), pending));
+    String enrolled = (String) confirmed.get("sessionToken");
+    assertThat(id("POST", "/token", Map.of("membershipId", grcMembership), enrolled).status())
+        .isEqualTo(200);
+    var removal =
+        id(
+            "POST",
+            "/mfa/disable",
+            Map.of("password", "Member-Passphrase-" + grcEmail.hashCode()),
+            enrolled);
+    assertThat(removal.status()).isEqualTo(400);
+    assertThat(removal.body()).contains("MFA_REQUIRED_BY_POLICY");
+
+    // A role granted later takes effect at the next token: the analyst becomes an approver.
+    var members = api().get(owner, "/api/v1/organisation/members").list();
+    String analystMemberId =
+        (String)
+            members.stream()
+                .filter(m -> analystEmail.equals(m.get("email")))
+                .findFirst()
+                .orElseThrow()
+                .get("membershipId");
+    assertThat(
+            api()
+                .post(
+                    owner,
+                    "/api/v1/organisation/members/" + analystMemberId + "/role",
+                    Map.of("role", "GRC_MANAGER"))
+                .status())
+        .isEqualTo(204);
+    var elevated = id("POST", "/token", Map.of("membershipId", analystMembership), analystSession);
+    assertThat(elevated.status()).isEqualTo(401);
+    assertThat(elevated.body()).contains("MFA_ENROLMENT_REQUIRED");
+
+    // An existing session is not let through either: the account is flagged now, so the same
+    // session is refused on a call that needs the second factor until an authenticator exists.
+    var existing = id("GET", "/sessions", null, analystSession);
+    assertThat(existing.status()).isEqualTo(401);
+    assertThat(existing.body()).contains("MFA_ENROLMENT_REQUIRED");
+
+    // Investigators (they attest fixes) and auditors (they read raw data) are forced as well.
+    for (String role : List.of("INVESTIGATOR", "AUDITOR")) {
+      String email = role.toLowerCase() + "-" + UUID.randomUUID() + "@continuum.test";
+      String session = invitedMember(owner, email, role);
+      var denied =
+          id("POST", "/token", Map.of("membershipId", membershipOf(session, org[0])), session);
+      assertThat(denied.status()).as(role).isEqualTo(401);
+      assertThat(denied.body()).contains("MFA_ENROLMENT_REQUIRED");
     }
   }
 }

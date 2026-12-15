@@ -194,7 +194,8 @@ public final class OidcService {
     String token = accounts.newSession(user.id(), "OIDC", p.id(), mfaSatisfied, userAgent);
     accounts.event(
         user.id(), null, "LOGIN", Map.of("method", "OIDC", "provider", p.id(), "idpMfa", idpMfa));
-    return new AccountService.SignIn(token, !mfaSatisfied, false);
+    boolean enrolmentDue = !accounts.mfaEnabled(user.id()) && accounts.mfaMandatory(user, true);
+    return new AccountService.SignIn(token, !mfaSatisfied, enrolmentDue);
   }
 
   private UUID linkOrCreate(

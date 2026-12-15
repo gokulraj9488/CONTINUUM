@@ -1,5 +1,6 @@
 package com.continuum.platform.identity;
 
+import com.continuum.platform.authz.PrivilegedAccess;
 import com.continuum.platform.error.ConflictException;
 import com.continuum.platform.error.TooManyRequestsException;
 import com.continuum.platform.error.UnauthenticatedException;
@@ -85,6 +86,8 @@ public final class AccountService {
   private final JsonMapper json;
   private final Clock clock;
 
+  private final PrivilegedAccess privileged;
+
   public AccountService(
       IdentityProperties properties,
       IdentityRepository repository,
@@ -93,7 +96,9 @@ public final class AccountService {
       SecretBox box,
       AccessTokenService tokens,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      PrivilegedAccess privileged) {
+    this.privileged = privileged;
     this.properties = properties;
     this.repository = repository;
     this.db = db;
@@ -151,9 +156,10 @@ public final class AccountService {
     }
     repository.recordAttempt(emailHash, addressHash, true);
     boolean hasMfa = mfaEnabled(user.id());
+    boolean mandatory = mfaMandatory(user, true);
     String token = newSession(user.id(), "PASSWORD", null, !hasMfa, userAgent);
     event(user.id(), null, "LOGIN", Map.of("method", "PASSWORD", "mfaPending", hasMfa));
-    return new SignIn(token, hasMfa, !hasMfa && user.mfaRequired());
+    return new SignIn(token, hasMfa, !hasMfa && mandatory);
   }
 
   /** Creates a session for a user already authenticated (password or federated sign-in). */
@@ -195,11 +201,50 @@ public final class AccountService {
     if (requireMfa && !s.mfaSatisfied()) {
       throw new UnauthenticatedException("MFA_REQUIRED");
     }
-    if (requireMfa && u.mfaRequired() && !mfaEnabled(u.id())) {
+    if (requireMfa && mfaMandatory(u, false) && !mfaEnabled(u.id())) {
       throw new UnauthenticatedException("MFA_ENROLMENT_REQUIRED");
     }
     repository.touchSession(s.id(), now, now.plus(properties.sessionIdleTimeout()));
     return new Authenticated(s, u);
+  }
+
+  /**
+   * Whether this account must use a second factor (BUG-06): platform administrators, accounts
+   * flagged by policy, and anyone who holds a privileged permission in an organisation. With {@code
+   * evaluate}, the account's active memberships are checked against their organisations' policies
+   * and a privileged account is flagged, so the requirement stays (an authenticator cannot be
+   * removed afterwards) and is cheap to read on each request. Without it, only the stored flag and
+   * the platform-administrator mark are read, which is what each request needs.
+   */
+  public boolean mfaMandatory(UserRow u, boolean evaluate) {
+    if (u.mfaRequired() || u.platformAdmin()) {
+      return true;
+    }
+    if (evaluate && holdsPrivilege(u.id())) {
+      flagMfaRequired(u.id());
+      return true;
+    }
+    return false;
+  }
+
+  /** Makes the second factor a standing requirement of the account (sticky). */
+  public void flagMfaRequired(UUID userId) {
+    repository.setMfaRequired(userId, true);
+    event(userId, null, "MFA_REQUIRED_BY_PRIVILEGE", Map.of());
+  }
+
+  /** True when any active membership of the account holds a privileged permission. */
+  public boolean holdsPrivilege(UUID userId) {
+    for (var choice : repository.choicesFor(userId)) {
+      if (!"ACTIVE".equals(choice.status())) {
+        continue;
+      }
+      var m = repository.membership(choice.membershipId());
+      if (m.isPresent() && privileged.holds(m.get().tenantId(), m.get().actorId())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public Me me(String sessionToken) {
@@ -217,7 +262,7 @@ public final class AccountService {
         u.displayName(),
         u.platformAdmin(),
         mfaEnabled(u.id()),
-        u.mfaRequired(),
+        mfaMandatory(u, false),
         a.session().mfaSatisfied(),
         a.session().id(),
         expires,
@@ -365,7 +410,7 @@ public final class AccountService {
   public void disableMfa(String sessionToken, String password) {
     Authenticated a = authenticate(sessionToken, true);
     UserRow u = a.user();
-    if (u.mfaRequired()) {
+    if (mfaMandatory(u, true)) {
       throw new ValidationException(
           "MFA_REQUIRED_BY_POLICY", "Your account requires an authenticator; it cannot be removed");
     }

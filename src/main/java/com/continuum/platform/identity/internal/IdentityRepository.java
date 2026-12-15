@@ -812,6 +812,7 @@ public class IdentityRepository {
         .update();
   }
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "IdentityEventView")
   public record EventView(Instant occurredAt, UUID userId, String eventType, String detail) {}
 
   public List<EventView> eventsForTenant(UUID tenantId, int limit) {

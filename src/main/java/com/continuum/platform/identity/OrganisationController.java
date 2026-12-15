@@ -39,6 +39,7 @@ public class OrganisationController {
 
   public record RoleRequest(@NotNull ProductRole role) {}
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "OrganisationReasonRequest")
   public record ReasonRequest(@Size(max = 300) String reason) {}
 
   private final OrganisationService organisations;
