@@ -1,0 +1,3 @@
+campaign_ref,provider,account_id,reviewer_ref,decision,decided_at,source_record_id
+Q4-2026,okta,acct-e1001,E1002,CERTIFY,2026-12-01T09:00:00Z,D1
+Q4-2026,okta,acct-e1003,E1002,CERTIFY,2026-12-01T09:05:00Z,D2

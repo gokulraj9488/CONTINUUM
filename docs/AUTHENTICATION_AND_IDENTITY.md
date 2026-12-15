@@ -1,8 +1,10 @@
 # Authentication and identity
 
-Status: **implemented and tested** in the authenticated product (`product` profile). **Not hosted**: the product runs
-only in isolated test environments until its hosting is approved. The public reviewer demonstration
-(`continuum.gokul.quest`) has no product sign-in, registration or AI provider settings.
+Status: **implemented and tested** in the authenticated product (`product` profile), locally. **Not hosted**: the
+product runs only in local isolated environments; no hosting exists or has been approved. The demonstration sandboxes
+(local presenter stack; a public reviewer host was planned but never deployed) have no product sign-in, registration
+or AI provider settings. Single sign-on was tested only against a local OpenID Connect provider, and e-mail only in
+capture mode.
 
 ## Architecture
 
@@ -32,7 +34,9 @@ browser directly, even if the API were reachable.
   code's step must be newer than the last one used, so a code cannot be replayed. Seeds are sealed with AES-256-GCM
   (`SecretBox`, key `identitymfa`, bound to the account). Ten single-use recovery codes are shown once and stored as
   SHA-256. Accounts can be marked "MFA required" (the first platform administrator always is): until enrolment, nothing
-  but enrolment is allowed.
+  but enrolment is allowed. Since 2026-12-15 the requirement also applies to every platform administrator and to anyone whose
+  organisation policy allows a privileged permission (approve, accept risk, administer); it is checked at sign-in and at each
+  access-token mint and cannot be removed once set. See [MFA_POLICY.md](MFA_POLICY.md).
 - **Federated sign-in (OpenID Connect).** Generic, with Microsoft Entra ID and Google Workspace as configured kinds.
   Authorization Code flow with PKCE (S256), a single-use `state` and a `nonce`, all kept server-side (10 minutes); the
   console also binds the state to the browser with a short-lived httpOnly cookie. The code is exchanged server to
@@ -63,7 +67,12 @@ browser directly, even if the API were reachable.
 
 - Organisations are created by platform administrators (or by any account with `self-service-organisations`). Creation
   provisions a tenant with `platform.provision_product_tenant` (the provisioner login) and makes the creator its
-  **Organisation owner**.
+  **Organisation owner**. The tenant is one transaction and the directory entry, the owner's membership and the event
+  are another (two database roles, neither of which may touch the other's schema). If the second fails, the API logs
+  it and answers `ORGANISATION_SETUP_INCOMPLETE`; the same administrator creating the same identifier again finishes
+  it. Nobody else can take it over, and one identifier never yields two organisations.
+- The console allows 90 s for a creation. If no answer arrives it does not repeat the request: it reads the person's
+  memberships until the organisation appears, and looks again before any later attempt.
 - Invitations: an owner or administrator invites an e-mail address with a product role; the link (7 days, single use,
   stored as SHA-256) is e-mailed when SMTP is configured and is always shown to the inviting administrator. A new
   person creates their account through the link (the link proves the address); an existing account accepts while

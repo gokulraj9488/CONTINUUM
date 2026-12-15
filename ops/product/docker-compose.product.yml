@@ -16,7 +16,7 @@ services:
       - pgdata:/var/lib/postgresql/data
     networks: [internal]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d continuum"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d continuum"]
       interval: 5s
       timeout: 3s
       retries: 30

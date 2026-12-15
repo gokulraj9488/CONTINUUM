@@ -1,0 +1,85 @@
+# CONTINUUM hardening overlay (AP-4 C3/D1), local only. Use WITH a base file, never alone:
+#   product: docker compose -p continuum-hp --env-file <env> -f ops/product/docker-compose.product.yml \
+#                           -f ops/hardened/docker-compose.hardened.yml up -d --no-build
+#   demo:    docker compose -p continuum-hd --env-file <env> -f ops/demo/docker-compose.demo.yml \
+#                           -f ops/ci/docker-compose.demo-ci.yml -f ops/hardened/docker-compose.hardened.yml up -d --no-build
+# Set HARDENED_HTTPS_PORT (default 8443) so two hardened stacks can run side by side.
+#
+# Applied to every service: read-only root filesystem, all Linux capabilities dropped, no-new-privileges,
+# non-root user, CPU / memory / process limits, restart policy. Writes are allowed ONLY on the paths below
+# (the complete writable-path inventory; anything else fails with "read-only file system"):
+#   postgres : volume pgdata -> /var/lib/postgresql/data (the database); tmpfs /var/run/postgresql (socket, pid), /tmp
+#   db-roles : tmpfs /tmp (one-shot job; exits)
+#   api      : tmpfs /tmp (JVM perf data, Tomcat work dir, multipart temp); logs go to stdout
+#   console  : tmpfs /tmp (HOME, npm cache), tmpfs /app/.next/cache (Next.js fetch/image cache)
+#   proxy    : tmpfs /data (Caddy local CA and certificates: regenerated whenever the proxy is recreated),
+#              tmpfs /config, tmpfs /tmp
+# tmpfs contents are RAM-backed, size-bounded, and discarded on restart. Nothing is bind-mounted writable.
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *hardened
+    user: "70:70"
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 200
+    shm_size: 128m
+    tmpfs:
+      - /var/run/postgresql:uid=70,gid=70,mode=0700,size=8m
+      - /tmp:uid=70,gid=70,mode=1777,size=64m
+  db-roles:
+    <<: *hardened
+    restart: "no"
+    user: "70:70"
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 50
+    tmpfs:
+      - /tmp:uid=70,gid=70,mode=1777,size=8m
+  api:
+    <<: *hardened
+    mem_limit: 1280m
+    cpus: 1.5
+    pids_limit: 400
+    tmpfs:
+      - /tmp:uid=100,gid=101,mode=1777,size=128m
+    environment:
+      CONTINUUM_PUBLIC_BASE_URL: https://localhost:${HARDENED_HTTPS_PORT:-8443}
+  console:
+    <<: *hardened
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 200
+    ports: !reset []
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+      - /app/.next/cache:uid=100,gid=101,mode=0755,size=64m
+    environment:
+      HOME: /tmp
+      npm_config_cache: /tmp/.npm
+  proxy:
+    <<: *hardened
+    image: caddy:2.8-alpine
+    user: "1000:1000"
+    # The caddy binary carries the file capability cap_net_bind_service; with every capability dropped the kernel
+    # refuses to exec it. This one capability is the only one added anywhere (the proxy listens on 8443, so it
+    # is not used for a privileged port).
+    cap_add: [NET_BIND_SERVICE]
+    depends_on: [console]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 100
+    ports: !override
+      - "127.0.0.1:${HARDENED_HTTPS_PORT:-8443}:8443"
+    volumes: !override
+      - ../hardened/Caddyfile.local:/etc/caddy/Caddyfile:ro
+    tmpfs:
+      - /data:uid=1000,gid=1000,mode=0700,size=16m
+      - /config:uid=1000,gid=1000,mode=0700,size=8m
+      - /tmp:uid=1000,gid=1000,mode=1777,size=8m
+    networks: [internal]

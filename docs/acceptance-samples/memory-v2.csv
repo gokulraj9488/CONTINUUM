@@ -1,0 +1,5 @@
+ref,type,identifier,title,description,satisfies,implements,mitigates
+OBL-1,OBLIGATION,ISO27001-A.5.18,,,,,
+POL-1,POLICY,,Access control policy,,OBL-1,,
+CTL-1,CONTROL,AC-02,,Leavers' accounts are disabled within four hours,,POL-1,RSK-1
+RSK-1,RISK,,Unauthorised access by former staff,,,,

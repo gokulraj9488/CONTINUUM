@@ -8,6 +8,8 @@
 | Date | 2026-11-12 |
 | Related | [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) |
 
+> **Freeze note (2026-12-13).** This is the specification, not a description of the frozen code. Some terms here are not implemented as written (for example the `two_person` independence rule, `scheduled` verification timing, and some finding and currency states). The differences are listed in [DOMAIN_MODEL_EXPLAINED.md](DOMAIN_MODEL_EXPLAINED.md) section 10; where the two disagree, the code and that section are authoritative.
+
 This document defines the ubiquitous language, the conceptual model, the core entities and relationships, the temporal and provenance model, and the lifecycle state machines. It is conceptual: it does not prescribe tables or classes, although it is written so that a relational implementation follows directly (see ADR-002).
 
 ---

@@ -1,0 +1,1 @@
+Database round trip (select 1, application connection, n=3000): p50=0.820 ms  p95=1.291 ms  p99=1.501 ms  max=2.151 ms

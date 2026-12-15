@@ -1,8 +1,20 @@
-# Production readiness (2026-11-18)
+# Production readiness (2026-11-18; AP-4 local validation added 2026-12-08)
 
 **The authenticated product is not production-ready and is not hosted.** It is implemented and tested in isolated
 environments. The public reviewer demonstration is the only deployed environment, with fictional data only. Passing
 tests are evidence of behaviour, not a security certification.
+
+## Two levels of readiness (AP-4, 2026-12-08)
+
+| Level | Meaning | State |
+|---|---|---|
+| **L1: local production-like validated** | The product runs from its built images on one developer machine with production-style hardening, backup and tested restore, monitoring with fault injection, free scans and automated accessibility checks. Costs nothing. | **Reached for the items listed in `AP_4_READINESS_MATRIX.md` (final record: `AP_4_FINAL_VALIDATION_REPORT.md`), on one machine, with synthetic data. AP-4 is not declared complete: the owner's written risk decision (`AP_4_RESIDUAL_RISK_ACCEPTANCE.md`) is outstanding.** |
+| **L2: hosted production** | A hosted environment with public TLS, off-site backups, managed secrets/KMS, external monitoring, remote CI observed green, an independent security review, live identity provider and live AI. | **NOT reached. PENDING EXTERNAL ACCESS and unfunded (infrastructure budget is ₹0).** |
+
+L1 is evidence about the software and its operating procedures. It is not a statement that the product is ready to host real
+customers. The rows below that say "No backups", "No alerting" and "No container memory limits" describe the 2026-11-18 state;
+what has changed is stated in the AP-4 notes added to those rows and in `AP_4_HARDENED_STACK.md`, `BACKUP_AND_RESTORE.md` and
+`AP_4_READINESS_MATRIX.md`. The residual risks remain, and no existing limitation has been removed.
 
 ## Verification performed (2026-11-18, developer machine, Docker Desktop)
 
@@ -45,17 +57,17 @@ not refresh after a 204; an architecture boundary (controller to persistence rec
 | Area | Controls in place | Residual risk |
 |---|---|---|
 | Authentication | Argon2id; uniform failures; lockout per account and address; TOTP with replay protection; session rotation at MFA; 5-minute tokens; revocation ≤ 15 s | No WebAuthn; per-address limits rely on the proxy's X-Forwarded-For (Caddy overwrites it) |
-| Authorisation | Backend policy-as-data on every command; product roles are bundles; separation of duties unchanged; console hides controls only for convenience | Role bundles are fixed in code |
+| Authorisation | Backend policy-as-data on every command; product roles are bundles (least-privilege defaults); a tenant administrator can grant and revoke permissions and custom roles (audited, versioned; V039); separation of duties unchanged; console hides controls only for convenience | The roles page has no browser test yet; policy changes are per tenant, with no cross-tenant template editor |
 | Tenant isolation | Forced RLS on every tenant table (now including trust and AI-credential tables); identity schema reachable only by its own login; startup and readiness verification; cross-organisation tests | A platform administrator can create organisations but reads no tenant data; no break-glass access exists |
 | Secrets | Versioned secret references; sealed TOTP seeds and AI keys (AES-256-GCM, bound to owner); tokens stored as SHA-256; no secret in Git, images or logs (`NoHardcodedSecretsTest`) | Demo secrets live in a file on the host (chmod 600); production needs a managed secret store |
 | CSRF / XSS | SameSite cookies; console header and same-origin checks on every state change; CSP; React escaping | CSP allows `'unsafe-inline'` scripts (Next.js) |
 | SSRF | Outbound HTTP only in the model client (configured hosts, HTTPS), webhook delivery (validated destinations) and OIDC (operator-configured issuers, HTTPS); ArchUnit rule | Discovery documents of a configured issuer are trusted |
 | Injection | Explicit SQL with bind parameters; table names in signing are constants | — |
 | Audit integrity | Hash-chained audit log; record signatures; replay | No external anchoring of the chain |
-| Dependencies and images | Trivy image scan in CI (fixable CRITICAL fails); `npm audit` production dependencies clean (2026-11-17) | No OWASP Dependency-Check for Java beyond the image scan |
-| Containers | Non-root images; only the proxy publishes ports | No container memory limits |
-| Backup and recovery | Demo data is disposable | **No backups or tested restore for the product**: a prerequisite of production |
-| Monitoring | Health and readiness; deployment log; structured logs | No alerting, uptime monitoring or log retention configured |
+| Dependencies and images | Trivy image scan in CI (fixable CRITICAL fails); `npm audit` production dependencies clean (2026-11-17). **AP-4 (L1, 2026-12-08):** Trivy 0.57 on both final images: 0 HIGH or CRITICAL (including Java libraries); Trivy filesystem scan for secrets and misconfiguration: 0 findings; `npm audit` production: 0, all dependencies: 8 (1 critical, 7 moderate), all in development tooling that is not in an image | No OWASP Dependency-Check or other second Java scanner was run; scanner databases are point-in-time; the development-tooling findings are open |
+| Containers | Non-root images; only the proxy publishes ports. **AP-4 (L1):** the hardened overlay adds read-only root filesystems, all capabilities dropped (one added back for the proxy), no-new-privileges, memory/CPU/process limits, an enumerated tmpfs for every writable path, and local-CA TLS; the console image no longer ships npm and both images apply OS package fixes. | The overlay is validated on one machine only; hosted container runtime, public TLS and secret delivery are not. Secrets still come from an env file. |
+| Backup and recovery | Demo data is disposable. **AP-4 (L1):** encrypted backup, restore into a clean cluster and an independent verifier (migrations, forced RLS, audit chain, signatures, 17-table fingerprints) rehearsed on the product and demo databases; tampering detected (`BACKUP_AND_RESTORE.md`) | AES-CBC with HMAC (not AEAD), **same-host backups**, no schedule, no retention, no point-in-time recovery, no RPO/RTO claim, key in a local file. **Production still needs off-host backups and a managed key** |
+| Monitoring | Health and readiness; deployment log; structured logs. **AP-4 (L1):** a local monitor with 16 alert rule families and a fault-injection suite (**18 of 18 cases pass in one uninterrupted run; all 16 families fire and resolve; 12 cases use real faults and five (HttpsSlow, DatabaseConnectionsHigh, CertExpiringSoon, DiskLow, MemoryHigh) use lowered thresholds**) | Alerts are written to local files only: **no notification channel, no external uptime monitoring, no log retention**; the monitor runs on the host it watches |
 
 ## Before the product can be hosted
 

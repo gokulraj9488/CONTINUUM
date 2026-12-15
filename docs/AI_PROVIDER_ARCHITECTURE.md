@@ -52,16 +52,22 @@ uncited statements are rejected. Prompt templates are versioned and hashed; prov
 hashes are recorded for every call and referenced by decision records. Deterministic output is always labelled
 "Deterministic test model" and never presented as a hosted model.
 
-## What is available after deployment
+## What is available where
 
-- Reviewer demonstration: the four capabilities (consequence analysis, similar cases, scope suggestion, draft
-  narrative) with the deterministic test model. No provider settings are exposed.
-- Product (isolated environments only, until hosting is approved): the same four capabilities with any APPROVED model
-  of a configured provider, through the platform key or the organisation's own key.
+Nothing is hosted. The capabilities are six (`AiCapability`): consequence analysis, similar cases and scope suggestion
+(automatic, when a finding is recorded), and the draft closing narrative, draft action descriptions (FR-I-12) and the
+assurance-run explanation (AP-3), each only on a person's request. None can change any state.
+
+- Demonstration sandboxes (local presenter stack; a Render Free showcase is prepared, not deployed): all six with the
+  deterministic test model. No provider settings are exposed.
+- Product (local isolated environments only; no hosting exists or has been approved): the same capabilities with any
+  APPROVED model of a configured provider, through the platform key or the organisation's own key. No live provider
+  has ever been called.
 
 ## Not done
 
 - No live provider call (needs keys and an approved spend: external). P5-AC-02 (live evaluation) has not run.
 - The blueprint's three new capabilities (investigation summary, evidence interpretation, next steps) were **not
-  implemented**; the existing four remain.
+  implemented** as such; the four Phase 5 capabilities remain, and two narrower ones were added later (draft action
+  descriptions, assurance-run explanation).
 - Per-provider request-rate limits beyond the existing budgets and circuit breakers were not added.

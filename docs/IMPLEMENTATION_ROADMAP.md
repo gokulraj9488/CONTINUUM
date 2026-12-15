@@ -4,7 +4,7 @@
 |---|---|
 | Document | IMPLEMENTATION_ROADMAP.md |
 | Date | 2026-12-02 |
-| Status | AP-1 complete. **AP-2 implemented 2026-12-03 and awaiting product-owner review** (see [AP_2_IMPLEMENTATION_REPORT.md](AP_2_IMPLEMENTATION_REPORT.md)). **AP-3 design approved 2026-12-07 ([AP_3_DISCOVERY_AND_DESIGN.md](AP_3_DISCOVERY_AND_DESIGN.md), ADR-031 to 034); M1 (control-family abstraction) implemented — see [AP_3_M1_REPORT.md](AP_3_M1_REPORT.md); M2 onward not started** |
+| Status | **Product frozen 2026-12-13: feature development complete; remaining AP-4 items are external validations (section 7).** History: AP-1 complete. **AP-2 implemented 2026-12-03 and awaiting product-owner review** (see [AP_2_IMPLEMENTATION_REPORT.md](AP_2_IMPLEMENTATION_REPORT.md)). **AP-3 design approved 2026-12-07 ([AP_3_DISCOVERY_AND_DESIGN.md](AP_3_DISCOVERY_AND_DESIGN.md), ADR-031 to 034); M1 (control-family abstraction) implemented — see [AP_3_M1_REPORT.md](AP_3_M1_REPORT.md); M2 onward not started** |
 | Related | [PHASE_1_WORKFLOW.md](PHASE_1_WORKFLOW.md), [PRODUCT_ALIGNMENT.md](PRODUCT_ALIGNMENT.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) §14 |
 
 ## 1. Naming and relation to the legacy roadmap
@@ -137,3 +137,26 @@ A phase is **not approvable** until all of the following hold; the phase report 
 | Unresolved Phase 5 acceptance | AI assistance (3.4) cannot be justified | Keep AP-2 deterministic; decide Q7 before AP-3 |
 | No observed users | Findings may be unreadable to reviewers | Usability sessions are in AP-4 and not waivable; informal reviewer feedback on AP-2 console recommended |
 | Scope growth (several controls, write-back, frameworks) | Delays | Explicitly out of AP-2 (PHASE_1_WORKFLOW §1) |
+
+## 7. Product freeze (2026-12-13)
+
+Feature development is **complete and frozen**. The last in-scope gaps were built and tested locally in the final
+completion work: FR-I-13 periodic re-verification, FR-I-14 investigation templates, FR-I-15 PDF export, FR-M-12 GRC
+file import and FR-A-04 dashboard tiles (see [../CHANGELOG.md](../CHANGELOG.md) and
+[RELEASE_READINESS_REPORT.md](RELEASE_READINESS_REPORT.md)). **No further feature-development phase is planned.**
+
+What remains of AP-4 is not feature work. It is external validation that needs access, people or money the project
+does not have at ₹0:
+
+| AP-4 package | State at the freeze |
+|---|---|
+| 4.1 Hosting, backups, monitoring | Local hardened stack, encrypted backup and restore, and a local monitor are done (L1). Hosted production is not done. A ₹0 Render Free *showcase* is prepared, not deployed, and is not production hosting ([FREE_DEPLOYMENT_ASSESSMENT.md](FREE_DEPLOYMENT_ASSESSMENT.md)) |
+| 4.2 CI and deployment | Workflows exist; never observed running (nothing pushed) |
+| 4.3 Real connectors | Entra read-only source tested against a stub; GRC records by file import; no design-partner export yet |
+| 4.4 Independent security review | Not done (self-review and scanners only) |
+| 4.5 Performance at stated sizes | Local measurements only |
+| 4.6 Usability sessions | Not held; operator and reviewer documentation is complete |
+| 4.7 Design-partner validation | Not started |
+
+Open items and their owners: [PRODUCT_LIMITATIONS.md](PRODUCT_LIMITATIONS.md),
+[AP_4_RESIDUAL_RISK_ACCEPTANCE.md](AP_4_RESIDUAL_RISK_ACCEPTANCE.md) (the owner's decisions are still blank).

@@ -1,0 +1,20 @@
+# Local-CA TLS for the hardened local stacks (AP-4). Caddy issues a certificate for "localhost" from its own
+# internal CA. The CA is NOT publicly trusted: browsers and curl must be given the root certificate
+# (docs/AP_4_HARDENED_STACK.md) or told to skip verification in tests. This is a local substitute for real
+# TLS, not a hosted production certificate. Only the console is reachable; the API and the database are not.
+{
+	admin off
+	auto_https disable_redirects
+}
+localhost:8443 {
+	tls internal
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	reverse_proxy console:3100
+}

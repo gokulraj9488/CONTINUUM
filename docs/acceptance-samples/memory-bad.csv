@@ -1,0 +1,3 @@
+ref,type,identifier,title,description,satisfies,implements,mitigates
+CTL-9,CONTROL,AC-09,,A valid row,,,
+BAD-1,NOT_A_TYPE,X-1,,An invalid type,,,

@@ -1,0 +1,4 @@
+provider,account_id,employee_ref,account_status,privileged,role,source_record_id
+aws,root-e1001,E1001,ENABLED,true,Administrator,ID-1
+gcp,owner-e1002,E1002,ENABLED,true,Owner,ID-2
+aws,ops-e1003,E1003,DISABLED,true,PowerUser,ID-3

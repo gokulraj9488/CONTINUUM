@@ -216,7 +216,7 @@ Indexes: `(tenant_id, subject_entity_id, predicate)` for entity-centric reads an
 
 ### 4.5 Evidence
 
-> **Correction note (Assurance Phase 1, 2026-12-02).** The paragraph below describes the intended design. In the code, evidence is `REFERENCE_ONLY` (a CHECK constraint in V007) and no object store exists; see section 14.1 and ADR-026 (proposed).
+> **Correction note (Assurance Phase 1, 2026-12-02).** The paragraph below describes the intended design. In the code, evidence is `REFERENCE_ONLY` (a CHECK constraint in V007) and no object store exists; see section 14.1 and ADR-026 (proposed). *Update (final completion, 2026-12-13):* evidence content is now retained in PostgreSQL, sealed with AES-256-GCM: assurance evidence since V029 and memory evidence since V038 (`RETAINED` kind, hash computed on write and re-verified on read). There is still no object store.
 
 
 Evidence metadata lives in the relational store; blobs live in an object store with server-side encryption and per-tenant key scoping. Every blob is content-hashed; the hash is in the metadata row and in the audit record that introduced it.
@@ -471,7 +471,7 @@ This section was added in Assurance Phase 1. It separates what **exists**, what 
 
 | Statement | Reality |
 |---|---|
-| Section 4.5: blobs live in an encrypted object store, hashes verified | **Not implemented.** `memory.evidence` is `REFERENCE_ONLY` by a CHECK constraint (V007) and `hash_verified` is never true. Only metadata, a declared hash and a source reference are stored. Raw *event* payloads are encrypted (ADR-017) but are not evidence blobs |
+| Section 4.5: blobs live in an encrypted object store, hashes verified | **Not implemented.** `memory.evidence` is `REFERENCE_ONLY` by a CHECK constraint (V007) and `hash_verified` is never true. Only metadata, a declared hash and a source reference are stored. Raw *event* payloads are encrypted (ADR-017) but are not evidence blobs. *Since closed:* V029 (assurance) and V038 (memory) retain sealed content in PostgreSQL with computed, re-verified hashes; reference-only registration remains available and is labelled |
 | Section 3 module list | Two further modules exist beyond that list: `trust` (signatures, key registry, decision records; V027) and `platform.identity` (accounts, sessions, memberships; V025, V026), plus organisation-held AI credentials (V028). They are described in [CRYPTOGRAPHIC_TRUST_ARCHITECTURE.md](CRYPTOGRAPHIC_TRUST_ARCHITECTURE.md), [AUTHENTICATION_AND_IDENTITY.md](AUTHENTICATION_AND_IDENTITY.md) and [AI_PROVIDER_ARCHITECTURE.md](AI_PROVIDER_ARCHITECTURE.md) |
 | Authentication | Two token issuers feed one resource server: an organisation's OIDC issuer (`prod`), or CONTINUUM's own ES256 tokens (`product` profile); the demonstration uses its own key. All resolve to (tenant, actor) the same way, and policy-as-data decides |
 | Deployment | One API process (worker inside), PostgreSQL, console; the reviewer demo runs on one EC2 instance behind Caddy. The authenticated product is not hosted |
@@ -538,7 +538,7 @@ Connector contract v1 stays frozen. New event types are additive (the catalogue 
 | Change | Kind | Notes |
 |---|---|---|
 | New schema `assurance`, tables for assessment, assessment version, claim, population snapshot, test definition, test run, test result, discrepancy, assurance finding, review | Additive migration (V029 onward) | RLS and append-only triggers as for V022 |
-| Evidence content storage | Additive | Needs ADR-026 decision; `storage_status = 'REFERENCE_ONLY'` is a CHECK constraint, so enabling stored content requires a deliberate, reviewed constraint change (a forward migration, never an edit of V007) |
+| Evidence content storage | Additive | Needs ADR-026 decision; `storage_status = 'REFERENCE_ONLY'` is a CHECK constraint, so enabling stored content requires a deliberate, reviewed constraint change (a forward migration, never an edit of V007). *Done:* V038 is that forward migration for memory evidence |
 | `evidence_type` values | Additive | The CHECK list (`DOCUMENT`, `SCREENSHOT`, `CONNECTOR_SNAPSHOT`, `LOG_EXTRACT`, `ATTESTATION`, `OTHER`) may suffice; population exports map to `CONNECTOR_SNAPSHOT` (to be confirmed in design) |
 | Policy template rules and actions | Additive | Roll out to existing tenants through the audited `roll_out_policy_template` |
 | Signed record types and decision type | Additive | Extend the trigger list and `decision_type` CHECK |

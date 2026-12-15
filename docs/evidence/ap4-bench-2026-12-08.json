@@ -1,0 +1,174 @@
+{
+ "started": "2026-12-08T21:09:40+0530",
+ "base": "https://localhost:8444",
+ "requests_per_level": 100,
+ "tls_verification": "disabled (local CA, loopback)",
+ "sandbox_start": {
+  "status": 200,
+  "ms": 42
+ },
+ "before": {
+  "docker_stats": [
+   "continuum-hd-console-1 cpu=0.00% mem=81.83MiB / 768MiB",
+   "continuum-hd-api-1 cpu=37.65% mem=300.5MiB / 1.25GiB",
+   "continuum-hd-proxy-1 cpu=0.00% mem=31.48MiB / 128MiB",
+   "continuum-hd-postgres-1 cpu=44.34% mem=102.2MiB / 768MiB"
+  ],
+  "db_connections": "10"
+ },
+ "results": [
+  {
+   "path": "/api/health",
+   "concurrency": 1,
+   "requests": 100,
+   "wall_s": 1.32,
+   "throughput_rps": 75.77,
+   "p50_ms": 8.9,
+   "p95_ms": 30.9,
+   "p99_ms": 33.1,
+   "max_ms": 33.2,
+   "status_counts": {
+    "200": 100
+   },
+   "errors_5xx_or_failed": 0,
+   "error_rate": 0.0
+  },
+  {
+   "path": "/api/health",
+   "concurrency": 4,
+   "requests": 100,
+   "wall_s": 0.79,
+   "throughput_rps": 126.21,
+   "p50_ms": 19.4,
+   "p95_ms": 71.7,
+   "p99_ms": 86.2,
+   "max_ms": 87.6,
+   "status_counts": {
+    "200": 100
+   },
+   "errors_5xx_or_failed": 0,
+   "error_rate": 0.0
+  },
+  {
+   "path": "/api/health",
+   "concurrency": 8,
+   "requests": 100,
+   "wall_s": 0.87,
+   "throughput_rps": 114.59,
+   "p50_ms": 75.2,
+   "p95_ms": 98.0,
+   "p99_ms": 99.0,
+   "max_ms": 100.1,
+   "status_counts": {
+    "200": 100
+   },
+   "errors_5xx_or_failed": 0,
+   "error_rate": 0.0
+  },
+  {
+   "path": "/api/backend/api/v1/investigations",
+   "concurrency": 1,
+   "requests": 100,
+   "wall_s": 2.81,
+   "throughput_rps": 35.64,
+   "p50_ms": 23.0,
+   "p95_ms": 46.5,
+   "p99_ms": 73.1,
+   "max_ms": 75.1,
+   "status_counts": {
+    "200": 100
+   },
+   "errors_5xx_or_failed": 0,
+   "error_rate": 0.0
+  },
+  {
+   "path": "/api/backend/api/v1/investigations",
+   "concurrency": 4,
+   "requests": 100,
+   "wall_s": 1.07,
+   "throughput_rps": 93.77,
+   "p50_ms": 36.2,
+   "p95_ms": 64.5,
+   "p99_ms": 104.2,
+   "max_ms": 107.3,
+   "status_counts": {
+    "200": 100
+   },
+   "errors_5xx_or_failed": 0,
+   "error_rate": 0.0
+  },
+  {
+   "path": "/api/backend/api/v1/investigations",
+   "concurrency": 8,
+   "requests": 100,
+   "wall_s": 1.32,
+   "throughput_rps": 75.96,
+   "p50_ms": 96.2,
+   "p95_ms": 188.1,
+   "p99_ms": 227.5,
+   "max_ms": 239.5,
+   "status_counts": {
+    "200": 100
+   },
+   "errors_5xx_or_failed": 0,
+   "error_rate": 0.0
+  },
+  {
+   "path": "/api/backend/api/v1/assurance/runs",
+   "concurrency": 1,
+   "requests": 100,
+   "wall_s": 2.44,
+   "throughput_rps": 40.95,
+   "p50_ms": 20.2,
+   "p95_ms": 40.4,
+   "p99_ms": 43.6,
+   "max_ms": 43.7,
+   "status_counts": {
+    "200": 100
+   },
+   "errors_5xx_or_failed": 0,
+   "error_rate": 0.0
+  },
+  {
+   "path": "/api/backend/api/v1/assurance/runs",
+   "concurrency": 4,
+   "requests": 100,
+   "wall_s": 1.14,
+   "throughput_rps": 87.96,
+   "p50_ms": 37.4,
+   "p95_ms": 81.1,
+   "p99_ms": 93.9,
+   "max_ms": 119.6,
+   "status_counts": {
+    "200": 100
+   },
+   "errors_5xx_or_failed": 0,
+   "error_rate": 0.0
+  },
+  {
+   "path": "/api/backend/api/v1/assurance/runs",
+   "concurrency": 8,
+   "requests": 100,
+   "wall_s": 0.96,
+   "throughput_rps": 104.69,
+   "p50_ms": 67.3,
+   "p95_ms": 116.8,
+   "p99_ms": 133.4,
+   "max_ms": 141.0,
+   "status_counts": {
+    "200": 100
+   },
+   "errors_5xx_or_failed": 0,
+   "error_rate": 0.0
+  }
+ ],
+ "after": {
+  "docker_stats": [
+   "continuum-hd-console-1 cpu=0.02% mem=99.75MiB / 768MiB",
+   "continuum-hd-api-1 cpu=0.92% mem=304.1MiB / 1.25GiB",
+   "continuum-hd-proxy-1 cpu=0.00% mem=32.47MiB / 128MiB",
+   "continuum-hd-postgres-1 cpu=1.08% mem=134.8MiB / 768MiB"
+  ],
+  "db_connections": "15"
+ }
+}

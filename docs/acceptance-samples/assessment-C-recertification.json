@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1",
+  "controlFamily": "USER_ACCESS_RECERTIFICATION",
+  "sourceSystem": "synthetic-grc",
+  "sourceRef": "ACC-UAR-C",
+  "controlRef": "AC-2",
+  "asOf": "2026-12-14T00:00:00Z",
+  "conclusion": "PASSED",
+  "producedBy": {
+    "kind": "AI",
+    "name": "GRC Copilot (fictional AI tool)"
+  },
+  "declaredAccountCount": 2,
+  "campaign": {
+    "ref": "Q4-2026",
+    "system": "okta",
+    "startDate": "2026-11-15",
+    "dueDate": "2026-12-05"
+  },
+  "claims": [
+    {
+      "key": "c1",
+      "type": "ALL_ACCOUNTS_REVIEWED",
+      "statement": "Every account was reviewed"
+    },
+    {
+      "key": "c2",
+      "type": "NO_LEAVER_CERTIFIED",
+      "statement": "No leaver was certified"
+    }
+  ],
+  "evidenceRefs": [
+    "signoff-acceptance"
+  ]
+}

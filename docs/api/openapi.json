@@ -185,6 +185,30 @@
         },
         "type" : "object"
       },
+      "ApplyCommand" : {
+        "properties" : {
+          "assigneeId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "entityId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sourceRef" : {
+            "type" : "string"
+          },
+          "templateId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "ApprovalRequestView" : {
         "properties" : {
           "approverId" : {
@@ -502,12 +526,18 @@
       },
       "AttestCommand" : {
         "properties" : {
+          "attestedBy" : {
+            "type" : "string"
+          },
           "evidenceIds" : {
             "items" : {
               "format" : "uuid",
               "type" : "string"
             },
             "type" : "array"
+          },
+          "externalReference" : {
+            "type" : "string"
           },
           "result" : {
             "type" : "string"
@@ -617,6 +647,59 @@
               "$ref" : "#/components/schemas/Model"
             },
             "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "ChangeCommand" : {
+        "properties" : {
+          "grant" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RoleAction"
+            },
+            "type" : "array"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "revoke" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RoleAction"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "ChangeView" : {
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "change" : {
+            "type" : "string"
+          },
+          "changeId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "policyVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "recordedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "recordedBy" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -931,6 +1014,39 @@
           },
           "verdict" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CustomRolesRequest" : {
+        "properties" : {
+          "customRoles" : {
+            "items" : {
+              "minLength" : 1,
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "reason" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "customRoles", "reason" ],
+        "type" : "object"
+      },
+      "CustomRolesView" : {
+        "properties" : {
+          "actorId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "roles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -1324,6 +1440,17 @@
         "required" : [ "clientId", "directoryId", "secretRef" ],
         "type" : "object"
       },
+      "EntraSyncScheduleRequest" : {
+        "properties" : {
+          "intervalHours" : {
+            "format" : "int32",
+            "maximum" : 24,
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "EntryView" : {
         "properties" : {
           "accountId" : {
@@ -1521,6 +1648,34 @@
         },
         "type" : "object"
       },
+      "EvidenceContentView" : {
+        "properties" : {
+          "contentBase64" : {
+            "type" : "string"
+          },
+          "contentType" : {
+            "type" : "string"
+          },
+          "evidenceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "hashVerified" : {
+            "type" : "boolean"
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "sizeBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "EvidenceRef" : {
         "properties" : {
           "evidenceId" : {
@@ -1576,6 +1731,9 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "contentType" : {
+            "type" : "string"
+          },
           "declaredContentHash" : {
             "type" : "string"
           },
@@ -1608,6 +1766,10 @@
           },
           "sensitivity" : {
             "type" : "string"
+          },
+          "sizeBytes" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "sourceReference" : {
             "type" : "string"
@@ -1924,6 +2086,9 @@
           "status" : {
             "type" : "string"
           },
+          "triggerKind" : {
+            "type" : "string"
+          },
           "users" : {
             "format" : "int32",
             "type" : "integer"
@@ -2025,6 +2190,102 @@
             "type" : "integer"
           },
           "type" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ImportCommand" : {
+        "properties" : {
+          "content" : {
+            "type" : "string"
+          },
+          "dryRun" : {
+            "type" : "boolean"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "format" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ImportResult" : {
+        "properties" : {
+          "dryRun" : {
+            "type" : "boolean"
+          },
+          "entitiesCreated" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "entitiesExisting" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "evidenceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "factsRecorded" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "factsUnchanged" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ImportedRecord"
+            },
+            "type" : "array"
+          },
+          "records" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sha256" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ImportedRecord" : {
+        "properties" : {
+          "attributes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "entityId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "existed" : {
+            "type" : "boolean"
+          },
+          "ref" : {
+            "type" : "string"
+          },
+          "relationships" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InvestigationFindingLink" : {
+        "properties" : {
+          "findingId" : {
+            "format" : "uuid",
             "type" : "string"
           }
         },
@@ -2503,6 +2764,30 @@
         },
         "type" : "object"
       },
+      "PdfExport" : {
+        "properties" : {
+          "contentBase64" : {
+            "type" : "string"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "mediaType" : {
+            "type" : "string"
+          },
+          "recordContentHash" : {
+            "type" : "string"
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "sizeBytes" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PointInTimeView" : {
         "properties" : {
           "entityId" : {
@@ -2566,6 +2851,39 @@
             "type" : "integer"
           },
           "toVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PolicyView" : {
+        "properties" : {
+          "changes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ChangeView"
+            },
+            "type" : "array"
+          },
+          "delegableActions" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "lockedForTenantAdmin" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "roles" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RoleView"
+            },
+            "type" : "array"
+          },
+          "version" : {
             "format" : "int32",
             "type" : "integer"
           }
@@ -3279,6 +3597,56 @@
         },
         "type" : "object"
       },
+      "RetainEvidenceRequest" : {
+        "properties" : {
+          "capturedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "contentBase64" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "contentType" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "declaredSha256" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "evidenceType" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "retentionClass" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "sensitivity" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "sourceReference" : {
+            "type" : "string"
+          },
+          "sourceSystemKey" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "subjectEntityId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "contentBase64", "contentType", "evidenceType", "retentionClass", "sensitivity", "sourceSystemKey" ],
+        "type" : "object"
+      },
       "RetentionRequest" : {
         "properties" : {
           "days" : {
@@ -3388,6 +3756,40 @@
             "type" : "string"
           },
           "justification" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "RoleAction" : {
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "RoleView" : {
+        "properties" : {
+          "allowed" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "custom" : {
+            "type" : "boolean"
+          },
+          "denied" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "role" : {
             "type" : "string"
           }
         },
@@ -3765,7 +4167,18 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "nextDueAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "note" : {
+            "type" : "string"
+          },
+          "scheduleIntervalHours" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "scheduleState" : {
             "type" : "string"
           },
           "sourceKey" : {
@@ -3872,6 +4285,14 @@
       },
       "SubscribeRequest" : {
         "properties" : {
+          "events" : {
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 2,
+            "minItems" : 0,
+            "type" : "array"
+          },
           "name" : {
             "minLength" : 1,
             "type" : "string"
@@ -3890,6 +4311,12 @@
       },
       "SubscriptionView" : {
         "properties" : {
+          "events" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "name" : {
             "type" : "string"
           },
@@ -3962,6 +4389,140 @@
           "supersessionId" : {
             "format" : "uuid",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TemplateAction" : {
+        "properties" : {
+          "acceptanceCriteria" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "dueInDays" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "impactClass" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TemplateCommand" : {
+        "properties" : {
+          "actions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TemplateAction"
+            },
+            "type" : "array"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "expectedVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "hypothesis" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "requirements" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TemplateRequirement"
+            },
+            "type" : "array"
+          },
+          "retired" : {
+            "type" : "boolean"
+          },
+          "ruleKey" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TemplateRequirement" : {
+        "properties" : {
+          "actionKey" : {
+            "type" : "string"
+          },
+          "independenceRule" : {
+            "type" : "string"
+          },
+          "method" : {
+            "type" : "string"
+          },
+          "predicate" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "required" : {
+            "type" : "boolean"
+          },
+          "retryPolicy" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "timing" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          }
+        },
+        "type" : "object"
+      },
+      "TemplateView" : {
+        "properties" : {
+          "actions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TemplateAction"
+            },
+            "type" : "array"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "hypothesis" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "recordedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "recordedBy" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "requirements" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TemplateRequirement"
+            },
+            "type" : "array"
+          },
+          "retired" : {
+            "type" : "boolean"
+          },
+          "ruleKey" : {
+            "type" : "string"
+          },
+          "templateId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -8264,6 +8825,95 @@
         "tags" : [ "Assurance live sources" ]
       }
     },
+    "/api/v1/assurance/sources/entra-id/schedule" : {
+      "put" : {
+        "operationId" : "scheduleEntraSync",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EntraSyncScheduleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SourceStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Set how often the Entra directory is synchronised (0 = off, 1, 6, 12 or 24 hours); off by default",
+        "tags" : [ "Assurance live sources" ]
+      }
+    },
     "/api/v1/assurance/sources/entra-id/sync" : {
       "post" : {
         "operationId" : "syncEntraSource",
@@ -11371,7 +12021,7 @@
             "description" : "Unexpected server error"
           }
         },
-        "summary" : "Subscribe an allowlisted HTTPS destination to finding changes. The signing secret is referenced, never supplied.",
+        "summary" : "Subscribe an allowlisted HTTPS destination to finding changes, investigation changes or both. The signing secret is referenced, never supplied.",
         "tags" : [ "Intelligence" ]
       }
     },
@@ -11561,6 +12211,394 @@
         },
         "summary" : "Stop deliveries to a subscription",
         "tags" : [ "Intelligence" ]
+      }
+    },
+    "/api/v1/investigation-templates" : {
+      "get" : {
+        "operationId" : "listInvestigationTemplates",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "ruleKey",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeRetired",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 100,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TemplateView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "The latest version of each template, optionally for one finding rule",
+        "tags" : [ "Investigation templates" ]
+      },
+      "post" : {
+        "operationId" : "createInvestigationTemplate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TemplateCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TemplateView"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Define a template: standard hypothesis, actions and verification requirements for a recurring finding type",
+        "tags" : [ "Investigation templates" ]
+      }
+    },
+    "/api/v1/investigation-templates/{templateId}" : {
+      "get" : {
+        "operationId" : "getInvestigationTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "templateId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "version",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TemplateView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "A template, at its latest version or at a stated version",
+        "tags" : [ "Investigation templates" ]
+      }
+    },
+    "/api/v1/investigation-templates/{templateId}/versions" : {
+      "post" : {
+        "operationId" : "reviseInvestigationTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "templateId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TemplateCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TemplateView"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "A new version of a template, or its retirement; expectedVersion must be the latest version",
+        "tags" : [ "Investigation templates" ]
       }
     },
     "/api/v1/investigations" : {
@@ -11755,7 +12793,7 @@
             "description" : "Unexpected server error"
           }
         },
-        "summary" : "Create an investigation from a finding. A finding belongs to at most one investigation: asking again returns the existing one (200) and creates nothing",
+        "summary" : "Create an investigation from a finding, or manually without one (then a title is required). A finding belongs to at most one investigation: asking again returns the existing one (200) and creates nothing",
         "tags" : [ "Investigations" ]
       }
     },
@@ -12888,6 +13926,192 @@
         "tags" : [ "Investigations" ]
       }
     },
+    "/api/v1/investigations/{id}/export/pdf" : {
+      "get" : {
+        "operationId" : "exportInvestigationPdf",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PdfExport"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "The same evidentiary record rendered as a PDF (base64, with its SHA-256); the PDF states the record's content hash and the JSON export stays authoritative",
+        "tags" : [ "Investigations" ]
+      }
+    },
+    "/api/v1/investigations/{id}/findings" : {
+      "post" : {
+        "operationId" : "linkInvestigationFinding",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InvestigationFindingLink"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvestigationView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Link a further finding to an open investigation (a finding belongs to at most one investigation; linking it again changes nothing)",
+        "tags" : [ "Investigations" ]
+      }
+    },
     "/api/v1/investigations/{id}/outcomes" : {
       "post" : {
         "operationId" : "recordInvestigationOutcome",
@@ -13268,6 +14492,104 @@
         },
         "summary" : "OPEN to INVESTIGATING: analysis started",
         "tags" : [ "Investigations" ]
+      }
+    },
+    "/api/v1/investigations/{id}/template-applications" : {
+      "post" : {
+        "operationId" : "applyInvestigationTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApplyCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvestigationView"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Apply a template: its actions and requirements are created as if requested by hand, in one audited command",
+        "tags" : [ "Investigation templates" ]
       }
     },
     "/api/v1/investigations/{id}/timeline" : {
@@ -14229,7 +15551,96 @@
             "description" : "Unexpected server error"
           }
         },
-        "summary" : "Register evidence METADATA only. The artefact is not stored, fetched or verified.",
+        "summary" : "Register evidence METADATA only. The artefact is not stored, fetched or verified (see registerEvidenceWithContent to retain it)",
+        "tags" : [ "Memory" ]
+      }
+    },
+    "/api/v1/memory/evidence/files" : {
+      "post" : {
+        "operationId" : "registerEvidenceWithContent",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RetainEvidenceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EvidenceView"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Register evidence and retain its bytes: CONTINUUM computes the SHA-256, checks the media type, and stores the bytes sealed (the row is RETAINED with a verified hash)",
         "tags" : [ "Memory" ]
       }
     },
@@ -14318,6 +15729,94 @@
           }
         },
         "summary" : "Read evidence metadata",
+        "tags" : [ "Memory" ]
+      }
+    },
+    "/api/v1/memory/evidence/{id}/content" : {
+      "get" : {
+        "operationId" : "getEvidenceContent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EvidenceContentView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "The retained bytes of evidence, re-verified against their digest (audited; refused if the evidence is a reference only, erased, altered or unreadable)",
         "tags" : [ "Memory" ]
       }
     },
@@ -14505,6 +16004,95 @@
           }
         },
         "summary" : "A fact with its provenance, supersessions, conflicts and dependencies",
+        "tags" : [ "Memory" ]
+      }
+    },
+    "/api/v1/memory/imports" : {
+      "post" : {
+        "operationId" : "importGrcRecords",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ImportCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Import obligations, policies, controls and risks from a CSV or JSON file as asserted facts with the file as provenance; dryRun validates without writing",
         "tags" : [ "Memory" ]
       }
     },
@@ -14790,6 +16378,183 @@
         "tags" : [ "Platform" ]
       }
     },
+    "/api/v1/platform/actors/{actorId}/custom-roles" : {
+      "put" : {
+        "operationId" : "setCustomRoles",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "actorId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomRolesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomRolesView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Set a person's custom roles; their built-in roles are kept",
+        "tags" : [ "Platform" ]
+      }
+    },
+    "/api/v1/platform/policy" : {
+      "get" : {
+        "operationId" : "getTenantPolicy",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PolicyView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "The tenant's active policy: each person's role and custom role with what it may do, the permissions that can be handed out, and the history of changes",
+        "tags" : [ "Platform" ]
+      }
+    },
     "/api/v1/platform/policy-rollouts" : {
       "get" : {
         "operationId" : "listPolicyRollouts",
@@ -14869,6 +16634,95 @@
           }
         },
         "summary" : "Policy versions rolled out to this tenant after provisioning",
+        "tags" : [ "Platform" ]
+      }
+    },
+    "/api/v1/platform/policy/changes" : {
+      "post" : {
+        "operationId" : "changeTenantPolicy",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PolicyView"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Missing, invalid or unacceptable bearer token"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not authorised for this action under the tenant's policy"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Resource not found in the caller's tenant"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflict with existing state"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Unexpected server error"
+          }
+        },
+        "summary" : "Grant or revoke permissions of people's roles and custom roles; publishes the next policy version (tenant administrator; a reason is required)",
         "tags" : [ "Platform" ]
       }
     },

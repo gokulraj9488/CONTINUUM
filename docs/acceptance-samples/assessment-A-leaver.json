@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "1",
+  "controlFamily": "PRIVILEGED_ACCESS_REVIEW",
+  "sourceSystem": "synthetic-grc",
+  "sourceRef": "ACC-PAR-A",
+  "controlRef": "PAR-QUARTERLY",
+  "asOf": "2026-12-14T00:00:00Z",
+  "conclusion": "PASSED",
+  "producedBy": {
+    "kind": "HUMAN",
+    "name": "IT Security"
+  },
+  "declaredPrivilegedAccountCount": 3,
+  "claims": [
+    {
+      "key": "c1",
+      "type": "NO_TERMINATED_HOLDERS",
+      "statement": "No leaver holds privileged access"
+    },
+    {
+      "key": "c2",
+      "type": "POPULATION_COMPLETE",
+      "statement": "All privileged accounts were reviewed"
+    },
+    {
+      "key": "c3",
+      "type": "POPULATION_COUNT",
+      "statement": "3 privileged accounts",
+      "value": 3
+    }
+  ],
+  "reviewedAccounts": [
+    {
+      "provider": "aws",
+      "accountId": "root-e1001",
+      "outcome": "RETAINED"
+    },
+    {
+      "provider": "gcp",
+      "accountId": "owner-e1002",
+      "outcome": "RETAINED"
+    },
+    {
+      "provider": "aws",
+      "accountId": "ops-e1003",
+      "outcome": "RETAINED"
+    }
+  ],
+  "evidenceRefs": [
+    "signoff-acceptance"
+  ]
+}

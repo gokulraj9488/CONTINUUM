@@ -1,0 +1,119 @@
+P2-AC-05 benchmark report
+=========================
+seed=20260301 tenants=10 fullTenants=1 persons/full=10000 accounts/full=50000 smallFactor=0.1
+postgres=PostgreSQL 16.4 on x86_64-pc-linux-musl, compiled by gcc (Alpine 13.2.1_git20240309) 13.2.1 20240309, 64-bit
+docker image=postgres:16.4-alpine, JVM=21.0.11
+history window=2021-11-02T00:00:00Z .. 2026-11-01T00:00:00Z (5 years)
+
+load tenant  0 (FULL ): persons=10000 accounts=50000 entities=60900 facts=1109998 supersessions=606178 conflicts=695 in 137083 ms
+load tenant  1 (small): persons=1000 accounts=5000 entities=6105 facts=110948 supersessions=60550 conflicts=72 in 16443 ms
+load tenant  2 (small): persons=1000 accounts=5000 entities=6105 facts=110857 supersessions=60460 conflicts=57 in 23071 ms
+load tenant  3 (small): persons=1000 accounts=5000 entities=6105 facts=111041 supersessions=60614 conflicts=85 in 81561 ms
+load tenant  4 (small): persons=1000 accounts=5000 entities=6105 facts=110990 supersessions=60577 conflicts=77 in 88748 ms
+load tenant  5 (small): persons=1000 accounts=5000 entities=6105 facts=110999 supersessions=60609 conflicts=58 in 37105 ms
+load tenant  6 (small): persons=1000 accounts=5000 entities=6105 facts=110961 supersessions=60583 conflicts=68 in 52599 ms
+load tenant  7 (small): persons=1000 accounts=5000 entities=6105 facts=111166 supersessions=60753 conflicts=72 in 49872 ms
+load tenant  8 (small): persons=1000 accounts=5000 entities=6105 facts=110942 supersessions=60532 conflicts=66 in 185856 ms
+load tenant  9 (small): persons=1000 accounts=5000 entities=6105 facts=111054 supersessions=60678 conflicts=65 in 91228 ms
+TOTAL: tenants=10 entities=115845 facts=2108956 supersessions=1151534 conflicts=1315, load time 774 s
+
+table sizes (total incl. indexes / heap):
+  entity                    33 MB /      14 MB
+  fact                     983 MB /     610 MB
+  fact_conflict            568 kB /     200 kB
+  fact_supersession        412 MB /     200 MB
+
+consistency: 600 random (account, valid time) probes of the BULK-LOADED data matched the generator's expected state when read through the real service
+
+latency through the real service (authorisation + read-only repeatable-read transaction + RLS + SQL + resolution):
+  point-in-time CURRENT (account)              n=2000  p50=   17.96 ms  p95=  116.80 ms  p99=  349.81 ms  max= 2101.55 ms  mean=   38.01 ms
+  point-in-time CURRENT (person)               n=2000  p50=   15.99 ms  p95=   87.27 ms  p99=  279.64 ms  max= 1257.73 ms  mean=   31.80 ms
+  point-in-time WORLD_AT(T) (account)          n=2000  p50=   13.23 ms  p95=   30.67 ms  p99=   62.61 ms  max=  505.44 ms  mean=   16.12 ms
+  point-in-time KNEW_AT(T) (account)           n=2000  p50=   12.75 ms  p95=   17.63 ms  p99=   22.70 ms  max=  167.13 ms  mean=   13.67 ms
+  point-in-time AS_OF(T, T+3d) (person)        n=2000  p50=   13.47 ms  p95=   29.12 ms  p99=   65.50 ms  max=  729.02 ms  mean=   17.03 ms
+  SUPPLEMENTARY incoming WORLD_AT(T) (asset)   n=500   p50=   39.24 ms  p95=  137.66 ms  p99=  290.87 ms  max=  677.03 ms  mean=   55.34 ms
+
+write path at this data volume (authorisation, validation, insert, supersession, outbox, audit):
+  write path: observed fact superseding the previous n=1000  p50=   31.99 ms  p95=  131.79 ms  p99=  411.38 ms  max= 2179.76 ms  mean=   54.86 ms
+
+EXPLAIN (ANALYZE, BUFFERS) of the production point-in-time SQL:
+--- typical account (outgoing)
+    Sort  (cost=454.79..454.79 rows=1 width=509) (actual time=2.107..2.110 rows=0 loops=1)
+      Sort Key: f.recorded_at, f.fact_id
+      Sort Method: quicksort  Memory: 25kB
+      Buffers: shared hit=9 read=2
+      ->  Nested Loop  (cost=4.96..454.78 rows=1 width=509) (actual time=2.020..2.023 rows=0 loops=1)
+            Join Filter: ((d.predicate = f.predicate) AND (d.subject_type = f.subject_type) AND (d.object_type_key = f.object_type_key))
+            Buffers: shared hit=3 read=2
+            ->  Bitmap Heap Scan on fact f  (cost=4.96..213.75 rows=1 width=560) (actual time=2.018..2.019 rows=0 loops=1)
+                  Recheck Cond: ((tenant_id = '572bb3d4-df38-4097-8f1e-99761143160e'::uuid) AND (subject_entity_id = '00ad5313-6702-c090-6d7b-5cd9fed03090'::uuid))
+                  Filter: (valid_period @> '2025-06-01 05:30:00+05:30'::timestamp with time zone)
+                  Rows Removed by Filter: 19
+                  Heap Blocks: exact=2
+                  Buffers: shared hit=3 read=2
+                  ->  Bitmap Index Scan on fact_by_subject  (cost=0.00..4.96 rows=53 width=0) (actual time=1.505..1.505 rows=19 loops=1)
+                        Index Cond: ((tenant_id = '572bb3d4-df38-4097-8f1e-99761143160e'::uuid) AND (subject_entity_id = '00ad5313-6702-c090-6d7b-5cd9fed03090'::uuid))
+                        Buffers: shared hit=3
+            ->  Seq Scan on predicate_def d  (cost=0.00..2.82 rows=82 width=26) (never executed)
+            SubPlan 1
+              ->  Aggregate  (cost=118.37..118.38 rows=1 width=8) (never executed)
+                    ->  Bitmap Heap Scan on fact_supersession s  (cost=4.72..118.37 rows=1 width=8) (never executed)
+                          Recheck Cond: ((tenant_id = f.tenant_id) AND (superseded_fact_id = f.fact_id))
+                          Filter: ((overlap @> '2025-06-01 05:30:00+05:30'::timestamp with time zone) AND (recorded_at <= '2026-11-01 05:30:00+05:30'::timestamp with time zone))
+                          ->  Bitmap Index Scan on supersession_by_superseded  (cost=0.00..4.72 rows=29 width=0) (never executed)
+                                Index Cond: ((tenant_id = f.tenant_id) AND (superseded_fact_id = f.fact_id))
+            SubPlan 2
+              ->  Aggregate  (cost=118.37..118.38 rows=1 width=8) (never executed)
+                    ->  Bitmap Heap Scan on fact_supersession s_1  (cost=4.72..118.37 rows=1 width=8) (never executed)
+                          Recheck Cond: ((tenant_id = f.tenant_id) AND (superseded_fact_id = f.fact_id))
+                          Filter: ((overlap @> '2025-06-01 05:30:00+05:30'::timestamp with time zone) AND (recorded_at > '2026-11-01 05:30:00+05:30'::timestamp with time zone))
+                          ->  Bitmap Index Scan on supersession_by_superseded  (cost=0.00..4.72 rows=29 width=0) (never executed)
+                                Index Cond: ((tenant_id = f.tenant_id) AND (superseded_fact_id = f.fact_id))
+    Planning:
+      Buffers: shared hit=443 read=16
+    Planning Time: 161.579 ms
+    Execution Time: 3.757 ms
+--- asset with many incoming grants (incoming)
+    Sort  (cost=454.78..454.78 rows=1 width=509) (actual time=479.169..479.234 rows=502 loops=1)
+      Sort Key: f.recorded_at, f.fact_id
+      Sort Method: quicksort  Memory: 142kB
+      Buffers: shared hit=3559 read=692
+      ->  Nested Loop  (cost=4.95..454.77 rows=1 width=509) (actual time=3.594..477.180 rows=502 loops=1)
+            Join Filter: ((d.predicate = f.predicate) AND (d.subject_type = f.subject_type) AND (d.object_type_key = f.object_type_key))
+            Rows Removed by Join Filter: 30134
+            Buffers: shared hit=3559 read=692
+            ->  Bitmap Heap Scan on fact f  (cost=4.95..213.74 rows=1 width=560) (actual time=2.059..371.294 rows=502 loops=1)
+                  Recheck Cond: ((tenant_id = '572bb3d4-df38-4097-8f1e-99761143160e'::uuid) AND (object_entity_id = '5453e151-e83f-8543-7735-54cf06334765'::uuid))
+                  Filter: (valid_period @> '2025-06-01 05:30:00+05:30'::timestamp with time zone)
+                  Rows Removed by Filter: 238
+                  Heap Blocks: exact=734
+                  Buffers: shared hit=46 read=691
+                  ->  Bitmap Index Scan on fact_by_object_predicate  (cost=0.00..4.95 rows=53 width=0) (actual time=1.725..1.725 rows=740 loops=1)
+                        Index Cond: ((tenant_id = '572bb3d4-df38-4097-8f1e-99761143160e'::uuid) AND (object_entity_id = '5453e151-e83f-8543-7735-54cf06334765'::uuid))
+                        Buffers: shared hit=2 read=1
+            ->  Seq Scan on predicate_def d  (cost=0.00..2.82 rows=82 width=26) (actual time=0.004..0.007 rows=61 loops=502)
+                  Buffers: shared hit=502
+            SubPlan 1
+              ->  Aggregate  (cost=118.37..118.38 rows=1 width=8) (actual time=0.182..0.182 rows=1 loops=502)
+                    Buffers: shared hit=1505 read=1
+                    ->  Bitmap Heap Scan on fact_supersession s  (cost=4.72..118.37 rows=1 width=8) (actual time=0.179..0.179 rows=0 loops=502)
+                          Recheck Cond: ((tenant_id = f.tenant_id) AND (superseded_fact_id = f.fact_id))
+                          Filter: ((overlap @> '2025-06-01 05:30:00+05:30'::timestamp with time zone) AND (recorded_at <= '2026-11-01 05:30:00+05:30'::timestamp with time zone))
+                          Buffers: shared hit=1505 read=1
+                          ->  Bitmap Index Scan on supersession_by_superseded  (cost=0.00..4.72 rows=29 width=0) (actual time=0.177..0.177 rows=0 loops=502)
+                                Index Cond: ((tenant_id = f.tenant_id) AND (superseded_fact_id = f.fact_id))
+                                Buffers: shared hit=1505 read=1
+            SubPlan 2
+              ->  Aggregate  (cost=118.37..118.38 rows=1 width=8) (actual time=0.008..0.008 rows=1 loops=502)
+                    Buffers: shared hit=1506
+                    ->  Bitmap Heap Scan on fact_supersession s_1  (cost=4.72..118.37 rows=1 width=8) (actual time=0.005..0.005 rows=0 loops=502)
+                          Recheck Cond: ((tenant_id = f.tenant_id) AND (superseded_fact_id = f.fact_id))
+                          Filter: ((overlap @> '2025-06-01 05:30:00+05:30'::timestamp with time zone) AND (recorded_at > '2026-11-01 05:30:00+05:30'::timestamp with time zone))
+                          Buffers: shared hit=1506
+                          ->  Bitmap Index Scan on supersession_by_superseded  (cost=0.00..4.72 rows=29 width=0) (actual time=0.004..0.004 rows=0 loops=502)
+                                Index Cond: ((tenant_id = f.tenant_id) AND (superseded_fact_id = f.fact_id))
+                                Buffers: shared hit=1506
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.680 ms
+    Execution Time: 479.760 ms

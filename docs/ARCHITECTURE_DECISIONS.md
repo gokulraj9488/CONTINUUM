@@ -259,6 +259,8 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Implementation record (Phase 3).** Forty-two rules were added to the policy template (new actions for integration, rule authoring and activation, findings, replay, webhooks, entity-match review and policy reading; the `integration_admin` role; and the permissions the internal system actor needs). **Existing tenants are not changed silently:** an operator runs `platform.roll_out_policy_template`, which creates the next policy version (all earlier rules plus any missing template rule), records a rollout row, and is idempotent. Earlier versions are never touched. Verified by `PolicyRolloutIT`. The rollout record is insert-only but is not in the hash-chained audit log (SR-19).
 
+
+**Implementation record (final product completion, 2026-12-13; FR-A-02).** The deferred API to publish a policy version now exists, scoped to one tenant. A tenant administrator grants and revokes permissions (`POST /api/v1/platform/policy/changes`, reason required). Each change publishes the next insert-only policy version through the same evaluator; nothing earlier is rewritten, and each change is audited. Custom roles (`custom_` names) can be created and held by people only. Migration V039 adds `platform.policy.manage` and database guards: no rule may name the AI actor, and a system actor cannot hold a custom role. The service refuses system and AI roles as targets, permissions that belong to system processes, and removing the administrator's own administration permissions. The evaluator, DENY precedence and default deny are unchanged. A heavyweight policy engine is still not adopted. Tests: `TenantPolicyAdministrationIT`, `ProvisioningIT`, `TenantIsolationApiIT`.
 ---
 
 ## ADR-012 — Tenancy: pooled with row-level security by default; dedicated tier available
@@ -275,6 +277,8 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Implementation record (Phase 2).** The pooled tier is built and tested: a non-owner, non-superuser application role, `FORCE ROW LEVEL SECURITY` on every tenant table, a transaction-local tenant setting, fail-closed and fail-loud behaviour, and a startup self-check that refuses to run if the role model is unsafe (`TenantIsolationIT`, `TenantIsolationApiIT`, `DatabaseSecurityIT`). The dedicated tier is **not** built or tested (post-build milestone 1, POST1-AC-05). **Residual risk, stated plainly:** the application role can set the tenant setting to any value, so RLS protects against missing or incorrect code paths, not against a fully compromised application process.
 
+
+**Implementation record (final product completion, 2026-12-13; NFR-09).** Per-tenant keys are realised as keys derived per tenant by HKDF-SHA256 from the master key. Inputs: salt `continuum/tenant-data-key/v1`; info binds the key reference and the tenant id. Derived key versions carry a marker bit, and values sealed under a master version still open. A key-management service holding the master key remains pending (it needs a host). Dedicated tier: not built. Tests: `TenantKeysTest`, `PayloadCipherTest`.
 ---
 
 ## ADR-013 — Cloud provider and regions
@@ -386,6 +390,8 @@ Status values: **Accepted** (recommended and considered settled for Phases 2–5
 
 **Consequences.** Re-observing a fact can add one version with the same assessment (the evidence is refreshed). Linkage between records is reported as linkage, never causation. **Revisit when** Phase 4 defines what an investigation does with a finding.
 
+
+**Revision (final product completion, 2026-12-13; FR-I-10, product-owner decision "Reopen by rule").** When the condition behind a closed investigation is observed again, the investigation now reopens by rule. It records `REOPENED_BY_RULE`, keeps the earlier closure in its history and tells the owner. Previously it only started a new finding episode. The assessment vocabulary and the deterministic rules are unchanged: the rule engine still only records findings, and the reopening is done by the investigation module from the finding event. Tests: `SignatureCriteriaEvidenceIT`.
 ---
 
 ## ADR-020 — AI enrichment runtime: an in-process `enrichment` module with model calls outside database transactions
@@ -608,7 +614,7 @@ Status of acceptance is as in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md)
 
 ## ADR-032: Live connectors deliver snapshots through a new capability; Microsoft Entra ID first (AP-3 decisions D2 and D3)
 
-**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); implemented in M4 (Entra ID read-only snapshot source, manual sync; the scheduler is not built and a real-directory manual check has not been done).**
+**Status:** **Accepted by the product owner (AP-3 design approval, 2026-12-07); implemented in M4 (Entra ID read-only snapshot source, manual sync) and completed on 2026-12-15 with the scheduled sync (V042; a real-directory check has not been done).**
 
 **Decision.**
 1. **D3:** a new `SnapshotSource` interface sits **beside** connector contract v1. Contract v1 (frozen, tag `connector-contract-v1`) is not edited; existing connectors and consumers are untouched. A snapshot source returns a complete population or fails; it never returns a partial one.

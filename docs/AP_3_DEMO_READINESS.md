@@ -10,7 +10,7 @@ All data is **synthetic and fictional** (fictional AI tool, `synthetic-*` source
 | # | Step | Shown by |
 |---|------|----------|
 | 1-3 | HR, identity and reviewer-decision import | Seeded in the sandbox; Assurance > Populations |
-| 4 | Recertification tests AR-01..07, planted defects AR-03..06 | Tour step "Tests AR-01 to AR-07"; run page |
+| 4 | Recertification tests AR-01..07; planted defects: AR-03 (no decision), AR-04 (revoked but enabled), AR-05 (self-review), **AR-06 (a leaver, Morgan Ellis, who left before the decision was certified; corrected 2026-12-08: until then the seed did not trigger AR-06)** | Tour step "Tests AR-01 to AR-07"; run page |
 | 5 | Investigation from a finding | Tour "Open an investigation"; already opened in the seed |
 | 6-7 | Org change makes both runs stale, with reasons | Harness button "Publish revised HR export" (tour step); run page Currency |
 | 8 | Human-started reassessment, original and signed decision preserved | Tour "A person starts the reassessment" |
@@ -24,5 +24,7 @@ Playwright (`23-demo-ap3-tour.spec.ts`, 8 passed against a real sandbox) covers:
 - The Entra source is verified against an in-process stub only. **PENDING EXTERNAL ACCESS** for a real directory; the procedure is `AP_3_ENTRA_VALIDATION.md`. In the console environment the source is disabled, so the Live sources screen shows its status and a visibly refused sync. A populated Entra sync through the UI was not recorded.
 - Entra sync is manual only; there is no scheduler.
 - The AI explanation runs on the deterministic stub provider; no live model was used or approved. Narrative-claim extraction remains deferred.
-- Sandbox creation takes about 17 seconds on the test machine; the console limits starts per address (a deliberate control), so repeated demo starts from one address are refused for a while.
+- Sandbox creation took about 17 seconds in AP-3 and 2.5 to 3 seconds with the warm pool (measured 2026-12-08); the console limits starts per address (a deliberate control), so repeated demo starts from one address are refused for a while.
 - CI status unverified (no GitHub CLI access here); AWS deployment not done (out of scope).
+
+> **Superseded in part** by `docs/KIRAN_SHOWCASE_READINESS.md` (2026-12-08): AR-06 now fires as described above, a revised identity export (new evidence version) makes the reassessment change the result, and the comparison is shown in readable form.

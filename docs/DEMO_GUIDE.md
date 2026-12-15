@@ -27,7 +27,7 @@
      - the fictional organisation and its end time;
      - an **Acting as** selector of the predefined people;
      - **Guided tour**, **Start again** (with confirmation) and **Exit demo**;
-   - **the guided tour:** 14 steps following Alex Rivera's case. Each step names:
+   - **the guided tour:** 28 steps (as of the 2026-12-13 freeze) following Alex Rivera's case. Each step names:
      - the person to act as (one click switches);
      - where to go (a link to the real record);
      - what to look at;
