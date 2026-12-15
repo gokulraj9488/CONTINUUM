@@ -105,6 +105,7 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
   private String aInvestigationId;
   private String aActionId;
   private String aRequirementId;
+  private String aTemplateId;
   private String aApprovalRequestId;
   private String aAssEvidenceId;
   private String aAssSnapshotId;
@@ -384,6 +385,25 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
                     .body())
             .get("requirementId")
             .asString();
+    aTemplateId =
+        MAPPER
+            .readTree(
+                api.post(
+                        aAnalyst,
+                        "/api/v1/investigation-templates",
+                        Map.of(
+                            "name",
+                            "Tenant A template",
+                            "actions",
+                            List.of(
+                                Map.of(
+                                    "key", "disable",
+                                    "description", "Disable it",
+                                    "acceptanceCriteria", "Disabled",
+                                    "impactClass", "LOW"))))
+                    .body())
+            .get("templateId")
+            .asString();
     aApprovalRequestId =
         MAPPER
             .readTree(
@@ -615,6 +635,27 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
         });
 
     c.put(
+        "POST /api/v1/memory/imports",
+        () -> {
+          // The same file imported by two tenants creates two separate sets of entities; neither
+          // tenant's import can reach or change the other's.
+          String csv = "ref,type,title\nRSK-ISO,RISK,Tenant import\n";
+          Map<String, Object> body = Map.of("fileName", "iso.csv", "format", "CSV", "content", csv);
+          Response a = api.post(aAnalyst, "/api/v1/memory/imports", body);
+          assertThat(a.status()).as("control").isEqualTo(200);
+          String aEntity = MAPPER.readTree(a.body()).get("items").get(0).get("entityId").asString();
+          Response b = api.post(bAnalyst, "/api/v1/memory/imports", body);
+          assertThat(b.status()).isEqualTo(200);
+          var bResult = MAPPER.readTree(b.body());
+          assertThat(bResult.get("entitiesCreated").asInt())
+              .as("tenant A's entity is invisible to tenant B")
+              .isEqualTo(1);
+          assertThat(bResult.get("items").get(0).get("entityId").asString()).isNotEqualTo(aEntity);
+          assertThat(api.get(bAnalyst, "/api/v1/memory/entities/" + aEntity).status())
+              .isEqualTo(404);
+          return null;
+        });
+    c.put(
         "POST /api/v1/memory/evidence",
         () -> {
           Response r =
@@ -635,6 +676,45 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
           assertThat(r.status())
               .as("metadata cannot be attached to another tenant's person")
               .isEqualTo(404);
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/memory/evidence/files",
+        () -> {
+          Response r =
+              api.post(
+                  bAnalyst,
+                  "/api/v1/memory/evidence/files",
+                  Map.of(
+                      "evidenceType",
+                      "DOCUMENT",
+                      "sourceSystemKey",
+                      "grc",
+                      "retentionClass",
+                      "STANDARD",
+                      "sensitivity",
+                      "LOW",
+                      "subjectEntityId",
+                      aPerson.toString(),
+                      "contentType",
+                      "text/plain",
+                      "contentBase64",
+                      java.util.Base64.getEncoder()
+                          .encodeToString(
+                              "note".getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+          assertThat(r.status())
+              .as("retained evidence cannot be attached to another tenant's person")
+              .isEqualTo(404);
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/memory/evidence/{id}/content",
+        () -> {
+          Response r = api.get(bAnalyst, "/api/v1/memory/evidence/" + aEvidence + "/content");
+          assertThat(r.status()).isEqualTo(404);
+          assertThat(r.body()).doesNotContain(marker);
           return null;
         });
 
@@ -900,6 +980,72 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
           assertThat(api.get(aAdmin, "/api/v1/platform/policy-rollouts").body())
               .as("control")
               .contains(marker);
+          return null;
+        });
+
+    c.put(
+        "GET /api/v1/platform/policy",
+        () -> {
+          assertThat(
+                  api.post(
+                          aAdmin,
+                          "/api/v1/platform/policy/changes",
+                          Map.of(
+                              "reason",
+                              "tenant A only",
+                              "grant",
+                              List.of(Map.of("role", "custom_a_only", "action", "audit.read")),
+                              "revoke",
+                              List.of()))
+                      .status())
+              .isEqualTo(201);
+          Response r = api.get(bAdmin, "/api/v1/platform/policy");
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain("custom_a_only").doesNotContain("tenant A only");
+          assertThat(api.get(aAdmin, "/api/v1/platform/policy").body())
+              .as("control")
+              .contains("custom_a_only");
+          return null;
+        });
+
+    c.put(
+        "POST /api/v1/platform/policy/changes",
+        () -> {
+          String before = api.get(aAdmin, "/api/v1/platform/policy").body();
+          Response r =
+              api.post(
+                  bAdmin,
+                  "/api/v1/platform/policy/changes",
+                  Map.of(
+                      "reason",
+                      "tenant B only",
+                      "grant",
+                      List.of(Map.of("role", "custom_b_only", "action", "audit.read")),
+                      "revoke",
+                      List.of()));
+          assertThat(r.status()).isEqualTo(201);
+          assertThat(api.get(aAdmin, "/api/v1/platform/policy").body())
+              .as("the other tenant's policy is unchanged")
+              .isEqualTo(before)
+              .doesNotContain("custom_b_only");
+          return null;
+        });
+
+    c.put(
+        "PUT /api/v1/platform/actors/{actorId}/custom-roles",
+        () -> {
+          String victim =
+              api.get(aAdmin, "/api/v1/actors").list().stream()
+                  .filter(m -> "analyst-a".equals(m.get("subject")))
+                  .map(m -> (String) m.get("id"))
+                  .findFirst()
+                  .orElseThrow();
+          Response r =
+              api.put(
+                  bAdmin,
+                  "/api/v1/platform/actors/" + victim + "/custom-roles",
+                  Map.of("customRoles", List.of(), "reason", "attack"));
+          assertThat(r.status()).isEqualTo(404);
           return null;
         });
 
@@ -1175,6 +1321,20 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
           return null;
         });
     c.put(
+        "POST /api/v1/investigations/{id}/findings",
+        () -> {
+          // B cannot link anything to A's investigation, not even a random finding id.
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          inv + "/" + aInvestigationId + "/findings",
+                          Map.of("findingId", UUID.randomUUID().toString()))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
+          return null;
+        });
+    c.put(
         "POST /api/v1/investigations/{id}/start",
         () -> {
           assertThat(api.post(bAnalyst, inv + "/" + aInvestigationId + "/start", null).status())
@@ -1369,6 +1529,98 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
         () -> {
           assertThat(api.get(bAuditor, inv + "/" + aInvestigationId + "/export").status())
               .isEqualTo(404);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/investigations/{id}/export/pdf",
+        () -> {
+          assertThat(api.get(bAuditor, inv + "/" + aInvestigationId + "/export/pdf").status())
+              .isEqualTo(404);
+          return null;
+        });
+    // FR-I-14: investigation templates.
+    String tpl = "/api/v1/investigation-templates";
+    c.put(
+        "POST /api/v1/investigation-templates",
+        () -> {
+          // Creating a template in one's own tenant is allowed; it never appears in the victim's.
+          Response r =
+              api.post(
+                  bAnalyst,
+                  tpl,
+                  Map.of(
+                      "name",
+                      "Tenant B template",
+                      "actions",
+                      List.of(
+                          Map.of(
+                              "key", "x",
+                              "description", "x",
+                              "acceptanceCriteria", "x",
+                              "impactClass", "LOW"))));
+          assertThat(r.status()).isEqualTo(201);
+          assertThat(api.get(aAnalyst, tpl).body()).doesNotContain("Tenant B template");
+          return null;
+        });
+    c.put(
+        "GET /api/v1/investigation-templates",
+        () -> {
+          Response r = api.get(bAnalyst, tpl);
+          assertThat(r.status()).isEqualTo(200);
+          assertThat(r.body()).doesNotContain(aTemplateId).doesNotContain("Tenant A template");
+          assertThat(api.get(aAnalyst, tpl).body()).as("control").contains(aTemplateId);
+          return null;
+        });
+    c.put(
+        "GET /api/v1/investigation-templates/{templateId}",
+        () -> {
+          assertThat(api.get(bAnalyst, tpl + "/" + aTemplateId).status()).isEqualTo(404);
+          assertThat(api.get(aAnalyst, tpl + "/" + aTemplateId).status())
+              .as("control")
+              .isEqualTo(200);
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigation-templates/{templateId}/versions",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          tpl + "/" + aTemplateId + "/versions",
+                          Map.of(
+                              "name",
+                              "hijacked",
+                              "expectedVersion",
+                              1,
+                              "actions",
+                              List.of(
+                                  Map.of(
+                                      "key", "x",
+                                      "description", "x",
+                                      "acceptanceCriteria", "x",
+                                      "impactClass", "LOW"))))
+                      .status())
+              .isEqualTo(404);
+          var t = MAPPER.readTree(api.get(aAnalyst, tpl + "/" + aTemplateId).body());
+          assertThat(t.get("version").asInt()).isEqualTo(1);
+          assertThat(t.get("name").asString()).isEqualTo("Tenant A template");
+          return null;
+        });
+    c.put(
+        "POST /api/v1/investigations/{id}/template-applications",
+        () -> {
+          assertThat(
+                  api.post(
+                          bAnalyst,
+                          inv + "/" + aInvestigationId + "/template-applications",
+                          Map.of(
+                              "templateId",
+                              aTemplateId,
+                              "assigneeId",
+                              UUID.randomUUID().toString()))
+                      .status())
+              .isEqualTo(404);
+          assertVictimInvestigationUnchanged();
           return null;
         });
     // Phase 5: AI enrichment and AI policy.
@@ -2005,6 +2257,22 @@ class TenantIsolationApiIT extends MemoryIntegrationTest {
           Response r = api.post(bAnalyst, as + "/sources/entra-id/sync", Map.of());
           assertThat(r.status()).isIn(200, 409);
           assertThat(r.body()).doesNotContain("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+          return null;
+        });
+    c.put(
+        "PUT /api/v1/assurance/sources/entra-id/schedule",
+        () -> {
+          // B's schedule is B's own; A's analyst cannot set it and A's source is never touched.
+          assertThat(
+                  api.put(bAnalyst, as + "/sources/entra-id/schedule", Map.of("intervalHours", 6))
+                      .status())
+              .isEqualTo(403);
+          assertThat(
+                  api.put(bAdmin, as + "/sources/entra-id/schedule", Map.of("intervalHours", 6))
+                      .status())
+              .isEqualTo(200);
+          assertThat(api.get(aAnalyst, as + "/sources").body())
+              .doesNotContain("\"scheduleIntervalHours\":6");
           return null;
         });
     c.put(

@@ -56,7 +56,10 @@ class ProvisioningIT extends MemoryIntegrationTest {
                 .param("t", t.id())
                 .query(Long.class)
                 .single())
-        .isEqualTo(290);
+        // 290 + V036: approver may verify signatures; + V037: 7 template rules; + V038: 6 memory
+        // evidence content rules; + V039: tenant_admin may manage policy, ai_system may not;
+        // + V042: 3 system-actor rules for scheduled Entra sync.
+        .isEqualTo(309);
   }
 
   @Test

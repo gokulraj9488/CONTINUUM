@@ -58,6 +58,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     return Problems.of(HttpStatus.CONFLICT, e.code(), "Conflict", e.getMessage());
   }
 
+  @ExceptionHandler(com.continuum.platform.error.ServiceUnavailableException.class)
+  ProblemDetail unavailable(com.continuum.platform.error.ServiceUnavailableException e) {
+    return Problems.of(
+        HttpStatus.SERVICE_UNAVAILABLE, e.code(), "Service unavailable", e.getMessage());
+  }
+
   @ExceptionHandler(AuthorisationDeniedException.class)
   ProblemDetail denied(AuthorisationDeniedException e) {
     return Problems.of(HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden", e.getMessage());

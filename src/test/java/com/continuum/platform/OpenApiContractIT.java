@@ -87,6 +87,7 @@ class OpenApiContractIT extends MemoryIntegrationTest {
   private String analyst;
   private String privacy;
   private String hris;
+  private String newAnalystId;
 
   @BeforeEach
   void setUp() {
@@ -296,21 +297,23 @@ class OpenApiContractIT extends MemoryIntegrationTest {
   @Test
   void everyOperationIsExercisedAndItsRealResponsesConformToTheDocument() {
     // platform
-    call(
-        "createActor",
-        "POST",
-        "/api/v1/actors",
-        admin,
-        Map.of(
-            "type",
-            "HUMAN",
-            "subject",
-            "new-analyst",
-            "displayName",
-            "New Analyst",
-            "roles",
-            List.of("analyst")),
-        201);
+    Response newAnalyst =
+        call(
+            "createActor",
+            "POST",
+            "/api/v1/actors",
+            admin,
+            Map.of(
+                "type",
+                "HUMAN",
+                "subject",
+                "new-analyst",
+                "displayName",
+                "New Analyst",
+                "roles",
+                List.of("analyst")),
+            201);
+    newAnalystId = (String) newAnalyst.map().get("id");
     call(
         "createActor",
         "POST",
@@ -485,6 +488,24 @@ class OpenApiContractIT extends MemoryIntegrationTest {
         analyst,
         Map.of("evidenceType", "BAD"),
         400);
+    // memory: file import of obligations, policies, controls and risks (FR-M-12)
+    Map<String, Object> grcFile =
+        Map.of(
+            "fileName",
+            "grc.csv",
+            "format",
+            "CSV",
+            "content",
+            "ref,type,title,inherent_rating\nR-1,RISK,Unauthorised access,High\n");
+    call("importGrcRecords", "POST", "/api/v1/memory/imports", analyst, grcFile, 200);
+    call("importGrcRecords", "POST", "/api/v1/memory/imports", hris, grcFile, 403);
+    call(
+        "importGrcRecords",
+        "POST",
+        "/api/v1/memory/imports",
+        analyst,
+        Map.of("fileName", "grc.csv", "format", "CSV", "content", "ref,type\nR-1,ASSET\n"),
+        400);
     call(
         "getEvidence",
         "GET",
@@ -493,6 +514,63 @@ class OpenApiContractIT extends MemoryIntegrationTest {
         null,
         200);
     call("getEvidence", "GET", "/api/v1/memory/evidence/" + UUID.randomUUID(), analyst, null, 404);
+    // memory: retained evidence (FR-M-11, V038)
+    Map<String, Object> retained = new java.util.HashMap<>();
+    retained.put("evidenceType", "LOG_EXTRACT");
+    retained.put("title", "Extract");
+    retained.put("sourceSystemKey", "grc");
+    retained.put("retentionClass", "STANDARD");
+    retained.put("sensitivity", "LOW");
+    retained.put("contentType", "text/plain");
+    retained.put(
+        "contentBase64",
+        java.util.Base64.getEncoder()
+            .encodeToString("line 1\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    Response kept =
+        call(
+            "registerEvidenceWithContent",
+            "POST",
+            "/api/v1/memory/evidence/files",
+            analyst,
+            retained,
+            201);
+    Map<String, Object> badEncoding = new java.util.HashMap<>(retained);
+    badEncoding.put("contentBase64", "***");
+    call(
+        "registerEvidenceWithContent",
+        "POST",
+        "/api/v1/memory/evidence/files",
+        analyst,
+        badEncoding,
+        400);
+    call(
+        "registerEvidenceWithContent",
+        "POST",
+        "/api/v1/memory/evidence/files",
+        admin,
+        retained,
+        403);
+    call(
+        "getEvidenceContent",
+        "GET",
+        "/api/v1/memory/evidence/" + kept.map().get("evidenceId") + "/content",
+        analyst,
+        null,
+        200);
+    call(
+        "getEvidenceContent",
+        "GET",
+        "/api/v1/memory/evidence/" + evidence.map().get("evidenceId") + "/content",
+        analyst,
+        null,
+        409);
+    call(
+        "getEvidenceContent",
+        "GET",
+        "/api/v1/memory/evidence/" + UUID.randomUUID() + "/content",
+        analyst,
+        null,
+        404);
 
     // memory: erasure
     call(
@@ -813,6 +891,57 @@ class OpenApiContractIT extends MemoryIntegrationTest {
     call("listRejections", "GET", "/api/v1/integration/rejections", admin, null, 200);
     call("listPolicyRollouts", "GET", "/api/v1/platform/policy-rollouts", admin, null, 200);
     call("listPolicyRollouts", "GET", "/api/v1/platform/policy-rollouts", hris, null, 403);
+    // FR-A-02: per-tenant roles and permissions
+    call("getTenantPolicy", "GET", "/api/v1/platform/policy", admin, null, 200);
+    call("getTenantPolicy", "GET", "/api/v1/platform/policy", hris, null, 403);
+    Map<String, Object> defineRole =
+        Map.of(
+            "reason",
+            "Access reviewers read the audit log",
+            "grant",
+            List.of(Map.of("role", "custom_access_reviewer", "action", "audit.read")),
+            "revoke",
+            List.of());
+    call("changeTenantPolicy", "POST", "/api/v1/platform/policy/changes", admin, defineRole, 201);
+    call("changeTenantPolicy", "POST", "/api/v1/platform/policy/changes", admin, defineRole, 409);
+    call(
+        "changeTenantPolicy",
+        "POST",
+        "/api/v1/platform/policy/changes",
+        admin,
+        Map.of(
+            "reason",
+            "x",
+            "grant",
+            List.of(Map.of("role", "ai_system", "action", "audit.read")),
+            "revoke",
+            List.of()),
+        400);
+    call("changeTenantPolicy", "POST", "/api/v1/platform/policy/changes", analyst, defineRole, 403);
+
+    Map<String, Object> assign =
+        Map.of("customRoles", List.of("custom_access_reviewer"), "reason", "Q1 review");
+    call(
+        "setCustomRoles",
+        "PUT",
+        "/api/v1/platform/actors/" + newAnalystId + "/custom-roles",
+        admin,
+        assign,
+        200);
+    call(
+        "setCustomRoles",
+        "PUT",
+        "/api/v1/platform/actors/" + newAnalystId + "/custom-roles",
+        analyst,
+        assign,
+        403);
+    call(
+        "setCustomRoles",
+        "PUT",
+        "/api/v1/platform/actors/" + UUID.randomUUID() + "/custom-roles",
+        admin,
+        assign,
+        404);
 
     // identity matches
     Response pending =
@@ -1130,6 +1259,33 @@ class OpenApiContractIT extends MemoryIntegrationTest {
         call("createInvestigation", "POST", base, analyst, Map.of("findingId", findingId), 201);
     String id = (String) created.map().get("investigationId");
     call("createInvestigation", "POST", base, analyst, Map.of("findingId", findingId), 200);
+    // FR-I-01: manually, without a finding; findings are linked later, at most one case each.
+    String manualId =
+        (String)
+            call("createInvestigation", "POST", base, analyst, Map.of("title", "Manual case"), 201)
+                .map()
+                .get("investigationId");
+    call(
+        "linkInvestigationFinding",
+        "POST",
+        base + "/" + id + "/findings",
+        analyst,
+        Map.of("findingId", findingId),
+        200);
+    call(
+        "linkInvestigationFinding",
+        "POST",
+        base + "/" + manualId + "/findings",
+        analyst,
+        Map.of("findingId", findingId),
+        409);
+    call(
+        "linkInvestigationFinding",
+        "POST",
+        base + "/" + manualId + "/findings",
+        hris,
+        Map.of("findingId", findingId),
+        403);
     call("listInvestigations", "GET", base + "?limit=10", analyst, null, 200);
     call("listInvestigations", "GET", base, hris, null, 403);
     call("getInvestigation", "GET", base + "/" + id, analyst, null, 200);
@@ -1303,6 +1459,8 @@ class OpenApiContractIT extends MemoryIntegrationTest {
         200);
     call("exportInvestigation", "GET", base + "/" + id + "/export", auditor, null, 200);
     call("exportInvestigation", "GET", base + "/" + id + "/export", analyst, null, 403);
+    call("exportInvestigationPdf", "GET", base + "/" + id + "/export/pdf", auditor, null, 200);
+    call("exportInvestigationPdf", "GET", base + "/" + id + "/export/pdf", analyst, null, 403);
     call(
         "reopenInvestigation",
         "POST",
@@ -1318,6 +1476,7 @@ class OpenApiContractIT extends MemoryIntegrationTest {
         Map.of("reason", "Again"),
         409);
     call("startInvestigation", "POST", base + "/" + id + "/start", analyst, null, 200);
+    templateOperations(id, iamId, auditor);
     Instant expiry = Instant.now().plus(java.time.Duration.ofDays(90));
     Response proposal =
         call(
@@ -1353,6 +1512,76 @@ class OpenApiContractIT extends MemoryIntegrationTest {
     call(
         "listMyInvestigationNotifications", "GET", base + "/notifications?limit=5", iam, null, 200);
     call("listMyInvestigationNotifications", "GET", base + "/notifications", hris, null, 403);
+  }
+
+  /** FR-I-14: investigation templates, applied to an investigation that is being investigated. */
+  private void templateOperations(String investigationId, UUID assigneeId, String auditor) {
+    String base = "/api/v1/investigation-templates";
+    Map<String, Object> template =
+        Map.of(
+            "name",
+            "Leaver with active access",
+            "ruleKey",
+            "leaver-active-access",
+            "hypothesis",
+            "The leaver's account was not disabled at departure",
+            "actions",
+            List.of(
+                Map.of(
+                    "key", "disable",
+                    "description", "Disable the account",
+                    "acceptanceCriteria", "The account is disabled",
+                    "impactClass", "MEDIUM",
+                    "dueInDays", 2)),
+            "requirements",
+            List.of(
+                Map.of(
+                    "actionKey", "disable",
+                    "method", "INDEPENDENT_ATTESTATION",
+                    "predicate", Map.of("statement", "Someone else confirms it"))));
+    call("createInvestigationTemplate", "POST", base, hris, template, 403);
+    call("createInvestigationTemplate", "POST", base, analyst, Map.of("name", "x"), 400);
+    Response created = call("createInvestigationTemplate", "POST", base, analyst, template, 201);
+    String templateId = (String) created.map().get("templateId");
+    call(
+        "listInvestigationTemplates",
+        "GET",
+        base + "?ruleKey=leaver-active-access",
+        auditor,
+        null,
+        200);
+    call("listInvestigationTemplates", "GET", base, hris, null, 403);
+    call("getInvestigationTemplate", "GET", base + "/" + templateId, analyst, null, 200);
+    call("getInvestigationTemplate", "GET", base + "/" + UUID.randomUUID(), analyst, null, 404);
+    Map<String, Object> revised = new java.util.HashMap<>(template);
+    revised.put("expectedVersion", 1);
+    revised.put("description", "Version 2");
+    call(
+        "reviseInvestigationTemplate",
+        "POST",
+        base + "/" + templateId + "/versions",
+        analyst,
+        revised,
+        201);
+    call(
+        "reviseInvestigationTemplate",
+        "POST",
+        base + "/" + templateId + "/versions",
+        analyst,
+        revised,
+        409);
+    String apply = "/api/v1/investigations/" + investigationId + "/template-applications";
+    Map<String, Object> body =
+        Map.of("templateId", templateId, "assigneeId", assigneeId.toString());
+    call("applyInvestigationTemplate", "POST", apply, hris, body, 403);
+    call(
+        "applyInvestigationTemplate",
+        "POST",
+        apply,
+        analyst,
+        Map.of("templateId", templateId),
+        400);
+    call("applyInvestigationTemplate", "POST", apply, analyst, body, 201);
   }
 
   private void phase5Operations() {
@@ -1803,6 +2032,27 @@ class OpenApiContractIT extends MemoryIntegrationTest {
     Response synced = call("syncEntraSource", "POST", src + "/entra-id/sync", analyst, null, 200);
     assertThat(synced.map().get("status")).isEqualTo("SUCCEEDED");
     call("listEntraFetches", "GET", src + "/entra-id/fetches?limit=10", analyst, null, 200);
+    call(
+        "scheduleEntraSync",
+        "PUT",
+        src + "/entra-id/schedule",
+        admin,
+        Map.of("intervalHours", 6),
+        200);
+    call(
+        "scheduleEntraSync",
+        "PUT",
+        src + "/entra-id/schedule",
+        analyst,
+        Map.of("intervalHours", 6),
+        403);
+    call(
+        "scheduleEntraSync",
+        "PUT",
+        src + "/entra-id/schedule",
+        admin,
+        Map.of("intervalHours", 5),
+        400);
 
     // erasure (last: it removes the synthetic subjects used above)
     call(

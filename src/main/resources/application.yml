@@ -42,6 +42,13 @@ management:
   info:
     env:
       enabled: false
+  # NFR-10 traces. Every request, tenant transaction and outbox handling is a span; trace and span
+  # ids appear in the logs. Nothing leaves the process unless an operator points
+  # management.opentelemetry.tracing.export.otlp.endpoint (env
+  # MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT) at an OpenTelemetry collector they run.
+  tracing:
+    sampling:
+      probability: ${CONTINUUM_TRACE_SAMPLING:1.0}
 
 springdoc:
   api-docs:
@@ -75,6 +82,11 @@ continuum:
     external:
       parallelism: 4
       per-tenant-limit: 2
+  # FR-C-08: every registered connector source is probed, polled and read back on this interval, whether or not an
+  # event arrived, so a change no event announced is seen within one interval.
+  connectors:
+    scheduled-polling: true
+    poll-interval: 5m
   startup:
     verify-database-roles: true
   # Phase 5: AI enrichment (advisory, cited). Off unless the operator turns it on (kill switch K1); each tenant

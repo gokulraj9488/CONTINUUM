@@ -122,6 +122,27 @@ public class DatabaseSecurityVerifier implements ApplicationRunner {
     if (Boolean.TRUE.equals(readsPayloads)) {
       violations.add("application role can read integration.raw_payload (raw payloads)");
     }
+    // Sealed evidence bytes (V029, V038) are read on the payload connection only.
+    for (String sealed : List.of("assurance.evidence_content", "memory.evidence_content")) {
+      Boolean readsSealed =
+          jdbc.sql(
+                  """
+                  SELECT CASE
+                    WHEN NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = :s)
+                      OR NOT has_schema_privilege(:s, 'USAGE') THEN false
+                    ELSE to_regclass(:t) IS NOT NULL
+                      AND (has_table_privilege(to_regclass(:t), 'SELECT')
+                           OR has_any_column_privilege(to_regclass(:t), 'SELECT'))
+                  END
+                  """)
+              .param("t", sealed)
+              .param("s", sealed.substring(0, sealed.indexOf('.')))
+              .query(Boolean.class)
+              .single();
+      if (Boolean.TRUE.equals(readsSealed)) {
+        violations.add("application role can read " + sealed + " (sealed evidence)");
+      }
+    }
     // Product identity (V025): accounts and sessions are reachable by continuum_identity only.
     Boolean reachesIdentity =
         jdbc.sql(
@@ -166,11 +187,11 @@ public class DatabaseSecurityVerifier implements ApplicationRunner {
                  WHERE n.nspname IN ('platform', 'memory', 'integration', 'intelligence', 'investigation', 'enrichment', 'trust', 'assurance')
                    AND c.relkind IN ('r', 'p')
                    AND (pg_get_userbyid(c.relowner) = current_user
-                        OR (n.nspname || '.' || c.relname NOT IN ('integration.raw_payload', 'assurance.evidence_content')
+                        OR (n.nspname || '.' || c.relname NOT IN ('integration.raw_payload', 'assurance.evidence_content', 'memory.evidence_content')
                             AND (has_any_column_privilege(c.oid, 'SELECT') OR has_any_column_privilege(c.oid, 'INSERT')
                                  OR has_any_column_privilege(c.oid, 'UPDATE') OR has_table_privilege(c.oid, 'DELETE')
                                  OR has_table_privilege(c.oid, 'TRUNCATE')))
-                        OR (n.nspname || '.' || c.relname IN ('integration.raw_payload', 'assurance.evidence_content')
+                        OR (n.nspname || '.' || c.relname IN ('integration.raw_payload', 'assurance.evidence_content', 'memory.evidence_content')
                             AND (has_any_column_privilege(c.oid, 'INSERT') OR has_any_column_privilege(c.oid, 'UPDATE')
                                  OR has_table_privilege(c.oid, 'DELETE') OR has_table_privilege(c.oid, 'TRUNCATE'))))
                  ORDER BY 1

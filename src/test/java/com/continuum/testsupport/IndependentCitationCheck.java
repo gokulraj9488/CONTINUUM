@@ -42,6 +42,9 @@ public final class IndependentCitationCheck {
     put("DRAFT_NARRATIVE", "VERIFICATION", "RV");
     put("DRAFT_NARRATIVE", "OUTCOME", "OI");
     put("DRAFT_NARRATIVE", "OPEN_POINT", "NIARVOFEX");
+    put("DRAFT_ACTIONS", "PROPOSED_ACTION", "NFXI");
+    put("DRAFT_ACTIONS", "COMPLETION_CHECK", "NFR");
+    put("DRAFT_ACTIONS", "OPEN_POINT", "NIARVOFEX");
   }
 
   private static void put(String capability, String topic, String kinds) {

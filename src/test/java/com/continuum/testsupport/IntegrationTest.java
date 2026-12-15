@@ -43,6 +43,8 @@ public abstract class IntegrationTest {
         "spring.main.allow-bean-definition-overriding",
         () -> "true"); // the test clock replaces the system clock
     r.add("continuum.outbox.worker-enabled", () -> "false");
+    // Tests drive connector cycles by hand; ScheduledConnectorPollingIT turns the schedule on.
+    r.add("continuum.connectors.scheduled-polling", () -> "false");
     // Phase 5: AI is available (kill switch K1 on) with two deterministic stub providers. Every
     // tenant
     // still starts with its own AI policy disabled, so tests that do not enable it see no
@@ -59,6 +61,9 @@ public abstract class IntegrationTest {
     r.add("continuum.ai.catalogue[1].provider", () -> "stub-b");
     r.add("continuum.ai.catalogue[1].model-id", () -> "stub-model-2");
     r.add("continuum.ai.catalogue[1].status", () -> "APPROVED");
+    // NFR-13: the second stub model is hosted in a stated region (the first has none), so a
+    // tenant's residency policy has something to route to and something to refuse.
+    r.add("continuum.ai.catalogue[1].region", () -> "eu-central");
     r.add("continuum.ai.catalogue[2].key", () -> "stub-candidate");
     r.add("continuum.ai.catalogue[2].provider", () -> "stub");
     r.add("continuum.ai.catalogue[2].model-id", () -> "stub-model-3");

@@ -1,7 +1,11 @@
 package com.continuum.platform.tenancy;
 
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.slf4j.MDC;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -17,16 +21,30 @@ import org.springframework.transaction.support.TransactionTemplate;
  * ends. A pooled connection therefore cannot carry one tenant's context into the next transaction.
  * Nested tenant transactions are forbidden: a command runs in exactly one transaction for exactly
  * one tenant.
+ *
+ * <p>Observability (NFR-10): every tenant transaction is one observation, {@code
+ * continuum.tenant.transaction}, so it is a span of the current trace carrying the tenant as the
+ * {@code continuum.tenant} attribute, and the tenant is in the logging context ({@code tenantId})
+ * for every log line written inside it. Traces, metrics and logs can therefore all be filtered per
+ * tenant.
  */
 @Component
-public class TenantTransactions {
+public final class TenantTransactions {
+
+  /** The logging-context key of the tenant a log line was written for. */
+  public static final String MDC_TENANT = "tenantId";
 
   private final JdbcClient jdbc;
   private final TransactionTemplate readWrite;
   private final TransactionTemplate readOnly;
+  private final ObservationRegistry observations;
 
-  public TenantTransactions(JdbcClient jdbc, PlatformTransactionManager transactionManager) {
+  public TenantTransactions(
+      JdbcClient jdbc,
+      PlatformTransactionManager transactionManager,
+      ObjectProvider<ObservationRegistry> observations) {
     this.jdbc = jdbc;
+    this.observations = observations.getIfAvailable(() -> ObservationRegistry.NOOP);
     this.readWrite = new TransactionTemplate(transactionManager);
     this.readWrite.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 
@@ -63,18 +81,35 @@ public class TenantTransactions {
       throw new IllegalStateException(
           "Nested transactions are not allowed: a command runs in exactly one tenant transaction");
     }
-    return template.execute(
-        status -> {
-          jdbc.sql("SELECT set_config('app.tenant_id', :tenant, true)")
-              .param("tenant", tenantId.toString())
-              .query((rs, i) -> rs.getString(1))
-              .single();
-          TenantContext.bind(tenantId);
-          try {
-            return work.get();
-          } finally {
-            TenantContext.clear();
-          }
-        });
+    Observation observation =
+        Observation.createNotStarted("continuum.tenant.transaction", observations)
+            .contextualName("tenant transaction")
+            .lowCardinalityKeyValue("mode", template == readOnly ? "read-only" : "read-write")
+            .highCardinalityKeyValue("continuum.tenant", tenantId.toString());
+    String previous = MDC.get(MDC_TENANT);
+    MDC.put(MDC_TENANT, tenantId.toString());
+    try {
+      return observation.observe(
+          () ->
+              template.execute(
+                  status -> {
+                    jdbc.sql("SELECT set_config('app.tenant_id', :tenant, true)")
+                        .param("tenant", tenantId.toString())
+                        .query((rs, i) -> rs.getString(1))
+                        .single();
+                    TenantContext.bind(tenantId);
+                    try {
+                      return work.get();
+                    } finally {
+                      TenantContext.clear();
+                    }
+                  }));
+    } finally {
+      if (previous == null) {
+        MDC.remove(MDC_TENANT);
+      } else {
+        MDC.put(MDC_TENANT, previous);
+      }
+    }
   }
 }

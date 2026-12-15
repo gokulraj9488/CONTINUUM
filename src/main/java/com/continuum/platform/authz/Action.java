@@ -13,6 +13,7 @@ public enum Action {
   FACT_READ("memory.fact.read"),
   EVIDENCE_REGISTER("memory.evidence.register"),
   EVIDENCE_READ("memory.evidence.read"),
+  EVIDENCE_CONTENT_READ("memory.evidence.content.read"),
   CONCLUSION_READ("memory.conclusion.read"),
   CONCLUSION_FLAG("memory.conclusion.flag"),
   ERASURE_EXECUTE("memory.erasure.execute"),
@@ -51,6 +52,8 @@ public enum Action {
   VERIFICATION_RUN("verification.run"),
   VERIFICATION_ATTEST("verification.attest"),
   POLICY_READ("platform.policy.read"),
+  /** FR-A-02: change what the tenant's human and custom roles may do (V039). */
+  POLICY_MANAGE("platform.policy.manage"),
   POLICY_ROLLOUT_AUDIT("platform.policy.rollout.audit"),
   // Phase 5: AI enrichment (advisory). Only ENRICHMENT_SYSTEM and five reads are allowed to the AI
   // actor.
@@ -96,7 +99,10 @@ public enum Action {
   ASSURANCE_INVESTIGATION_LINK("assurance.investigation.link"),
   ASSURANCE_SOURCE_MANAGE("assurance.source.manage"),
   ASSURANCE_SOURCE_SYNC("assurance.source.sync"),
-  ASSURANCE_SOURCE_READ("assurance.source.read");
+  ASSURANCE_SOURCE_READ("assurance.source.read"),
+  // Final product completion (V037, FR-I-14): investigation templates.
+  INVESTIGATION_TEMPLATE_READ("investigation.template.read"),
+  INVESTIGATION_TEMPLATE_MANAGE("investigation.template.manage");
 
   private final String code;
 

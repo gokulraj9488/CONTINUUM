@@ -34,6 +34,14 @@ class TenantIsolationIT extends MemoryIntegrationTest {
   @Autowired TenantTransactions transactions;
   @Autowired EntityRepository entityRepository;
 
+  /**
+   * Tables the application role may not read at all: the identity mapping, and the sealed memory
+   * evidence bytes (V038, like assurance.evidence_content: the application role may insert them,
+   * only the payload role reads them). Each has its own test below.
+   */
+  private static final java.util.Set<String> NOT_READABLE_BY_APP =
+      java.util.Set.of("platform.tenant_identity_mapping", "memory.evidence_content");
+
   /** Every table in the application schemas that carries tenant_id. */
   private static List<String> tenantTables() throws SQLException {
     List<String> tables = new ArrayList<>();
@@ -102,8 +110,8 @@ class TenantIsolationIT extends MemoryIntegrationTest {
     assertThat(tables).as("tenant tables discovered from the catalog").hasSizeGreaterThan(15);
     try (Connection c = TestDatabase.appConnection()) {
       for (String table : tables) {
-        if (table.equals("platform.tenant_identity_mapping")) {
-          continue; // the application role has no privilege on this table at all (see next test)
+        if (NOT_READABLE_BY_APP.contains(table)) {
+          continue; // the application role cannot read this table at all (see the tests below)
         }
         assertThat(count(c, "select count(*) from " + table)).as(table).isZero();
       }
@@ -151,7 +159,7 @@ class TenantIsolationIT extends MemoryIntegrationTest {
         a.id(),
         c -> {
           for (String table : tables) {
-            if (table.equals("platform.tenant_identity_mapping")) {
+            if (NOT_READABLE_BY_APP.contains(table)) {
               continue;
             }
             String tenantColumn = table.equals("platform.tenant") ? "id" : "tenant_id";
@@ -285,6 +293,57 @@ class TenantIsolationIT extends MemoryIntegrationTest {
       assertThatThrownBy(() -> s.executeQuery("select * from platform.tenant_identity_mapping"))
           .isInstanceOf(SQLException.class)
           .hasMessageContaining("permission denied");
+    }
+  }
+
+  /**
+   * FR-M-11 (V038): the sealed bytes of retained memory evidence cannot be read by the application
+   * role at all, and the payload role, which reads them, sees only the current tenant's rows.
+   */
+  @Test
+  void retainedMemoryEvidenceBytesAreUnreadableByTheAppRoleAndIsolatedForThePayloadRole()
+      throws Exception {
+    TenantFixture a = newTenant();
+    TenantFixture b = newTenant();
+    for (TenantFixture t : List.of(a, b)) {
+      evidence.registerWithContent(
+          analyst(t, "retainer-" + t.slug()),
+          new com.continuum.memory.app.EvidenceService.RetainEvidence(
+              new com.continuum.memory.app.EvidenceService.RegisterEvidence(
+                  "DOCUMENT",
+                  "note",
+                  "d",
+                  "manual-upload",
+                  "ref",
+                  null,
+                  null,
+                  "STANDARD",
+                  "LOW",
+                  null),
+              "text/plain",
+              ("retained for " + t.slug()).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+    try (Connection c = TestDatabase.appConnection();
+        Statement s = c.createStatement()) {
+      assertThatThrownBy(() -> s.executeQuery("select count(*) from memory.evidence_content"))
+          .isInstanceOf(SQLException.class)
+          .hasMessageContaining("permission denied");
+    }
+    try (Connection c = TestDatabase.payloadConnection()) {
+      c.setAutoCommit(false);
+      try (Statement s = c.createStatement()) {
+        s.execute("select set_config('app.tenant_id', '" + a.id() + "', true)");
+        assertThat(
+                count(
+                    c,
+                    "select count(*) from memory.evidence_content where tenant_id = '"
+                        + b.id()
+                        + "'"))
+            .isZero();
+        assertThat(count(c, "select count(*) from memory.evidence_content")).isEqualTo(1);
+      } finally {
+        c.rollback();
+      }
     }
   }
 

@@ -28,6 +28,15 @@ public final class CommandScope {
   }
 
   /**
+   * Removes a detail. A command that runs many sub-steps (a file import) replaces their per-item
+   * details with its own summary, so the audit record describes the command as a whole.
+   */
+  public CommandScope removeDetail(String key) {
+    details.remove(key);
+    return this;
+  }
+
+  /**
    * Marks the command as an ignored duplicate (or another non-failure outcome) before it returns.
    */
   public void outcome(AuditOutcome outcome) {
