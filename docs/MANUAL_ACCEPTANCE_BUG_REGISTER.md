@@ -198,4 +198,35 @@ images and the browser tests.
 | BUG-05 | `console/src/components/memory/grc-import.tsx`: the card now says the file is kept encrypted as evidence and can be downloaded by people allowed to read evidence content | Typecheck, lint and build pass; wording only | Yes: the old text misleads about retention (privacy claim) |
 | BUG-06 | Privileged roles require an authenticator (backend and console); see [MFA_POLICY.md](MFA_POLICY.md) | `ArchitectureTest` 52/52, `IdentityIT` 15/15 (new test included), console tests 71/71 | Yes: it is the owner's decision, and it protects approval and administration |
 
-No new defect was found while making these changes. Next ID: BUG-12.
+No new defect was found while making these changes.
+
+## Update 2026-12-16: results on the committed HEAD `97473c9`
+
+Verified on HEAD: backend 361 unit and 444 integration tests pass; console 71 of 71; typecheck, lint, production build and
+`npm audit` (0) pass. Browser verification on the HEAD images (`post1`) is **partial**:
+
+| Item | Result |
+|---|---|
+| BUG-01 (`/demo` is a 404 in the product) | **Verified in a browser-driven HTTP test** on the HEAD images (`20-product`) |
+| BUG-02 (`GET /api/auth/session` without a session is 401) | **Verified** in the same test |
+| BUG-09 (form disabled before scripts run) | **Verified again** on the HEAD images |
+| First administrator enrols an authenticator and creates an organisation | **Passed** on the HEAD images |
+| BUG-05 (import card wording) | Not browser-tested; wording only |
+| BUG-06 (authenticator for privileged roles) | Backend verified (`IdentityIT` 15 of 15). **Browser flows not run** |
+| `20-product` test "the owner invites a risk analyst, who joins through the link" | **Interrupted; environmentally inconclusive; rerun required** (below) |
+
+### INCONCLUSIVE: invitation test interrupted by host memory pressure (not a confirmed product defect)
+
+- **What happened:** the test waited for the invitation link; the page stayed on its loading state until the 270-second test
+  timeout. The console's own log shows backend calls configured with a 10 to 20 second timeout that reported about 480 to
+  510 seconds elapsed, which means the console process was not running for most of that time. At that moment the host had
+  under 100 MB of free memory, with about 3 GB in memory compression (the same condition as BUG-07 and BUG-08). The API itself answered the
+  members request in 33 ms.
+- **Classification:** interrupted and environmentally inconclusive. It is **not** recorded as a product defect and **not**
+  recorded as passed. The invitation function was not shown to work or fail on the HEAD images.
+- **Still required:** rerun this test and the rest of `20-product.spec.ts` (custom role, privileged-role authenticator flow,
+  suspension) on a fresh isolated stack when the host has enough free memory, together with the other browser suites. The invitation
+  path is covered by `IdentityIT` at API level on HEAD; that does not replace the browser run.
+- **Not changed:** product code. No timeout was increased and no assertion was relaxed.
+
+Next ID: BUG-12.

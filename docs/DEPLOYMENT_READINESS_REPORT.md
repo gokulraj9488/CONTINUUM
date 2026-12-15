@@ -1,9 +1,9 @@
 # CONTINUUM full product: deployment readiness report
 
-Date: 2026-12-15. Written for the product owner. Covers the **full product** (console on 8446), not the presenter demo.
+Date: 2026-12-15, updated 2026-12-16 (section 16). Written for the product owner. Covers the **full product** (console on 8446), not the presenter demo.
 
 **Verdict: the product passes everything that could be run locally, after three defects found by this validation were
-fixed in source. It is not shown to be production ready.** Nothing has been committed, pushed or deployed. The fixes are
+fixed in source. It is not shown to be production ready.** Sections 1 to 14 are the original run; **section 16 holds the latest results on the committed HEAD `97473c9`**. Nothing has been pushed or deployed. The fixes are
 not yet in the running product.
 
 ## 1. Totals
@@ -12,16 +12,16 @@ Final results only. Earlier failed runs are in section 4.
 
 | Group | Executed | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| Backend unit and architecture (`mvn clean verify`) | 356 | 356 | 0 | 0 |
-| Backend integration, real PostgreSQL 16.4 in Testcontainers | 438 | 438 | 0 | 0 |
-| Frontend unit and component | 68 | 68 | 0 | 0 |
-| Browser, real backend and real database (10 suites) | 64 | 64 | 0 | 0 |
-| Browser, authenticated product in an isolated stack from the final images | 7 | 7 | 0 | 0 |
-| **Tests** | **933** | **933** | **0** | **0** |
+| Backend unit and architecture (`mvn clean verify`, HEAD `97473c9`) | 361 | 361 | 0 | 0 |
+| Backend integration, real PostgreSQL 16.4 in Testcontainers (HEAD `97473c9`) | 444 | 444 | 0 | 0 |
+| Frontend unit and component (HEAD `97473c9`) | 71 | 71 | 0 | 0 |
+| Browser, real backend and real database (10 suites) - earlier run, **not rerun on HEAD** | 64 | 64 | 0 | 0 |
+| Browser, authenticated product, isolated stack from `final5` images - earlier run, **superseded by section 16.2** | 7 | 7 | 0 | 0 |
+| **Tests (sum of the rows above; the two browser rows are not from HEAD)** | **947** | **947** | **0** | **0** |
 
 Also run, all clean: TypeScript, ESLint, Spotless format check, SpotBugs (0 bugs), backend package build, console
 production build, two container images built, migrations applied to a fresh database (42 rows, all successful,
-latest V041), Trivy image scan, secret scan, `npm audit`.
+latest V041 in the original run; V042 is applied by the integration tests on HEAD), Trivy image scan, secret scan, `npm audit`. The image scans were run on the earlier images and are **not yet rerun on the HEAD images** (section 16.3).
 
 ## 2. Results by category (your list of 18)
 
@@ -268,3 +268,67 @@ Render Free is possible but unrehearsed; a lasting installation is not possible 
 | 6 | No persistent free database; no backups on the free plan | Hosting | Cannot be solved at ₹0 on Render; owner decision |
 | 7 | Remote CI never observed green; independent review not done; live Entra and live AI never exercised | External | Owner access; unchanged |
 | 8 | Pushing to `main` would trigger the old AWS deployment workflow | Safety | Never push to `main`; consider disabling or guarding that workflow (owner decision) |
+
+## 16. Addendum 2026-12-16: results on the committed HEAD
+
+Git: branch `ap-3-complete-checkpoint`, HEAD `97473c9`, working tree clean (0 changed paths), parent `496925b` preserved, nothing
+pushed. Eight local commits (`672a3fc` to `97473c9`). The running product (images `final5`) is unchanged and does **not**
+contain any change from these commits.
+
+### 16.1 Verified on HEAD
+
+| Check | Result |
+|---|---|
+| Backend `mvn clean verify` (compile, spotless, unit, integration, SpotBugs, package) | **Passed.** Unit and architecture 361 of 361; integration 444 of 444; SpotBugs 0 bugs |
+| Console TypeScript, ESLint, production build | **Passed** |
+| Console unit tests | **71 of 71** |
+| `npm audit` | **0 vulnerabilities** |
+| Images built from HEAD (`continuum-api:post1`, `continuum-console:post1`) | **Built** (not scanned yet) |
+
+One integration test (`PolicyRolloutAuditIT`) failed once in a heavily loaded full run, passed alone and passed in the next
+full run. It is load-sensitive (it drains an outbox for a bounded number of polls); it is not a product defect, but it
+should be made robust.
+
+### 16.2 Browser suites: partial and inconclusive
+
+`20-product.spec.ts` was run against an isolated stack (`cv-post`, images `post1`): **4 of 5 passed**, including the new
+BUG-01/BUG-02 test (`/demo` answers 404 and does not mention a demonstration; `/api/auth/session` without a session
+answers 401), the wrong-password test, the no-JavaScript form test, and the first administrator's authenticator
+enrolment with organisation creation. The fifth test, "the owner invites a risk analyst", **did not complete**: the
+console logged backend calls with a 20-second timeout that took about 480 seconds, so the console process was frozen
+while the host had under 100 MB of free memory. **This is recorded as interrupted and environmentally inconclusive, not as
+a product defect. It must be rerun.** The remaining tests in that file (custom role, privileged-role authenticator
+flow, suspension) and the other browser suites were not run. The stack was stopped (not removed).
+
+### 16.3 Not yet done
+
+| Item | State |
+|---|---|
+| Rerun the invitation test and the rest of `20-product` | Pending (needs free memory) |
+| Other Playwright suites (01 to 09, 21 to 26) on the HEAD images | Pending |
+| Trivy and secret scan on the `post1` images | Pending |
+| Rebuild and restart of the running product | Pending owner approval |
+
+### 16.4 V042 and the policy rollout for existing tenants
+
+Reviewed from the migration and tests; the running database was only read.
+
+- **What V042 does** ([V042 file](../src/main/resources/db/migration/V042__scheduled_entra_sync.sql)): adds the function `platform.list_active_tenants()` (ids only, `SECURITY DEFINER`, execute granted to the application role only), the append-only schedule table with forced row-level security, the column `snapshot_source_fetch.trigger_kind` (default `MANUAL`, so existing fetch history stays valid), and three template rules (396 to 398) for the internal system actor. No cross-tenant table was added.
+- **Running database, read-only** (`SELECT` only): Flyway 42 rows all successful, latest V041, no failed rows; 306 template rules, highest 395; one tenant (active) on policy version 1 with none of rules 396 to 398. So V042 has **not** been applied there, and the existing tenant has not received the new rules.
+- **What happens on upgrade:** V042 only adds objects and a defaulted column, so existing data is untouched. The tenant keeps its policy version until an operator runs the policy rollout, which adds the missing template rules (three) as a new policy version and records it in the audit chain. Until then, scheduled sync cannot run for that tenant because its system actor lacks the three permissions. The scheduler is off by default, and the schedule defaults to off, so nothing changes until a tenant administrator sets a schedule.
+- **Verified by tests on HEAD:** `MigrationUpgradeIT` migrates a database holding data from V024 to the latest version (including V042) with nothing lost; `PolicyRolloutIT` and `PolicyRolloutAuditIT` verify that a rollout adds missing template rules to an existing tenant without touching earlier versions and is audited; `ProvisioningIT` pins the new-tenant count at 309; `MigrationAndPrivilegeIT` checks version 042 and privileges; `ScheduledEntraSyncIT` (5) verifies scheduling for a new tenant.
+- **Not verified:** the exact path "tenant created before V042, then rollout adds rules 396 to 398, then a scheduled sync succeeds" has no dedicated test (the pieces are tested separately). It was not tried on the running product, because that needs a migration of the live database, which is not allowed before approval. Recommended: one targeted integration test for that path, then run the rollout on the rebuilt product after the restart.
+
+### 16.5 Remaining deployment blockers (supersedes 15.5)
+
+| # | Blocker | Type | Needs |
+|---|---|---|---|
+| 1 | Running product lacks all fixes and V042 | Rebuild | Owner approval to rebuild and restart once, preserving every volume (images `post1` already exist) |
+| 2 | Invitation test, rest of `20-product`, other browser suites not run on HEAD | Verification | Free memory, then sequential runs |
+| 3 | Trivy and secret scan of the HEAD images | Verification | Free memory |
+| 4 | Policy rollout for the existing tenant after the restart; targeted test for the pre-V042 tenant path | Verification | After approval |
+| 5 | Manual acceptance including the privileged-role authenticator flow | Verification | Owner testing |
+| 6 | Host memory pressure (under 100 MB free, 3 GB compressed) | Environment | Owner: close heavy applications; BUG-07 and BUG-08 are the same cause |
+| 7 | No full-product hosting blueprint; no persistent free database or backups at no cost | Hosting | Owner decision |
+| 8 | Remote CI never observed green; independent review not done; live Entra and live AI never exercised | External | Owner access |
+| 9 | Pushing to `main` would trigger the old AWS deployment workflow | Safety | Never push to `main`; consider guarding that workflow |
