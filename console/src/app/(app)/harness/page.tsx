@@ -45,6 +45,25 @@ export default function HarnessPage() {
           </Button>
         </div>
       </Card>
+      <Card className="mb-6">
+        <CardHeader title="Revised identity export (synthetic identity provider)" subtitle="Demonstration only: stands in for the administrator disabling the account and the identity export being re-run." />
+        <div className="space-y-3 px-5 py-4 text-sm text-slate-700">
+          <p>
+            Publish a revised identity export in which the leaver&apos;s privileged account (arivera) is disabled. It is imported through the ordinary population import, as yourself, as a <strong>new version</strong> of
+            the identity evidence: the original export, its hash and every earlier run stay as they are. Earlier runs become stale; a person may then start a reassessment, which tests the new evidence with the same
+            deterministic tests.
+          </p>
+          <Button
+            data-testid="publish-identity-change"
+            busy={m.busy}
+            onClick={async () => {
+              await m.run(() => harness<unknown>("/identity-change", "POST"), "Revised identity export published as a new evidence version. Earlier assurance runs are now stale.");
+            }}
+          >
+            Publish revised identity export
+          </Button>
+        </div>
+      </Card>
       <Card>
         <CardHeader title="Accounts at the provider" />
         {accounts.error ? (

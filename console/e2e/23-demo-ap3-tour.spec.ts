@@ -43,6 +43,8 @@ test.describe.serial("the guided demonstration of AP-3, in a real sandbox", () =
   });
 
   test("the recertification run is really there: AR tests, planted defects, verdict from the data", async () => {
+    // The tour resolves the run ids asynchronously; click only once the link points at the run.
+    await expect(page.getByTestId("tour-go-uar-tests")).toHaveAttribute("href", /\/assurance\/runs\/[0-9a-f-]{36}/);
     await page.getByTestId("tour-go-uar-tests").click();
     await expect(page).toHaveURL(/\/assurance\/runs\/[0-9a-f-]{36}/);
     uarRun = page.url().match(/runs\/([0-9a-f-]{36})/)![1];
@@ -55,11 +57,13 @@ test.describe.serial("the guided demonstration of AP-3, in a real sandbox", () =
   });
 
   test("a finding is investigated: the investigation already exists and shows why and from where", async () => {
+    await expect(page.getByTestId("tour-go-provenance")).toHaveAttribute("href", /\/assurance\/investigations\/[0-9a-f-]{36}/);
     await page.getByTestId("tour-go-provenance").click();
     await expect(page).toHaveURL(/\/assurance\/investigations\/[0-9a-f-]{36}/);
     await expect(page.getByTestId("narrative")).toBeVisible();
     await expect(page.getByTestId("linked-findings")).toContainText(/arivera|discrepancy/i);
     // The same finding opens the same investigation again, not a second one.
+    await expect(page.getByTestId("tour-go-investigate")).toHaveAttribute("href", /\/assurance\/runs\/[0-9a-f-]{36}/);
     await page.getByTestId("tour-go-investigate").click();
     await expect(page).toHaveURL(/\/assurance\/runs\/[0-9a-f-]{36}/);
     parRun = page.url().match(/runs\/([0-9a-f-]{36})/)![1];
@@ -100,6 +104,8 @@ test.describe.serial("the guided demonstration of AP-3, in a real sandbox", () =
     await persona(page, "analyst", "Priya Raman");
     await page.goto("/harness");
     await page.getByTestId("publish-org-change").click();
+    // Navigating before the POST completes can cancel it on a slow host; wait for the confirmation first.
+    await expect(page.getByText(/Revised HR export published/)).toBeVisible();
     await page.goto(`/assurance/runs/${uarRun}`);
     await expect(page.getByTestId("currency-state")).toContainText(/stale/i);
     await expect(page.getByTestId("stale-reasons")).toContainText(/snapshot/i);

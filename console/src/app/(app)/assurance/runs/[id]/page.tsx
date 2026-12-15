@@ -11,6 +11,7 @@ import { AssuranceExplanation } from "@/components/ai/assurance-explanation";
 import { api } from "@/lib/api";
 import { useApi, useMutation } from "@/lib/hooks";
 import { fmtDateTime } from "@/lib/format";
+import { ReassessmentDiff, type Differences } from "@/components/reassessment-diff";
 
 type Run = {
   runId: string;
@@ -27,7 +28,7 @@ type Run = {
 };
 type Reason = { reason: string; detail: string };
 type Currency = { verdict: string; state: string; reassessable: boolean; reasons: Reason[]; explanation: string[]; note: string };
-type Reassessment = { reassessmentId: string; newRunId: string; reason: string; differences?: Record<string, unknown>; startedAt: string };
+type Reassessment = { reassessmentId: string; newRunId: string; reason: string; differences?: Differences; startedAt: string };
 type Test = { testId: string; testVersion: number; name?: string; outcome: string; summary: string };
 type Claim = { key: string; type: string; statement?: string; basis: string; outcome: string; tests: string[] };
 type Finding = { findingNo: number; testId: string; testVersion: number; type: string; classification: string; severity: string; subject?: string; explanation: string; sourceRefs?: Record<string, unknown> };
@@ -352,14 +353,16 @@ function ChangePanel({ runId, onDone }: { runId: string; onDone: () => void }) {
         )}
         {list.data && list.data.length > 0 && (
           <Table testId="reassessments-table">
-            <thead><tr><th className={th}>When</th><th className={th}>Reason</th><th className={th}>New run</th><th className={th}>Differences</th></tr></thead>
+            <thead><tr><th className={th}>Reassessment</th><th className={th}>Comparison with this run</th></tr></thead>
             <tbody>
               {list.data.map((r) => (
                 <tr key={r.reassessmentId}>
-                  <td className={td}>{fmtDateTime(r.startedAt)}</td>
-                  <td className={td}>{r.reason}</td>
-                  <td className={td}><Link className="text-indigo-700 hover:underline" href={`/assurance/runs/${r.newRunId}`}>{r.newRunId.slice(0, 8)}</Link></td>
-                  <td className={`${td} text-xs`}><code>{JSON.stringify(r.differences ?? {})}</code></td>
+                  <td className={td}>
+                    <div className="text-xs text-slate-600">{fmtDateTime(r.startedAt)}</div>
+                    <div>{r.reason}</div>
+                    <Link className="text-xs text-indigo-700 hover:underline" href={`/assurance/runs/${r.newRunId}`}>Open the new run ({r.newRunId.slice(0, 8)})</Link>
+                  </td>
+                  <td className={td}><ReassessmentDiff d={r.differences} at={r.startedAt} newRunId={r.newRunId} reason={r.reason} /></td>
                 </tr>
               ))}
             </tbody>

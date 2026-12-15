@@ -1,3 +1,4 @@
+import { redirectTo } from "@/lib/server/redirect";
 import { NextRequest, NextResponse } from "next/server";
 import { COOKIE, encodeCookie } from "@/lib/server/session";
 import { IdentityError, identity, productEnabled } from "@/lib/server/identity";
@@ -6,13 +7,13 @@ export const dynamic = "force-dynamic";
 
 /** Completes single sign-on: the API exchanges the code, verifies the ID token and opens a session. */
 export async function GET(request: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
-  if (!productEnabled()) return NextResponse.redirect(new URL("/", request.url));
+  if (!productEnabled()) return redirectTo("/");
   const { provider } = await ctx.params;
   const code = request.nextUrl.searchParams.get("code");
   const state = request.nextUrl.searchParams.get("state");
   const expected = request.cookies.get("ct_oidc")?.value;
   const fail = (reason: string) => {
-    const res = NextResponse.redirect(new URL(`/login?sso=${encodeURIComponent(reason)}`, request.url));
+    const res = redirectTo(`/login?sso=${encodeURIComponent(reason)}`);
     res.cookies.set("ct_oidc", "", { path: "/auth/callback", maxAge: 0 });
     return res;
   };
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
       body: { code, state },
       agent: request.headers.get("user-agent") ?? undefined,
     });
-    const res = NextResponse.redirect(new URL(r.mfaRequired ? "/login/mfa" : "/select", request.url));
+    const res = redirectTo(r.mfaRequired ? "/login/mfa" : "/select");
     res.cookies.set(COOKIE, encodeCookie({ u: r.sessionToken }), {
       httpOnly: true,
       sameSite: "lax",

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EntityLink } from "@/components/entities";
+import { GrcImport } from "@/components/memory/grc-import";
 import { Button, Card, CardHeader, EmptyState, ErrorPanel, Field, Input, Loading, PageHeader, PriorityBadge, Table, td, th } from "@/components/ui";
 import { fmtDateTime, isUuid, label } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -47,6 +48,7 @@ export default function MemoryPage() {
           </Button>
         </form>
       </Card>
+      <GrcImport />
       <Card>
         <CardHeader title="Entities with findings" subtitle="The subjects of this organisation's findings, newest first." />
         {findings.error ? (
@@ -86,7 +88,7 @@ export default function MemoryPage() {
                       <PriorityBadge value={top} />
                     </td>
                     <td className={td}>
-                      {fmtDateTime(latest.createdAt)} <span className="text-slate-400">· {label(latest.assessment)}</span>
+                      {fmtDateTime(latest.createdAt)} <span className="text-slate-500">· {label(latest.assessment)}</span>
                     </td>
                   </tr>
                 );

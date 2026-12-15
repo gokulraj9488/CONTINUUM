@@ -208,3 +208,82 @@ export function DraftNarrative({ inv, historical, onUseDraft }: { inv: Investiga
     </Card>
   );
 }
+
+/**
+ * FR-I-12: drafted action descriptions. Made only when a person asks, labelled as AI-generated, each
+ * proposal shown with its citations. Nothing is created from it: a person requests each action
+ * themselves (with "Request an action"), after editing the text.
+ */
+export function DraftActions({ inv, historical }: { inv: Investigation; historical: boolean }) {
+  const s = useSession();
+  const list = useEnrichments("INVESTIGATION", inv.investigationId);
+  const request = useMutation();
+  const [trace, setTrace] = useState(false);
+  const st = capability(list.data, "DRAFT_ACTIONS");
+  const working = !!st?.latestRequest && ["QUEUED", "RUNNING", "RETRY_SCHEDULED"].includes(st.latestRequest.state);
+  useEffect(() => {
+    if (!working) return;
+    const t = setInterval(() => list.reload(), 2000);
+    return () => clearInterval(t);
+  }, [working, list]);
+  if (list.error) return <ErrorPanel error={list.error} onRetry={list.reload} />;
+  if (!list.data) return <Loading rows={2} label="Loading the drafted actions" />;
+  if (!st) return null; // the capability is not offered (for example AI is off for the organisation)
+  const e: Enrichment | null | undefined = st.latestEnrichment;
+  const canAct = !historical && s.role !== "auditor_readonly";
+  return (
+    <Card className="border-l-4 border-l-violet-400">
+      <CardHeader
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-violet-600" /> {CAPABILITY_LABEL.DRAFT_ACTIONS}
+            <Badge tone="violet">AI-generated, advisory</Badge>
+          </span>
+        }
+        subtitle={e ? <ProvenanceLine e={e} /> : "Cited proposals for remediation actions, made only when you ask. Nothing is created: you request each action yourself."}
+        actions={
+          <>
+            <StatusChip request={st.latestRequest} testId="ai-status-DRAFT_ACTIONS" />
+            {e && (
+              <Button small data-testid="view-trace-DRAFT_ACTIONS" onClick={() => setTrace(true)}>
+                Trace
+              </Button>
+            )}
+            {canAct && !working && (
+              <Button
+                small
+                data-testid="request-draft-actions"
+                busy={request.busy}
+                onClick={async () => {
+                  const ok = await request.run(() => api("/enrichment/requests", { method: "POST", body: { subjectKind: "INVESTIGATION", subjectId: inv.investigationId, capability: "DRAFT_ACTIONS" } }), "Draft requested");
+                  if (ok) list.reload();
+                }}
+              >
+                {e ? "Draft again" : "Draft action descriptions"}
+              </Button>
+            )}
+          </>
+        }
+      />
+      <div className="space-y-3 px-5 py-4">
+        {request.error && <FormError error={request.error} />}
+        {working && <Loading rows={2} label="Waiting for the model" />}
+        {e && (
+          <>
+            <ul className="space-y-2" data-testid="draft-actions">
+              {e.content.statements.map((stt) => (
+                <StatementRow key={stt.id} s={stt} resolved={e.content.resolved} compact />
+              ))}
+            </ul>
+            <p className="text-xs text-slate-500">A draft is never an action. Use &quot;Request an action&quot; to create one, in your own words, as yourself.</p>
+            <div className="border-t border-slate-100 pt-3">
+              <RatingControl e={e} onDone={list.reload} />
+            </div>
+          </>
+        )}
+        {!e && !working && <EmptyState title="No actions have been drafted" />}
+      </div>
+      {trace && e && <TraceDrawer enrichmentId={e.enrichmentId} onClose={() => setTrace(false)} />}
+    </Card>
+  );
+}

@@ -73,6 +73,17 @@ export function apiBase(): string {
   return process.env.CONSOLE_API_BASE_URL ?? loadPersonaFile()?.baseUrl ?? "http://localhost:8080";
 }
 
+/**
+ * The gateway header for calls from this console's server to the API. Set CONSOLE_API_GATEWAY_KEY
+ * only where the API's address is reachable by others (for example two Render Free web services,
+ * which cannot use a private network); the API then refuses every call without it except its health
+ * probes. Empty when unset, as on a private network. The key never reaches the browser.
+ */
+export function gatewayHeaders(): Record<string, string> {
+  const key = process.env.CONSOLE_API_GATEWAY_KEY;
+  return key ? { "X-Continuum-Gateway-Key": key } : {};
+}
+
 export function harnessBase(): string | null {
   return process.env.CONSOLE_HARNESS_URL ?? loadPersonaFile()?.harnessUrl ?? null;
 }

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
 import { ArrowLeft, Building2, Lock, RotateCcw, ShieldCheck, Users } from "lucide-react";
-import { COOKIE, resolveSession } from "@/lib/server/session";
+import { COOKIE, accessCodeRequired, resolveSession } from "@/lib/server/session";
 import { publicDemoEnabled } from "@/lib/server/sandbox";
 import { StartDemo } from "@/components/demo/start-demo";
 
@@ -14,6 +15,9 @@ export default async function DemoIntroduction() {
   const session = await resolveSession(jar.get(COOKIE)?.value);
   const inSandbox = !!session?.info.sandbox;
   const enabled = publicDemoEnabled();
+  // BUG-01: the full product has no demonstration. Without it this page does not exist, so nothing
+  // describing a demonstration is shown to someone using the real product.
+  if (!enabled) notFound();
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-10 sm:py-16">
       <main className="mx-auto max-w-2xl">
@@ -60,13 +64,7 @@ export default async function DemoIntroduction() {
             </li>
           </ul>
           <div className="mt-8">
-            {enabled ? (
-              <StartDemo inSandbox={inSandbox} />
-            ) : (
-              <p className="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-700" data-testid="demo-disabled">
-                The interactive demonstration is not offered on this installation.
-              </p>
-            )}
+            <StartDemo inSandbox={inSandbox} accessCode={accessCodeRequired()} />
           </div>
         </div>
       </main>

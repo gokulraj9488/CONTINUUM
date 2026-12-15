@@ -4,25 +4,29 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Download, FileSearch, History, RotateCcw } from "lucide-react";
 import { FindingAiPanel } from "@/components/ai/enrichment";
-import { DraftNarrative, ScopeSuggestions } from "@/components/ai/investigation-ai";
+import { DraftActions, DraftNarrative, ScopeSuggestions } from "@/components/ai/investigation-ai";
 import { ApprovalCard } from "@/components/approval-card";
 import { EntityLabel } from "@/components/entities";
+import { EvidenceDownload } from "@/components/evidence-download";
 import {
+  ApplyTemplateDialog,
   AttestDialog,
   ClaimDialog,
   CloseDialog,
   DefineRequirementDialog,
   DetailsDialog,
   ExceptionDialog,
+  LinkFindingDialog,
   ReasonDialog,
   RequestActionDialog,
   RiskDialog,
 } from "@/components/investigation/forms";
-import { Person } from "@/components/session";
+import { Person, useSession } from "@/components/session";
 import { Badge, Button, Card, CardHeader, Dialog, EmptyState, ErrorPanel, Hash, KeyValue, Loading, PriorityBadge, ResultBadge, StateBadge, Table, td, th } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDateTime, label } from "@/lib/format";
 import { useApi, useMutation } from "@/lib/hooks";
+import { isUnavailable } from "@/lib/nav-access";
 import type { ActionView, ApprovalRequest, AuditRecord, Evidence, EventView, FindingDetail, Investigation, RequirementView } from "@/lib/types";
 
 export type PanelCtx = {
@@ -43,7 +47,7 @@ export function EvidenceChip({ id }: { id: string }) {
       <button onClick={() => setOpen(true)} data-testid="evidence-chip" className="rounded-full bg-blue-50 px-2 py-0.5 font-mono text-xs text-blue-700 ring-1 ring-blue-200 ring-inset hover:bg-blue-100">
         evidence {id.slice(0, 8)}
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Evidence reference">
+      <Dialog open={open} onClose={() => setOpen(false)} title="Evidence">
         {ev.error ? (
           <ErrorPanel error={ev.error} />
         ) : !ev.data ? (
@@ -57,7 +61,22 @@ export function EvidenceChip({ id }: { id: string }) {
             <KeyValue label="Fingerprint">
               <Hash value={ev.data.declaredContentHash} />
             </KeyValue>
-            <KeyValue label="Content check">{ev.data.declaredContentHash ? (ev.data.hashVerified ? "Content matches the fingerprint" : "Not yet checked against content") : "No fingerprint was given"}</KeyValue>
+            <KeyValue label="Content">
+              {ev.data.storageStatus === "RETAINED" ? (
+                ev.data.erased ? (
+                  "Erased"
+                ) : (
+                  <span className="inline-flex flex-wrap items-center gap-2" data-testid="evidence-retained">
+                    Kept by CONTINUUM; fingerprint computed from it{ev.data.sizeBytes ? ` (${ev.data.sizeBytes.toLocaleString()} bytes)` : ""}
+                    <EvidenceDownload evidenceId={ev.data.evidenceId} />
+                  </span>
+                )
+              ) : ev.data.declaredContentHash ? (
+                "Reference only: the fingerprint is as declared and cannot be checked"
+              ) : (
+                "Reference only: no fingerprint was given"
+              )}
+            </KeyValue>
             <KeyValue label="Sensitivity">{label(ev.data.sensitivity)}</KeyValue>
           </dl>
         )}
@@ -77,7 +96,7 @@ function Empty({ children, title }: { children?: React.ReactNode; title: string 
 function FindingBrief({ id }: { id: string }) {
   const f = useApi<FindingDetail>(`/intelligence/findings/${id}`);
   if (f.error) return <span className="text-slate-500">Finding {id.slice(0, 8)} (you cannot read findings)</span>;
-  if (!f.data) return <span className="text-slate-400">…</span>;
+  if (!f.data) return <span className="text-slate-500">…</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <EntityLabel id={f.data.summary.rootEntityId} />
@@ -93,6 +112,7 @@ function FindingBrief({ id }: { id: string }) {
 export function OverviewPanel({ ctx }: { ctx: PanelCtx }) {
   const { inv, historical } = ctx;
   const [editing, setEditing] = useState(false);
+  const [linking, setLinking] = useState(false);
   return (
     <div className="space-y-4">
       <Card>
@@ -102,9 +122,14 @@ export function OverviewPanel({ ctx }: { ctx: PanelCtx }) {
         actions={
           !historical &&
           inv.state !== "CLOSED" && (
-            <Button small data-testid="edit-details" onClick={() => setEditing(true)}>
-              Change owner or hypothesis
-            </Button>
+            <div className="flex gap-2">
+              <Button small data-testid="link-finding" onClick={() => setLinking(true)}>
+                Link a finding
+              </Button>
+              <Button small data-testid="edit-details" onClick={() => setEditing(true)}>
+                Change owner or hypothesis
+              </Button>
+            </div>
           )
         }
       />
@@ -126,8 +151,9 @@ export function OverviewPanel({ ctx }: { ctx: PanelCtx }) {
         <KeyValue label="Hypothesis">
           <span data-testid="overview-hypothesis">{inv.hypothesis ?? "—"}</span>
         </KeyValue>
-        <KeyValue label="Finding">
-          <ul className="space-y-1">
+        <KeyValue label={inv.findingIds.length === 1 ? "Finding" : "Findings"}>
+          {inv.findingIds.length === 0 && <span className="text-slate-600">Opened without a finding</span>}
+          <ul className="space-y-1" data-testid="overview-findings">
             {inv.findingIds.map((f) => (
               <li key={f}>
                 <FindingBrief id={f} />
@@ -138,6 +164,7 @@ export function OverviewPanel({ ctx }: { ctx: PanelCtx }) {
         <KeyValue label="Opened">{fmtDateTime(inv.createdAt)}</KeyValue>
       </dl>
       {editing && <DetailsDialog inv={inv} open onClose={() => setEditing(false)} onDone={ctx.refresh} />}
+      {linking && <LinkFindingDialog inv={inv} open onClose={() => setLinking(false)} onDone={ctx.refresh} />}
       </Card>
       {!historical && <ScopeSuggestions inv={inv} historical={historical} onChange={ctx.refresh} />}
       {!historical && inv.findingIds[0] && (
@@ -156,6 +183,7 @@ type ClaimDetail = { claimId: string; claimantId: string; statement: string; evi
 export function ActionsPanel({ ctx }: { ctx: PanelCtx }) {
   const { inv, events, approvals, historical } = ctx;
   const [requesting, setRequesting] = useState(false);
+  const [applying, setApplying] = useState(false);
   const [claiming, setClaiming] = useState<ActionView | null>(null);
   const [withdrawing, setWithdrawing] = useState<ActionView | null>(null);
   const [claimDetails, setClaimDetails] = useState<Record<string, ClaimDetail>>({});
@@ -183,6 +211,11 @@ export function ActionsPanel({ ctx }: { ctx: PanelCtx }) {
         {inv.actions.some((a) => a.claimIds.length > 0) && (
           <Button small data-testid="load-statements" onClick={loadStatements} busy={m.busy}>
             <FileSearch className="h-3.5 w-3.5" /> Show claim statements (auditors)
+          </Button>
+        )}
+        {!historical && (inv.state === "INVESTIGATING" || inv.state === "AWAITING_ACTION") && (
+          <Button data-testid="apply-template" onClick={() => setApplying(true)}>
+            Apply a template
           </Button>
         )}
         {!historical && inv.state !== "CLOSED" && (
@@ -275,7 +308,9 @@ export function ActionsPanel({ ctx }: { ctx: PanelCtx }) {
           );
         })
       )}
+      {!historical && inv.state !== "CLOSED" && <DraftActions inv={inv} historical={historical} />}
       {requesting && <RequestActionDialog inv={inv} open onClose={() => setRequesting(false)} onDone={ctx.refresh} />}
+      {applying && <ApplyTemplateDialog inv={inv} open onClose={() => setApplying(false)} onDone={ctx.refresh} />}
       {claiming && <ClaimDialog inv={inv} action={claiming} open onClose={() => setClaiming(null)} onDone={ctx.refresh} />}
       {withdrawing && (
         <ReasonDialog
@@ -301,6 +336,14 @@ function observed(r: { evidence: Record<string, unknown> }): string {
   if ("observed" in e) return `${String(e.attribute ?? "value")} = ${String(e.observed)} (expected ${String(e.expected)})`;
   if (typeof e.statement === "string") return `Attested: ${e.statement}`;
   return "—";
+}
+
+function timingText(timing?: Record<string, unknown>): string {
+  if (timing?.kind === "scheduled") return `At ${new Date(String(timing.at)).toLocaleString()}, not before (or when the action is claimed, if later)`;
+  if (timing?.kind !== "periodic") return "Once, when the action is claimed";
+  const seconds = Number(timing.intervalSeconds);
+  const every = seconds % 86400 === 0 ? `${seconds / 86400} day(s)` : `${seconds} s`;
+  return `When claimed, then every ${every} after a verified closure, ${String(timing.occurrences)} time(s). A failed re-check reopens the investigation.`;
 }
 
 function retryStatus(req: RequirementView, action?: ActionView): string {
@@ -374,6 +417,9 @@ export function VerificationPanel({ ctx }: { ctx: PanelCtx }) {
                   <KeyValue label="Retry policy">
                     up to {r.retryPolicy?.maxAttempts ?? "?"} attempts, {r.retryPolicy?.intervalSeconds ?? "?"} s apart
                   </KeyValue>
+                  <KeyValue label="When checked">
+                    <span data-testid="requirement-timing">{timingText(r.timing)}</span>
+                  </KeyValue>
                 </dl>
                 <div className="px-5 pb-4">
                   <div className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase">Attempts ({r.attempts})</div>
@@ -429,19 +475,26 @@ export function VerificationPanel({ ctx }: { ctx: PanelCtx }) {
                 </div>
                 {!historical && inv.state !== "CLOSED" && (
                   <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">
+                    {/* A read-back requirement is verified only by reading the source back; the backend refuses an
+                        attestation on it (METHOD_IS_READBACK), so none is offered. An attestation requirement that
+                        names a source a connector can read needs an approver's exception first
+                        (CONNECTOR_READBACK_REQUIRED), which is offered here. */}
                     {r.method === "CONNECTOR_READBACK" ? (
+                      <Button small data-testid="run-verification" busy={m.busy} onClick={() => run(r)}>
+                        Run verification now
+                      </Button>
+                    ) : (
                       <>
-                        <Button small data-testid="run-verification" busy={m.busy} onClick={() => run(r)}>
-                          Run verification now
-                        </Button>
-                        <Button small data-testid="request-exception" onClick={() => setExcepting(r)}>
-                          Ask to allow an attestation
+                        {typeof r.predicate?.sourceKey === "string" && (
+                          <Button small data-testid="request-exception" onClick={() => setExcepting(r)}>
+                            Ask to allow an attestation
+                          </Button>
+                        )}
+                        <Button small variant="primary" data-testid="attest" onClick={() => setAttesting(r)}>
+                          Record an attestation
                         </Button>
                       </>
-                    ) : null}
-                    <Button small variant="primary" data-testid="attest" onClick={() => setAttesting(r)}>
-                      Record an attestation
-                    </Button>
+                    )}
                   </div>
                 )}
               </div>
@@ -594,7 +647,7 @@ export function OutcomePanel({ ctx }: { ctx: PanelCtx }) {
           <ul className="divide-y divide-slate-100" data-testid="reopenings">
             {reopenings.map((e) => (
               <li key={e.seq} className="flex items-center gap-3 px-5 py-3 text-sm" data-testid="reopening-row">
-                <History className="h-4 w-4 text-slate-400" />
+                <History className="h-4 w-4 text-slate-500" />
                 <span>{fmtDateTime(e.at)}</span>
                 {e.kind === "REOPENED_BY_RULE" ? <Badge tone="violet">Automatically: {label(String(e.payload.rule))}</Badge> : <Badge tone="blue">By <Person id={e.actorId} /></Badge>}
               </li>
@@ -674,6 +727,27 @@ export function AuditPanel({ ctx }: { ctx: PanelCtx }) {
   const records = useApi<AuditRecord[]>("/audit/records?limit=1000");
   const exporter = useMutation();
   const [exported, setExported] = useState<{ contentHash: string; evidence: number } | null>(null);
+  const pdfExporter = useMutation();
+  const [pdf, setPdf] = useState<{ recordContentHash: string; sha256: string; sizeBytes: number } | null>(null);
+
+  async function exportPdf() {
+    const doc = await pdfExporter.run(
+      () => api<{ fileName: string; mediaType: string; recordContentHash: string; sha256: string; sizeBytes: number; contentBase64: string }>(`/investigations/${inv.investigationId}/export/pdf`),
+      "PDF ready",
+    );
+    if (doc) {
+      setPdf({ recordContentHash: doc.recordContentHash, sha256: doc.sha256, sizeBytes: doc.sizeBytes });
+      const raw = atob(doc.contentBase64);
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = doc.fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  }
 
   async function exportJson() {
     const doc = await exporter.run(() => api<{ contentHash: string; record: { evidence: unknown[] } }>(`/investigations/${inv.investigationId}/export`), "Export ready");
@@ -690,19 +764,49 @@ export function AuditPanel({ ctx }: { ctx: PanelCtx }) {
   }
 
   const mine = (records.data ?? []).filter((r) => r.details?.includes(inv.investigationId));
+  // Exporting the record is an auditor's right (investigation.export). Where the role is known not to
+  // hold it, say so instead of offering buttons the backend will refuse; nothing is granted or hidden.
+  const s = useSession();
+  const personaRole = s.sandbox?.personas.find((p) => p.key === s.sandbox?.persona)?.role ?? null;
+  const cannotExport = isUnavailable(
+    { action: "investigation.export", roles: ["auditor_readonly"], who: "auditors" },
+    { productAllowedActions: s.product ? (s.product.allowedActions ?? []) : null, sandboxRole: personaRole },
+  );
 
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader
           title="Export the evidentiary record"
-          subtitle="The whole record as JSON: versions, states, claims, approvals, verification results, outcomes and every evidence hash, with a content hash"
+          subtitle="The whole record as JSON: versions, states, claims, approvals, verification results, outcomes and every evidence hash, with a content hash. The PDF renders the same record for reading; the JSON stays authoritative."
           actions={
-            <Button variant="primary" data-testid="export" busy={exporter.busy} onClick={exportJson}>
-              <Download className="h-4 w-4" /> Export JSON
-            </Button>
+            cannotExport ? (
+              <span className="text-xs text-slate-600" data-testid="export-unavailable">
+                Exporting the record is for auditors; your role cannot export it.
+              </span>
+            ) : (
+            <div className="flex gap-2">
+              <Button data-testid="export-pdf" busy={pdfExporter.busy} onClick={exportPdf}>
+                <Download className="h-4 w-4" /> Export PDF
+              </Button>
+              <Button variant="primary" data-testid="export" busy={exporter.busy} onClick={exportJson}>
+                <Download className="h-4 w-4" /> Export JSON
+              </Button>
+            </div>
+            )
           }
         />
+        {pdf && (
+          <div data-testid="export-pdf-result" className="space-y-1 border-b border-slate-100 px-5 py-4 text-sm">
+            <div>PDF of {Math.max(1, Math.round(pdf.sizeBytes / 1024))} KB. It states the record&apos;s content hash:</div>
+            <div className="flex items-center gap-2">
+              Record content hash: <Hash value={pdf.recordContentHash} />
+            </div>
+            <div className="flex items-center gap-2">
+              SHA-256 of the PDF file: <Hash value={pdf.sha256} />
+            </div>
+          </div>
+        )}
         {exported && (
           <div data-testid="export-result" className="space-y-1 px-5 py-4 text-sm">
             <div>

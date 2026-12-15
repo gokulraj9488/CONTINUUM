@@ -37,6 +37,18 @@ test("the finding queue and the investigation list show real records", async ({ 
   await expect(page.getByTestId("empty-state")).toContainText("No investigations in this state");
 });
 
+test("a failed load is shown as unknown, never as zero or nothing waiting", async ({ page }) => {
+  await page.route("**/api/backend/api/v1/investigations?limit=200", (route) =>
+    route.fulfill({ status: 504, json: { status: 504, code: "BACKEND_TIMEOUT", detail: "The CONTINUUM API did not answer in time." } }),
+  );
+  await signIn(page, "analyst");
+  for (const tile of ["tile-open", "tile-approvals", "tile-verification", "tile-findings", "tile-unverified-closures", "tile-overdue"]) {
+    await expect(page.getByTestId(tile)).toHaveText("n/a");
+  }
+  await expect(page.getByText("No approvals are waiting")).toHaveCount(0);
+  await expect(page.getByText("did not answer in time").first()).toBeVisible();
+});
+
 test("loading state: a slow answer shows progress, then the data", async ({ page }) => {
   await signIn(page, "analyst");
   await expect(page.getByTestId("tile-open")).toHaveText("2");

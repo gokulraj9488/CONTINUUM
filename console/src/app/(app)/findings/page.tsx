@@ -34,7 +34,7 @@ function FindingDetailRow({ id }: { id: string }) {
         <ol className="mt-1 space-y-1">
           {d.data.versions.map((v) => (
             <li key={v.version}>
-              v{v.version}: {label(v.assessment)} <span className="text-slate-400">· confidence {label(v.confidenceClass)}</span>
+              v{v.version}: {label(v.assessment)} <span className="text-slate-500">· confidence {label(v.confidenceClass)}</span>
             </li>
           ))}
         </ol>
@@ -104,7 +104,7 @@ export default function FindingsPage() {
                   <Fragment key={f.findingId}>
                     <tr data-testid={`finding-row-${f.findingId}`}>
                       <td className={td}>
-                        <button aria-label={isOpen ? "Hide details" : "Show details"} onClick={() => setExpanded(isOpen ? null : f.findingId)} className="text-slate-400 hover:text-slate-700">
+                        <button aria-label={isOpen ? "Hide details" : "Show details"} onClick={() => setExpanded(isOpen ? null : f.findingId)} className="text-slate-500 hover:text-slate-700">
                           {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                         </button>
                       </td>

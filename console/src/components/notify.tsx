@@ -70,7 +70,7 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
             <div className="min-w-0 flex-1 text-sm">
               <div className="font-semibold">{t.title}</div>
               {t.detail && <div className="mt-0.5 break-words">{t.detail}</div>}
-              {t.code && <div className="mt-1 font-mono text-xs opacity-70">{t.code}</div>}
+              {t.code && <div className="mt-1 font-mono text-xs opacity-85">{t.code}</div>}
             </div>
             <button aria-label="Dismiss" onClick={() => dismiss(t.id)} className="h-5 w-5 shrink-0 opacity-60 hover:opacity-100">
               <X className="h-4 w-4" />

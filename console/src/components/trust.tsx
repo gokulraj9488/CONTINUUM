@@ -55,7 +55,9 @@ export function VerifyButton({ recordType, recordId }: { recordType: string; rec
   const [v, setV] = useState<Verification | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  if (v) return <VerificationBadge v={v} />;
+  // A record is signed shortly after it is written, so a first check can read "Signing pending":
+  // keep a way to ask again instead of leaving the user with a dead badge.
+  if (v && v.status !== "PENDING") return <VerificationBadge v={v} />;
   return (
     <span className="inline-flex items-center gap-2">
       <Button
@@ -74,8 +76,9 @@ export function VerifyButton({ recordType, recordId }: { recordType: string; rec
           }
         }}
       >
-        Verify
+        {v ? "Verify again" : "Verify"}
       </Button>
+      {v && <VerificationBadge v={v} />}
       {failed && <span className="text-xs text-red-700">{failed}</span>}
     </span>
   );

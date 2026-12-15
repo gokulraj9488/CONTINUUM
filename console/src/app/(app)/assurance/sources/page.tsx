@@ -6,14 +6,15 @@ import { api } from "@/lib/api";
 import { useApi, useMutation } from "@/lib/hooks";
 import { fmtDateTime } from "@/lib/format";
 
-type Source = { sourceKey: string; enabledByDeployment: boolean; configuration?: { directoryId: string; clientId: string; secretRef: string }; health: string; lastSuccessAt?: string; lastFailureAt?: string; lastFailureClass?: string; consecutiveFailures: number; note?: string };
-type Fetch = { fetchId: string; status: string; failureClass?: string; message?: string; pages: number; users: number; roles: number; attempts: number; snapshotId?: string; snapshotUsable?: boolean; startedAt: string };
+type Source = { scheduleIntervalHours?: number; scheduleState?: string; nextDueAt?: string; sourceKey: string; enabledByDeployment: boolean; configuration?: { directoryId: string; clientId: string; secretRef: string }; health: string; lastSuccessAt?: string; lastFailureAt?: string; lastFailureClass?: string; consecutiveFailures: number; note?: string };
+type Fetch = { triggerKind?: string; fetchId: string; status: string; failureClass?: string; message?: string; pages: number; users: number; roles: number; attempts: number; snapshotId?: string; snapshotUsable?: boolean; startedAt: string };
 
 export default function SourcesPage() {
   const sources = useApi<Source[]>("/assurance/sources");
   const fetches = useApi<Fetch[]>("/assurance/sources/entra-id/fetches");
   const save = useMutation();
   const sync = useMutation();
+  const sched = useMutation();
   const [directoryId, setDirectoryId] = useState("");
   const [clientId, setClientId] = useState("");
   const [secretRef, setSecretRef] = useState("");
@@ -46,6 +47,41 @@ export default function SourcesPage() {
               <FormError error={save.error} />
               <Button type="submit" busy={save.busy} data-testid="save-source">Save</Button>
             </form>
+            <div className="rounded-lg bg-slate-50 p-3" data-testid="entra-schedule">
+              <div className="flex flex-wrap items-center gap-3">
+                <Field label="Automatic sync" htmlFor="entra-interval" hint="Off by default. Runs as the system, read-only, and records every run below.">
+                  <select
+                    id="entra-interval"
+                    data-testid="entra-interval"
+                    className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                    value={String(entra?.scheduleIntervalHours ?? 0)}
+                    disabled={!entra?.configuration || sched.busy}
+                    onChange={async (e) => {
+                      await sched.run(() => api("/assurance/sources/entra-id/schedule", { method: "PUT", body: { intervalHours: Number(e.target.value) } }), "Schedule saved");
+                      sources.reload();
+                    }}
+                  >
+                    <option value="0">Off</option>
+                    <option value="1">Every hour</option>
+                    <option value="6">Every 6 hours</option>
+                    <option value="12">Every 12 hours</option>
+                    <option value="24">Every 24 hours</option>
+                  </select>
+                </Field>
+                {entra?.scheduleState && entra.scheduleState !== "OFF" && (
+                  <span className="text-xs text-slate-600" data-testid="entra-schedule-state">
+                    {entra.scheduleState === "PAUSED"
+                      ? "Paused after repeated failures. Save the schedule again, or sync by hand, to resume."
+                      : entra.scheduleState === "NOT_CONFIGURED"
+                        ? "Configure the directory first."
+                        : entra.nextDueAt
+                          ? `Next run ${fmtDateTime(entra.nextDueAt)}`
+                          : "Due now"}
+                  </span>
+                )}
+              </div>
+              <FormError error={sched.error} />
+            </div>
             <FormError error={sync.error} />
             <Button variant="primary" busy={sync.busy} data-testid="sync-entra" onClick={async () => { await sync.run(() => api("/assurance/sources/entra-id/sync", { method: "POST" }), "Sync finished"); sources.reload(); fetches.reload(); }}>Sync now</Button>
           </div>
@@ -54,12 +90,13 @@ export default function SourcesPage() {
       <Card className="mt-4">
         <CardHeader title="Fetch log" />
         <Table testId="fetch-log">
-          <thead><tr><th className={th}>When</th><th className={th}>Status</th><th className={th}>Pages</th><th className={th}>Users</th><th className={th}>Usable as evidence</th><th className={th}>Failure</th></tr></thead>
+          <thead><tr><th className={th}>When</th><th className={th}>Status</th><th className={th}>Started by</th><th className={th}>Pages</th><th className={th}>Users</th><th className={th}>Usable as evidence</th><th className={th}>Failure</th></tr></thead>
           <tbody>
             {(fetches.data ?? []).map((f) => (
               <tr key={f.fetchId}>
                 <td className={td}>{fmtDateTime(f.startedAt)}</td>
                 <td className={td}>{f.status.toLowerCase()}</td>
+                <td className={td}>{f.triggerKind === "SCHEDULED" ? "schedule" : "a person"}</td>
                 <td className={td}>{f.pages}</td>
                 <td className={td}>{f.users}</td>
                 <td className={td}>{f.snapshotId ? (f.snapshotUsable ? "yes" : "no") : "n/a"}</td>

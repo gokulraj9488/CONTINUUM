@@ -32,7 +32,7 @@ function Progress({ inv, events }: { inv: Investigation; events: EventView[] }) 
             aria-current={current ? "step" : undefined}
             className={cn(
               "flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset",
-              current ? "bg-indigo-600 text-white ring-indigo-600" : done ? "bg-indigo-50 text-indigo-700 ring-indigo-200" : "bg-white text-slate-400 ring-slate-200",
+              current ? "bg-indigo-600 text-white ring-indigo-600" : done ? "bg-indigo-50 text-indigo-700 ring-indigo-200" : "bg-white text-slate-500 ring-slate-200",
             )}
           >
             {done && <Check className="h-3 w-3" />}

@@ -64,6 +64,31 @@ export type ResultView = {
   failureReason?: string;
 };
 
+/** FR-I-14: a tenant's standard actions and verification for a recurring finding type. */
+export type TemplateActionSpec = { key: string; description: string; acceptanceCriteria: string; impactClass: string; dueInDays?: number | null };
+export type TemplateRequirementSpec = {
+  actionKey: string;
+  method: string;
+  independenceRule: string;
+  predicate: Record<string, unknown>;
+  timing?: Record<string, unknown>;
+  retryPolicy?: Record<string, unknown>;
+  required: boolean;
+};
+export type InvestigationTemplate = {
+  templateId: string;
+  version: number;
+  name: string;
+  description?: string | null;
+  ruleKey?: string | null;
+  hypothesis?: string | null;
+  actions: TemplateActionSpec[];
+  requirements: TemplateRequirementSpec[];
+  retired: boolean;
+  recordedBy: string;
+  recordedAt: string;
+};
+
 export type RequirementView = {
   requirementId: string;
   actionId?: string;
@@ -207,6 +232,8 @@ export type Evidence = {
   sensitivity?: string;
   storageStatus?: string;
   erased?: boolean;
+  contentType?: string;
+  sizeBytes?: number;
 };
 
 export type EntityFacts = {
@@ -221,6 +248,8 @@ export type ApiProblem = {
   detail?: string;
   violations?: string[];
   correlationId?: string;
+  /** Set by the console when no answer arrived and the change may still have been made. */
+  outcomeUnknown?: boolean;
 };
 
 /** What the console knows about the signed-in person. Display only: the backend decides what they may do. */
@@ -275,7 +304,7 @@ export type SandboxInfo = {
 
 /* ------------------------------------------------------------------ Phase 5: AI enrichment (advisory) */
 
-export type Capability = "CONSEQUENCE_ANALYSIS" | "SIMILAR_CASES" | "SCOPE_SUGGESTION" | "DRAFT_NARRATIVE" | "ASSURANCE_EXPLANATION";
+export type Capability = "CONSEQUENCE_ANALYSIS" | "SIMILAR_CASES" | "SCOPE_SUGGESTION" | "DRAFT_NARRATIVE" | "DRAFT_ACTIONS" | "ASSURANCE_EXPLANATION";
 
 export type Statement = {
   id: string;

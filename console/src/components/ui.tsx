@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactElement, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import {
   AlertTriangle,
   Ban,
@@ -258,10 +258,26 @@ const FIELD =
   "aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-500 " +
   "disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
 
+/**
+ * A labelled form field. The label is always tied to its control (WCAG 1.3.1, 4.1.2): when the single child has no id
+ * and none is given, one is generated and set on the child; a hint is linked with aria-describedby.
+ */
 export function Field({ label: text, hint, children, htmlFor, required }: { label: string; hint?: string; children: ReactNode; htmlFor?: string; required?: boolean }) {
+  const generated = useId();
+  const hintId = `${generated}-hint`;
+  let controlId = htmlFor;
+  let control = children;
+  if (isValidElement(children)) {
+    const props = children.props as { id?: string; "aria-describedby"?: string };
+    controlId = htmlFor ?? props.id ?? generated;
+    const extra: { id?: string; "aria-describedby"?: string } = {};
+    if (!props.id && !htmlFor) extra.id = controlId;
+    if (hint && !props["aria-describedby"]) extra["aria-describedby"] = hintId;
+    if (Object.keys(extra).length > 0) control = cloneElement(children as ReactElement<typeof extra>, extra);
+  }
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1 block text-xs font-semibold text-slate-700">
+      <label htmlFor={controlId} className="mb-1 block text-xs font-semibold text-slate-700">
         {text}
         {required && (
           <span aria-hidden="true" className="ml-0.5 text-red-600">
@@ -269,8 +285,12 @@ export function Field({ label: text, hint, children, htmlFor, required }: { labe
           </span>
         )}
       </label>
-      {children}
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {control}
+      {hint && (
+        <p id={hintId} className="mt-1 text-xs text-slate-500">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -352,7 +372,7 @@ export function ErrorPanel({ error, onRetry }: { error: ApiError; onRetry?: () =
             ))}
           </ul>
         )}
-        <div className="mt-1 font-mono text-xs opacity-70">
+        <div className="mt-1 font-mono text-xs opacity-85">
           {error.code}
           {error.problem.correlationId ? ` · ${error.problem.correlationId}` : ""}
         </div>
@@ -372,7 +392,7 @@ export function FormError({ error }: { error: ApiError | null }) {
   return (
     <div role="alert" data-testid="form-error" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
       <div className="font-medium">{error.status === 403 ? "Not permitted" : "Refused"}: {error.problem.detail ?? error.message}</div>
-      <div className="font-mono text-xs opacity-70">{error.code}</div>
+      <div className="font-mono text-xs opacity-85">{error.code}</div>
     </div>
   );
 }

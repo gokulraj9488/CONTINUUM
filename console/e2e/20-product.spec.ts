@@ -62,6 +62,24 @@ test.describe.serial("the authenticated product (isolated environment)", () => {
     await expect(page.getByTestId("auth-error")).toContainText("not correct");
   });
 
+  test("the full product has no demonstration page, and no session answers 401 (BUG-01, BUG-02)", async ({ request }) => {
+    const demo = await request.get("/demo");
+    expect(demo.status()).toBe(404);
+    expect(await demo.text()).not.toContain("Before you start");
+    const session = await request.get("/api/auth/session");
+    expect(session.status()).toBe(401);
+  });
+
+  test("the sign-in form cannot be submitted before the page's scripts are ready", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    await page.goto("/login");
+    await expect(page.getByTestId("login-email")).toBeDisabled();
+    await expect(page.getByTestId("login-password")).toBeDisabled();
+    await expect(page.getByTestId("login-submit")).toBeDisabled();
+    await context.close();
+  });
+
   test("the first administrator must enrol an authenticator, then creates an organisation", async ({ page }) => {
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
     await expect(page).toHaveURL(/\/login\/mfa/);
@@ -114,6 +132,36 @@ test.describe.serial("the authenticated product (isolated environment)", () => {
     await visitor.close();
   });
 
+  // FR-A-02: the tenant administrator changes what a role may do, and gives a person a custom role.
+  test("the owner creates a custom role with a reason and gives it to the analyst", async ({ page }) => {
+    await page.context().addCookies(JSON.parse((await import("node:fs")).readFileSync("test-results/product-admin.json", "utf8")).cookies);
+    await page.goto("/settings/roles");
+    await expect(page.getByTestId("roles-table")).toBeVisible();
+    await page.getByTestId("policy-change-kind").selectOption("GRANT");
+    await page.getByTestId("policy-change-role").selectOption("__new");
+    await page.getByTestId("policy-change-new-role").fill("custom_access_reviewer");
+    const action = await page
+      .getByTestId("policy-change-action")
+      .locator("option")
+      .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).find((v) => v.endsWith(".read")) ?? "");
+    expect(action).not.toBe("");
+    await page.getByTestId("policy-change-action").selectOption(action);
+    // Without a reason nothing can be recorded.
+    await expect(page.getByTestId("policy-change-submit")).toBeDisabled();
+    await page.getByTestId("policy-change-reason").fill("Quarterly access reviews need read access");
+    await page.getByTestId("policy-change-submit").click();
+    await expect(page.getByTestId("role-custom_access_reviewer")).toContainText(action);
+    await expect(page.getByTestId("policy-changes")).toContainText("Quarterly access reviews need read access");
+
+    await page.goto("/settings/members");
+    const row = page.getByTestId(`member-${ANALYST}`);
+    await row.getByTestId("member-custom-roles").click();
+    await page.getByTestId("custom-role-custom_access_reviewer").check();
+    await page.getByTestId("custom-roles-reason").fill("Joins the access review rota");
+    await page.getByTestId("custom-roles-save").click();
+    await expect(row).toContainText(/custom[ _]?access[ _]?reviewer/i);
+  });
+
   test("a role change and a suspension apply at once", async ({ page, browser }) => {
     await page.context().addCookies(JSON.parse((await import("node:fs")).readFileSync("test-results/product-admin.json", "utf8")).cookies);
     const visitor = await browser.newContext();
@@ -137,5 +185,27 @@ test.describe.serial("the authenticated product (isolated environment)", () => {
     await expect(p2).toHaveURL(/\/select/);
     await expect(p2.getByTestId(`choose-${SLUG}`)).toBeDisabled();
     await visitor.close();
+  });
+
+  // Acceptance bug 2026-12-15: the API created the organisation, but its answer came too late for the console.
+  test("an organisation whose creation answer was lost is found, not created twice", async ({ page }) => {
+    await page.context().addCookies(JSON.parse((await import("node:fs")).readFileSync("test-results/product-admin.json", "utf8")).cookies);
+    const slug = `${SLUG}-late`;
+    let creations = 0;
+    await page.route("**/api/auth/organisations", async (route) => {
+      creations++;
+      const real = await route.fetch();
+      expect(real.status()).toBe(201);
+      await route.fulfill({ status: 504, json: { status: 504, code: "BACKEND_TIMEOUT", detail: "late", outcomeUnknown: true } });
+    });
+    await page.goto("/select");
+    await page.getByTestId("org-name").fill("Late Answer");
+    await page.getByTestId("org-slug").fill(slug);
+    await page.getByTestId("org-create").click();
+    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page.getByTestId("current-organisation")).toHaveText("Late Answer");
+    expect(creations).toBe(1);
+    await page.goto("/select");
+    await expect(page.getByTestId(`choose-${slug}`)).toHaveCount(1);
   });
 });

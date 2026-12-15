@@ -225,7 +225,9 @@ test.describe.serial("the signature scenario, through the console", () => {
     await page.getByTestId("idp-enable-acct-jordan").click();
     await expect(page.getByTestId("idp-status-acct-jordan")).toHaveText("Enabled");
 
-    // The rule engine records a new episode linked to its predecessor; the closed investigation is untouched.
+    // The rule engine records a new episode linked to its predecessor. The earlier closure said the condition was gone
+    // and the new episode contradicts it (FR-I-10, owner decision "reopen by rule"): the investigation is reopened by
+    // the system, the new episode is linked to it, and the closure stays in the record.
     type F = { findingId: string; predecessorId?: string; episode: number; assessment: string };
     let recurrence: F | undefined;
     await expect
@@ -239,7 +241,16 @@ test.describe.serial("the signature scenario, through the console", () => {
       )
       .toBeGreaterThan(1);
     expect(recurrence!.assessment).toBe("OPEN_ASSESSED");
-    expect((await investigation("analyst", id)).state).toBe("CLOSED");
+    await expect.poll(async () => (await investigation("analyst", id)).state, { timeout: 60_000, intervals: [1000] }).toBe("OPEN");
+    const reopened = await investigation("analyst", id);
+    expect(reopened.outcome ?? null).toBeNull();
+    expect(reopened.outcomes.map((o) => o.kind)).toEqual(["RESOLVED_VERIFIED"]);
+    expect((await backend<{ findingIds: string[] }>("analyst", "GET", `/api/v1/investigations/${id}`)).body.findingIds).toContain(recurrence!.findingId);
+    const timeline = (await backend<{ kind: string; payload: { rule?: string; findingId?: string } }[]>("analyst", "GET", `/api/v1/investigations/${id}/timeline`)).body;
+    const rule = timeline.filter((e) => e.kind === "REOPENED_BY_RULE");
+    expect(rule).toHaveLength(1);
+    expect(rule[0].payload.rule).toBe("CONTRADICTING_EVENT");
+    expect(rule[0].payload.findingId).toBe(recurrence!.findingId);
 
     await signIn(page, "analyst");
     await page.goto(`/findings/${recurrence!.findingId}`);

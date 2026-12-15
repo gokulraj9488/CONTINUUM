@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { isUnavailable, type NavNeeds } from "@/lib/nav-access";
 import { DemoBar } from "@/components/demo/demo-bar";
 import { GuidedTour } from "@/components/demo/guided-tour";
 import { BadgeCheck, Bell, Building2, ClipboardList, Clock, Database, FileCheck2, FlaskConical, GitBranch, KeyRound, LayoutDashboard, LogOut, Plug, Scale, ScrollText, SearchCheck, Settings2, ShieldCheck, Sparkles, Stamp, Users, Waypoints } from "lucide-react";
@@ -14,13 +15,21 @@ import { useApi } from "@/lib/hooks";
 import { fmtDateTime, label } from "@/lib/format";
 import type { NotificationView } from "@/lib/types";
 
-type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; exact?: boolean; testId?: string };
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  exact?: boolean;
+  testId?: string;
+  /** The permission the page needs and the roles the policy grants it to (the API still decides; this only avoids a dead end). */
+  needs?: NavNeeds;
+};
 
 const WORKSPACE: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/assurance", label: "Assurance", icon: Scale, testId: "nav-assurance" },
   { href: "/memory", label: "Memory", icon: Database },
-  { href: "/evidence", label: "Evidence", icon: FileCheck2 },
+  { href: "/evidence", label: "Recorded evidence", icon: FileCheck2, testId: "nav-evidence" },
   { href: "/change-intelligence", label: "Change intelligence", icon: GitBranch, testId: "nav-change" },
   { href: "/findings", label: "Findings", icon: SearchCheck },
   { href: "/investigations", label: "Investigations", icon: ClipboardList },
@@ -28,16 +37,17 @@ const WORKSPACE: NavItem[] = [
   { href: "/recommendations", label: "AI recommendations", icon: Sparkles, testId: "nav-recommendations" },
   { href: "/decisions", label: "Decision records", icon: Waypoints, testId: "nav-decisions" },
   { href: "/verification", label: "Verification", icon: BadgeCheck },
-  { href: "/integrations", label: "Integrations", icon: Plug },
-  { href: "/audit", label: "Audit", icon: ScrollText },
+  { href: "/integrations", label: "Integrations", icon: Plug, needs: { action: "integration.source.read", roles: ["tenant_admin", "auditor_readonly", "integration_admin"], who: "an administrator or auditor" } },
+  { href: "/audit", label: "Audit", icon: ScrollText, needs: { action: "audit.read", roles: ["tenant_admin", "auditor_readonly"], who: "an administrator or auditor" } },
   { href: "/outdated", label: "Outdated", icon: Clock },
-  { href: "/ai-settings", label: "AI settings", icon: Settings2 },
+  { href: "/ai-settings", label: "AI settings", icon: Settings2, needs: { action: "ai.policy.read", roles: ["tenant_admin", "auditor_readonly"], who: "an administrator or auditor" } },
 ];
 
 /** Organisation administration exists for product sign-ins only (never in the public demonstration). */
 const SETTINGS: NavItem[] = [
   { href: "/settings/organisation", label: "Organisation", icon: Building2, testId: "nav-settings-organisation" },
   { href: "/settings/members", label: "Users and roles", icon: Users, testId: "nav-settings-members" },
+  { href: "/settings/roles", label: "Roles and permissions", icon: ShieldCheck, testId: "nav-settings-roles" },
   { href: "/settings/ai-providers", label: "AI providers", icon: Sparkles, testId: "nav-settings-ai-providers" },
   { href: "/settings/security", label: "Security and signing", icon: KeyRound, testId: "nav-settings-security" },
 ];
@@ -47,6 +57,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const s = useSession();
   const NAV = s.product ? [...WORKSPACE, ...SETTINGS] : WORKSPACE;
+  // Which pages the signed-in person's role cannot open (see lib/nav-access.ts: it grants nothing).
+  const personaRole = s.sandbox?.personas.find((p) => p.key === s.sandbox?.persona)?.role ?? null;
+  const unavailable = (n: NavItem): boolean =>
+    isUnavailable(n.needs, { productAllowedActions: s.product ? (s.product.allowedActions ?? []) : null, sandboxRole: personaRole });
   const [open, setOpen] = useState(false);
   const notes = useApi<NotificationView[]>("/investigations/notifications?limit=20");
   const search = useSearchParams();
@@ -106,6 +120,22 @@ export function Shell({ children }: { children: ReactNode }) {
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Main">
           {NAV.map((n, i) => {
             const active = n.exact ? pathname === n.href : pathname.startsWith(n.href);
+            if (unavailable(n)) {
+              return (
+                <div
+                  key={n.href}
+                  data-testid={`${n.testId ?? `nav-${n.label.toLowerCase()}`}-unavailable`}
+                  title={`Not available to your role. It needs ${n.needs!.who}.`}
+                  className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-400", i === WORKSPACE.length && "mt-4")}
+                >
+                  <n.icon className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {n.label}
+                    <span className="block text-[11px] leading-tight text-slate-400">needs {n.needs!.who}</span>
+                  </span>
+                </div>
+              );
+            }
             return (
               <Link
                 key={n.href}
@@ -133,7 +163,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </Link>
           )}
         </nav>
-        <div className="border-t border-slate-800 px-5 py-4 text-xs text-slate-500">
+        <div className="border-t border-slate-800 px-5 py-4 text-xs text-slate-400">
           {s.product ? "CONTINUUM workspace" : <>Synthetic data{s.demo ? " · demonstration environment" : ""}</>}
           {s.sandbox && (
             <Link href="/demo" className="mt-2 block text-slate-400 underline-offset-2 hover:text-white hover:underline">
@@ -143,11 +173,11 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className={cn("flex min-w-0 flex-1 flex-col", tour && s.sandbox && "pb-[46vh] 2xl:pr-[24rem] 2xl:pb-0")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col", tour && s.sandbox && "pb-[36vh] lg:pr-80 lg:pb-0")}>
         {s.sandbox && <DemoBar tourOpen={tour} onToggleTour={() => toggleTour(!tour)} />}
         <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
           <nav className="-mx-1 flex min-w-0 gap-1 overflow-x-auto md:hidden" aria-label="Main (compact)">
-            {NAV.map((n) => (
+            {NAV.filter((n) => !unavailable(n)).map((n) => (
               <Link key={n.href} href={n.href} className="shrink-0 rounded px-2 py-1.5 text-xs whitespace-nowrap text-slate-600 hover:bg-slate-100">
                 {n.label}
               </Link>

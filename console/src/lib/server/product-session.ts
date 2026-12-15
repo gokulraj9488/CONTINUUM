@@ -1,5 +1,6 @@
-import { apiBase, type ResolvedSession } from "@/lib/server/session";
+import { apiBase, gatewayHeaders, type ResolvedSession } from "@/lib/server/session";
 import { IdentityError, accessToken, identity, productEnabled, type Me } from "@/lib/server/identity";
+import { upstreamFailure } from "@/lib/server/upstream";
 import type { ProductInfo } from "@/lib/types";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -20,17 +21,30 @@ type Member = { userId: string; actorId: string; displayName: string; email: str
 
 const cache = new Map<string, { at: number; me: MeInOrganisation; directory: Record<string, string> }>();
 
+const VIEW_TIMEOUT_MS = 10_000;
+
+async function read(path: string, headers: Record<string, string>): Promise<{ ok: boolean; status: number; json: unknown }> {
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(`${apiBase()}${path}`, { headers, cache: "no-store", signal: AbortSignal.timeout(VIEW_TIMEOUT_MS) });
+    return { ok: res.ok, status: res.status, json: res.ok ? await res.json() : undefined };
+  } catch (e) {
+    const f = upstreamFailure(e, { method: "GET", path, timeoutMs: VIEW_TIMEOUT_MS, startedAt });
+    throw new IdentityError(f.status, f.code, f.detail);
+  }
+}
+
 async function organisationView(token: string): Promise<{ me: MeInOrganisation; directory: Record<string, string> }> {
   const hit = cache.get(token);
   if (hit && Date.now() - hit.at < 60_000) return hit;
-  const headers = { Authorization: `Bearer ${token}`, Accept: "application/json" };
-  const meRes = await fetch(`${apiBase()}/api/v1/organisation/me`, { headers, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  const headers = { ...gatewayHeaders(), Authorization: `Bearer ${token}`, Accept: "application/json" };
+  const meRes = await read("/api/v1/organisation/me", headers);
   if (!meRes.ok) throw new IdentityError(meRes.status, "ORGANISATION_UNAVAILABLE", "The organisation could not be opened");
-  const me = (await meRes.json()) as MeInOrganisation;
+  const me = meRes.json as MeInOrganisation;
   const directory: Record<string, string> = {};
-  const membersRes = await fetch(`${apiBase()}/api/v1/organisation/members`, { headers, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  const membersRes = await read("/api/v1/organisation/members", headers);
   if (membersRes.ok) {
-    const members = (await membersRes.json()) as (Member & { membershipId: string; policyRoles: string[] })[];
+    const members = membersRes.json as (Member & { membershipId: string; policyRoles: string[] })[];
     // The directory maps the organisation's people (actor ids) to their names, for display only.
     for (const m of members) directory[m.actorId] = m.displayName;
   }
@@ -53,7 +67,9 @@ export async function resolveProductSession(sessionToken: string, membershipId?:
   let me: Me;
   try {
     me = await identity<Me>("/session", { session: sessionToken });
-  } catch {
+  } catch (e) {
+    // Only a refusal ends the session. An API that is slow or away says nothing about it.
+    if (e instanceof IdentityError && e.status >= 500) throw e;
     return null;
   }
   const base: ProductInfo = {
@@ -102,6 +118,9 @@ export async function resolveProductSession(sessionToken: string, membershipId?:
     };
   } catch (e) {
     if (e instanceof IdentityError && e.status >= 500) throw e;
+    // BUG-06: a role with privileged permissions needs an authenticator. A role granted after
+    // sign-in is found when the access token is minted: send the person to enrolment.
+    if (e instanceof IdentityError && e.code === "MFA_ENROLMENT_REQUIRED") return info("enrol");
     return info("select");
   }
 }

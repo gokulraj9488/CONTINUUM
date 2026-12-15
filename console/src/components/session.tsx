@@ -33,7 +33,7 @@ export function Person({ id }: { id?: string | null }) {
   return (
     <span title={id ?? undefined} data-testid="person">
       {name(id)}
-      {id && id === s.actorId ? <span className="ml-1 text-xs text-slate-400">(you)</span> : null}
+      {id && id === s.actorId ? <span className="ml-1 text-xs text-slate-500">(you)</span> : null}
     </span>
   );
 }

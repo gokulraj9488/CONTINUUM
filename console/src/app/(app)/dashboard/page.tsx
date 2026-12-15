@@ -1,14 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ClipboardList, SearchCheck, ShieldCheck, Stamp } from "lucide-react";
+import { AlertTriangle, ClipboardList, Clock, Hourglass, Plug, SearchCheck, ShieldAlert, ShieldCheck, Stamp } from "lucide-react";
 import { BudgetNotice } from "@/components/ai/budget-notice";
 import { Person, useSession } from "@/components/session";
 import { Badge, Card, CardHeader, EmptyState, ErrorPanel, Loading, PageHeader, PriorityBadge, ResultBadge, StateBadge, Table, linkAction, td, th } from "@/components/ui";
+import type { ApiError } from "@/lib/api";
 import { fmtDateTime, label } from "@/lib/format";
 import { useApi, useLoader } from "@/lib/hooks";
 import type { FindingSummary } from "@/lib/types";
-import { isPending, loadWork, openRequirements, uninvestigated, verificationCounts } from "@/lib/workqueue";
+import { isPending, loadWork, openRequirements, overdueActions, uninvestigated, unverifiedClosures as closedUnverified, verificationCounts } from "@/lib/workqueue";
 
 function Tile({ icon: Icon, title, value, hint, tone, testId }: { icon: typeof ClipboardList; title: string; value: string | number; hint: string; tone: string; testId: string }) {
   return (
@@ -27,17 +29,33 @@ function Tile({ icon: Icon, title, value, hint, tone, testId }: { icon: typeof C
   );
 }
 
+const NOT_LOADED = "could not be loaded";
+
 export default function Dashboard() {
   const s = useSession();
   const work = useLoader("work", (signal) => loadWork(signal));
+  // "Now" for the due-date check is fixed when the page opens, so a render never changes the count.
+  const [now] = useState(() => Date.now());
   const findings = useApi<FindingSummary[]>("/intelligence/findings?limit=200");
+  // FR-A-04: outdated conclusions and connector health. Each is read with the person's own rights;
+  // where the role cannot read it the tile says so instead of showing a number.
+  const stale = useApi<unknown[]>("/memory/conclusions/stale?limit=200");
+  const sources = useApi<{ state: string }[]>("/integration/sources");
+  const rejections = useApi<unknown[]>("/integration/rejections?limit=50");
 
+  // What could not be loaded is unknown. It is never shown as zero or as "nothing is waiting".
+  const known = (value: number) => (work.data ? value : work.error ? "n/a" : "…");
+  const knownHint = (hint: string) => (work.data || !work.error ? hint : NOT_LOADED);
+  const refusedHint = (e: ApiError, refused: string) => (e.status === 403 ? refused : NOT_LOADED);
   const details = work.data?.details ?? [];
   const open = details.filter((d) => d.state !== "CLOSED");
   const pending = (work.data?.approvals ?? []).filter(isPending);
   const reqs = openRequirements(details);
   const counts = verificationCounts(reqs);
-  const waiting = findings.data ? uninvestigated(findings.data, details) : null;
+  const waiting = findings.data && work.data ? uninvestigated(findings.data, details) : null;
+  const unverifiedClosures = closedUnverified(details);
+  const overdue = overdueActions(details, now);
+  const activeSources = (sources.data ?? []).filter((x) => x.state === "ACTIVE").length;
   const byState = Object.entries(
     open.reduce<Record<string, number>>((m, d) => {
       m[d.state] = (m[d.state] ?? 0) + 1;
@@ -57,23 +75,58 @@ export default function Dashboard() {
       )}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile icon={ClipboardList} title="Open investigations" value={work.loading && !work.data ? "…" : open.length} hint={`${details.length - open.length} closed`} tone="bg-blue-50 text-blue-700" testId="tile-open" />
-        <Tile icon={Stamp} title="Pending approvals" value={work.loading && !work.data ? "…" : pending.length} hint="waiting for a decision" tone="bg-violet-50 text-violet-700" testId="tile-approvals" />
+        <Tile icon={ClipboardList} title="Open investigations" value={known(open.length)} hint={knownHint(`${details.length - open.length} closed`)} tone="bg-blue-50 text-blue-700" testId="tile-open" />
+        <Tile icon={Stamp} title="Pending approvals" value={known(pending.length)} hint={knownHint("waiting for a decision")} tone="bg-violet-50 text-violet-700" testId="tile-approvals" />
         <Tile
           icon={ShieldCheck}
           title="Verification needs attention"
-          value={work.loading && !work.data ? "…" : counts.FAILED + counts.INCONCLUSIVE}
-          hint={`${counts.VERIFIED} verified · ${counts.PENDING} not yet run`}
+          value={known(counts.FAILED + counts.INCONCLUSIVE)}
+          hint={knownHint(`${counts.VERIFIED} verified · ${counts.PENDING} not yet run`)}
           tone="bg-red-50 text-red-700"
           testId="tile-verification"
         />
         <Tile
           icon={SearchCheck}
           title="Findings not yet investigated"
-          value={findings.error ? "n/a" : waiting ? waiting.length : "…"}
-          hint={findings.error ? "you do not have access to findings" : "in the finding queue"}
+          value={findings.error || (work.error && !work.data) ? "n/a" : waiting ? waiting.length : "…"}
+          hint={findings.error ? refusedHint(findings.error, "you do not have access to findings") : knownHint("in the finding queue")}
           tone="bg-amber-50 text-amber-800"
           testId="tile-findings"
+        />
+      </div>
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Tile
+          icon={ShieldAlert}
+          title="Closed without verification"
+          value={known(unverifiedClosures.length)}
+          hint={knownHint("risk accepted, false positive, duplicate or not applicable")}
+          tone="bg-slate-100 text-slate-700"
+          testId="tile-unverified-closures"
+        />
+        <Tile
+          icon={Hourglass}
+          title="Actions past their due date"
+          value={known(overdue.length)}
+          hint={knownHint("in open investigations, not yet verified")}
+          tone="bg-orange-50 text-orange-700"
+          testId="tile-overdue"
+        />
+        <Tile
+          icon={Clock}
+          title="Outdated conclusions"
+          value={stale.error ? "n/a" : stale.data ? stale.data.length : "…"}
+          hint={stale.error ? refusedHint(stale.error, "your role cannot read conclusions") : "a fact they relied on has changed"}
+          tone="bg-amber-50 text-amber-800"
+          testId="tile-stale"
+        />
+        <Tile
+          icon={Plug}
+          title="Connector health"
+          value={sources.error ? "n/a" : sources.data ? `${activeSources} of ${sources.data.length}` : "…"}
+          hint={sources.error ? refusedHint(sources.error, "administrators and auditors only") : rejections.data ? `sources active · ${rejections.data.length} recent rejected event${rejections.data.length === 1 ? "" : "s"}` : "sources active"}
+          tone="bg-emerald-50 text-emerald-700"
+          testId="tile-connectors"
         />
       </div>
 
@@ -83,6 +136,8 @@ export default function Dashboard() {
             <CardHeader title="Pending approvals" subtitle="Decisions waiting for an approver or risk acceptor" actions={<Link href="/approvals" className={linkAction}>Open inbox</Link>} />
             {work.loading && !work.data ? (
               <Loading />
+            ) : !work.data ? (
+              <EmptyState title="Not loaded">This could not be read, so it is not known whether anything is waiting. Try again above.</EmptyState>
             ) : pending.length === 0 ? (
               <EmptyState title="No approvals are waiting">When a high-impact action or a risk acceptance needs a decision it appears here.</EmptyState>
             ) : (
@@ -121,6 +176,8 @@ export default function Dashboard() {
             <CardHeader title="Verification status" subtitle="Independent verification of the actions in open investigations" />
             {work.loading && !work.data ? (
               <Loading />
+            ) : !work.data ? (
+              <EmptyState title="Not loaded">This could not be read, so it is not known whether anything is waiting. Try again above.</EmptyState>
             ) : reqs.length === 0 ? (
               <EmptyState title="Nothing is waiting to be verified">Requirements appear here once an investigation defines how an action will be independently verified.</EmptyState>
             ) : (
@@ -159,6 +216,8 @@ export default function Dashboard() {
             <CardHeader title="Investigations by state" subtitle="Open investigations only" />
             {work.loading && !work.data ? (
               <Loading rows={2} />
+            ) : !work.data ? (
+              <EmptyState title="Not loaded">This could not be read, so it is not known whether anything is waiting. Try again above.</EmptyState>
             ) : byState.length === 0 ? (
               <EmptyState title="No open investigations" />
             ) : (

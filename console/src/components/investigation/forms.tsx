@@ -7,9 +7,10 @@ import { useEntities } from "@/components/entities";
 import { useSession } from "@/components/session";
 import { Badge, Button, Dialog, Field, FormError, Input, Select, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
-import { isUuid, localToIso } from "@/lib/format";
-import { useMutation } from "@/lib/hooks";
-import type { ActionView, ApprovalRequest, Evidence, Investigation, RequirementView } from "@/lib/types";
+import { isUuid, label, localToIso } from "@/lib/format";
+import { MAX_RETAINED_BYTES, RETAINED_TYPES, fileToBase64 } from "@/lib/evidence-content";
+import { useApi, useMutation } from "@/lib/hooks";
+import type { ActionView, ApprovalRequest, Evidence, FindingSummary, Investigation, InvestigationTemplate, RequirementView } from "@/lib/types";
 
 type DialogProps = { open: boolean; onClose: () => void; onDone: () => void };
 
@@ -91,8 +92,10 @@ export function PersonPicker({ value, onChange, label, testId }: { value: string
 const EVIDENCE_TYPES = ["DOCUMENT", "SCREENSHOT", "CONNECTOR_SNAPSHOT", "LOG_EXTRACT", "ATTESTATION", "OTHER"];
 
 /**
- * Evidence references cited by a claim or an attestation. A reference is registered first (it is
- * recorded, hashed when a fingerprint is given, and audited) and then cited by its identifier.
+ * Evidence cited by a claim or an attestation, registered first and then cited by its identifier.
+ * Either the file itself is attached (FR-M-11: CONTINUUM keeps it sealed and computes its SHA-256,
+ * so the fingerprint is verified), or only a reference is recorded (where it is kept, with an
+ * optional declared fingerprint that is never marked verified).
  */
 export function EvidencePicker({ subjectEntityId, ids, onChange }: { subjectEntityId?: string; ids: string[]; onChange: (ids: string[]) => void }) {
   const [adding, setAdding] = useState(false);
@@ -100,27 +103,37 @@ export function EvidencePicker({ subjectEntityId, ids, onChange }: { subjectEnti
   const [title, setTitle] = useState("");
   const [reference, setReference] = useState("");
   const [sha, setSha] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const [titles, setTitles] = useState<Record<string, string>>({});
   const m = useMutation();
+  const fileProblem = !file
+    ? null
+    : !RETAINED_TYPES[file.type]
+      ? "Only PDF, PNG, JPEG, plain text, CSV or JSON files can be kept"
+      : file.size > MAX_RETAINED_BYTES
+        ? "The file is larger than 4 MiB"
+        : null;
 
   async function register() {
+    const common = {
+      evidenceType: type,
+      title,
+      sourceSystemKey: "operator-console",
+      sourceReference: reference || undefined,
+      capturedAt: new Date().toISOString(),
+      retentionClass: "STANDARD",
+      sensitivity: "MEDIUM",
+      subjectEntityId,
+    };
     const ev = await m.run(
-      () =>
-        api<Evidence>("/memory/evidence", {
-          method: "POST",
-          body: {
-            evidenceType: type,
-            title,
-            sourceSystemKey: "operator-console",
-            sourceReference: reference || undefined,
-            declaredSha256: sha || undefined,
-            capturedAt: new Date().toISOString(),
-            retentionClass: "STANDARD",
-            sensitivity: "MEDIUM",
-            subjectEntityId,
-          },
-        }),
-      "Evidence reference recorded",
+      async () =>
+        file
+          ? api<Evidence>("/memory/evidence/files", {
+              method: "POST",
+              body: { ...common, contentType: file.type, contentBase64: await fileToBase64(file) },
+            })
+          : api<Evidence>("/memory/evidence", { method: "POST", body: { ...common, declaredSha256: sha || undefined } }),
+      file ? "Evidence file kept; its fingerprint was computed by CONTINUUM" : "Evidence reference recorded",
     );
     if (ev) {
       onChange([...ids, ev.evidenceId]);
@@ -129,6 +142,7 @@ export function EvidencePicker({ subjectEntityId, ids, onChange }: { subjectEnti
       setTitle("");
       setReference("");
       setSha("");
+      setFile(null);
     }
   }
 
@@ -148,7 +162,7 @@ export function EvidencePicker({ subjectEntityId, ids, onChange }: { subjectEnti
           <li key={id} className="flex items-center gap-2 text-sm">
             <Badge tone="blue">{titles[id] ?? "Evidence"}</Badge>
             <span className="font-mono text-xs text-slate-500">{id.slice(0, 8)}</span>
-            <button type="button" className="ml-auto text-xs text-slate-400 hover:text-red-600" onClick={() => onChange(ids.filter((x) => x !== id))}>
+            <button type="button" className="ml-auto text-xs text-slate-500 hover:text-red-600" onClick={() => onChange(ids.filter((x) => x !== id))}>
               remove
             </button>
           </li>
@@ -168,19 +182,25 @@ export function EvidencePicker({ subjectEntityId, ids, onChange }: { subjectEnti
               <Input data-testid="evidence-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Screenshot of the admin console" />
             </Field>
           </div>
+          <Field label="Attach the file (optional)" hint="PDF, PNG, JPEG, text, CSV or JSON, up to 4 MiB. CONTINUUM keeps it encrypted and computes its fingerprint, so a verifier can open exactly what you saw.">
+            <Input data-testid="evidence-file" type="file" accept={Object.keys(RETAINED_TYPES).join(",")} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </Field>
+          {fileProblem && <p className="text-xs text-red-700" data-testid="evidence-file-problem">{fileProblem}</p>}
           <Field label="Where it is kept" hint="A ticket number, a link or a document name">
             <Input data-testid="evidence-reference" value={reference} onChange={(e) => setReference(e.target.value)} />
           </Field>
-          <Field label="SHA-256 of the file (optional)" hint="64 hexadecimal characters. When given, the reference is bound to that exact content.">
-            <Input data-testid="evidence-sha" value={sha} onChange={(e) => setSha(e.target.value)} className="font-mono" />
-          </Field>
+          {!file && (
+            <Field label="SHA-256 of the file (optional)" hint="64 hexadecimal characters. Without the file, CONTINUUM records this fingerprint as declared and cannot check it.">
+              <Input data-testid="evidence-sha" value={sha} onChange={(e) => setSha(e.target.value)} className="font-mono" />
+            </Field>
+          )}
           <FormError error={m.error} />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
               Cancel
             </Button>
-            <Button type="button" variant="primary" busy={m.busy} onClick={register} data-testid="evidence-save">
-              Record reference
+            <Button type="button" variant="primary" busy={m.busy} disabled={!!fileProblem} onClick={register} data-testid="evidence-save">
+              {file ? "Keep the file" : "Record reference"}
             </Button>
           </div>
         </div>
@@ -297,13 +317,35 @@ export function AttestDialog({ inv, req, open, onClose, onDone }: DialogProps & 
   const [result, setResult] = useState("VERIFIED");
   const [statement, setStatement] = useState("");
   const [evidence, setEvidence] = useState<string[]>([]);
+  const [attestedBy, setAttestedBy] = useState("");
+  const [externalReference, setExternalReference] = useState("");
   const f = useSubmit(onClose, onDone);
+  const external = req.method === "EXTERNAL_ATTESTATION";
+  const docCheck = req.method === "DOCUMENT_EVIDENCE";
+  const title = external ? "Record an external attestation" : docCheck ? "Record a document check" : "Record an independent attestation";
+  const body = external ? { result, statement, evidenceIds: evidence, attestedBy, externalReference } : { result, statement, evidenceIds: evidence };
+  const externalMissing = external && (!attestedBy.trim() || !externalReference.trim());
   return (
-    <Dialog open={open} onClose={onClose} title="Record an independent attestation" wide>
-      <Form onSubmit={() => f.submit(() => api(`/investigations/verification-requirements/${req.requirementId}/attestations`, { method: "POST", body: { result, statement, evidenceIds: evidence } }), "Attestation recorded")}>
+    <Dialog open={open} onClose={onClose} title={title} wide>
+      <Form onSubmit={() => f.submit(() => api(`/investigations/verification-requirements/${req.requirementId}/attestations`, { method: "POST", body }), "Verification result recorded")}>
         <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
-          An attestation is a person&apos;s own check, not the claimant&apos;s. Where the system can read the source back, an attestation is accepted only with an approved exception.
+          {external
+            ? "You record what a party outside the organisation attested, citing their attestation document. Upload the document itself (\"Keep the file\"): a reference to it is not accepted."
+            : docCheck
+              ? "You check a document and record whether it shows the requirement is met. Upload the document itself (\"Keep the file\"): a reference to it is not accepted."
+              : "An attestation is a person's own check, not the claimant's."}{" "}
+          Where the system can read the source back, this is accepted only with an approved exception.
         </div>
+        {external && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Who attested (organisation or person)">
+              <Input data-testid="attest-attested-by" value={attestedBy} maxLength={200} onChange={(e) => setAttestedBy(e.target.value)} />
+            </Field>
+            <Field label="Their reference">
+              <Input data-testid="attest-external-reference" value={externalReference} maxLength={200} onChange={(e) => setExternalReference(e.target.value)} />
+            </Field>
+          </div>
+        )}
         <Field label="Your finding">
           <Select data-testid="attest-result" value={result} onChange={(e) => setResult(e.target.value)}>
             <option value="VERIFIED">The requirement is met</option>
@@ -314,8 +356,8 @@ export function AttestDialog({ inv, req, open, onClose, onDone }: DialogProps & 
           <Textarea data-testid="attest-statement" value={statement} onChange={(e) => setStatement(e.target.value)} />
         </Field>
         <EvidencePicker subjectEntityId={inv.scopeEntityIds[0]} ids={evidence} onChange={setEvidence} />
-        <p className="text-xs text-slate-500">An attestation must cite at least one piece of evidence.</p>
-        <Actions busy={f.busy} error={f.error} onClose={onClose} submitLabel="Record attestation" testId="attest-submit" disabled={!statement || evidence.length === 0} />
+        <p className="text-xs text-slate-500">{external || docCheck ? "Cite at least one document kept by CONTINUUM." : "An attestation must cite at least one piece of evidence."}</p>
+        <Actions busy={f.busy} error={f.error} onClose={onClose} submitLabel="Record result" testId="attest-submit" disabled={!statement || evidence.length === 0 || externalMissing} />
       </Form>
     </Dialog>
   );
@@ -348,15 +390,31 @@ export function DefineRequirementDialog({ inv, open, onClose, onDone }: DialogPr
   const [sourceKey, setSourceKey] = useState("idp");
   const [sourceRef, setSourceRef] = useState("");
   const [statement, setStatement] = useState("");
+  const [timingKind, setTimingKind] = useState("immediate");
+  const [intervalDays, setIntervalDays] = useState("30");
+  const [occurrences, setOccurrences] = useState("3");
+  const [scheduledLocal, setScheduledLocal] = useState("");
   const f = useSubmit(onClose, onDone);
 
   const account = entityId || inv.scopeEntityIds.find((id) => entities[id]?.type?.includes("ACCOUNT")) || inv.scopeEntityIds[0] || "";
   const readback = method === "CONNECTOR_READBACK";
   const predicate = readback ? { entityId: account, sourceKey, sourceRef, attribute: "enabled", expected: false, maxAgeSeconds: 3600 } : { statement };
+  const periodic = readback && timingKind === "periodic";
+  const days = Number(intervalDays);
+  const times = Number(occurrences);
+  const periodicValid = Number.isInteger(days) && days >= 1 && days <= 366 && Number.isInteger(times) && times >= 1 && times <= 24;
+  const scheduled = timingKind === "scheduled";
+  const scheduledDate = scheduledLocal ? new Date(scheduledLocal) : null;
+  const scheduledValid = scheduledDate !== null && !Number.isNaN(scheduledDate.getTime());
+  const timing = periodic
+    ? { kind: "periodic", intervalSeconds: days * 86400, occurrences: times }
+    : scheduled && scheduledValid
+      ? { kind: "scheduled", at: scheduledDate.toISOString() }
+      : { kind: "immediate" };
 
   return (
     <Dialog open={open} onClose={onClose} title="Define how the action will be independently verified" wide>
-      <Form onSubmit={() => f.submit(() => api(`/investigations/${inv.investigationId}/verification-requirements`, { method: "POST", body: { actionId: actionId || undefined, method, independenceRule: independence, predicate, required: true } }), "Verification requirement defined")}>
+      <Form onSubmit={() => f.submit(() => api(`/investigations/${inv.investigationId}/verification-requirements`, { method: "POST", body: { actionId: actionId || undefined, method, independenceRule: independence, predicate, timing, required: true } }), "Verification requirement defined")}>
         <Field label="For which action">
           <Select data-testid="req-action" value={actionId} onChange={(e) => setActionId(e.target.value)}>
             {live.map((a) => (
@@ -371,13 +429,15 @@ export function DefineRequirementDialog({ inv, open, onClose, onDone }: DialogPr
             <Select data-testid="req-method" value={method} onChange={(e) => setMethod(e.target.value)}>
               <option value="CONNECTOR_READBACK">Read the source system back</option>
               <option value="INDEPENDENT_ATTESTATION">Independent attestation by a person</option>
-              <option value="DOCUMENT_EVIDENCE">Document evidence</option>
+              <option value="DOCUMENT_EVIDENCE">Document evidence, kept by CONTINUUM</option>
+              <option value="EXTERNAL_ATTESTATION">External attestation (auditor, vendor)</option>
             </Select>
           </Field>
           <Field label="Independence">
             <Select data-testid="req-independence" value={independence} onChange={(e) => setIndependence(e.target.value)}>
               <option value="SOURCE_NOT_CLAIMANT">The verifier is not the claimant</option>
               <option value="SOURCE_IS_SYSTEM_OF_RECORD">The system of record is the source</option>
+              <option value="TWO_PERSON">Two different people must attest (attestation methods)</option>
               <option value="NONE">No independence rule</option>
             </Select>
           </Field>
@@ -412,8 +472,142 @@ export function DefineRequirementDialog({ inv, open, onClose, onDone }: DialogPr
             <Textarea data-testid="req-statement" value={statement} onChange={(e) => setStatement(e.target.value)} />
           </Field>
         )}
-        <Actions busy={f.busy} error={f.error} onClose={onClose} submitLabel="Define requirement" testId="req-submit" disabled={readback ? !sourceRef || !sourceKey || !account : !statement} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="When to check" hint={readback ? "Periodic: checked now, then re-checked after a verified closure" : "A person can attest only from the set time"}>
+            <Select data-testid="req-timing" value={timingKind} onChange={(e) => setTimingKind(e.target.value)}>
+              <option value="immediate">{readback ? "Once, when the action is claimed" : "As soon as the action is claimed"}</option>
+              <option value="scheduled">At a set time, not before</option>
+              {readback && <option value="periodic">Now, and periodically after closure</option>}
+            </Select>
+          </Field>
+          {periodic && (
+            <>
+              <Field label="Every (days)">
+                <Input data-testid="req-interval-days" type="number" min={1} max={366} value={intervalDays} onChange={(e) => setIntervalDays(e.target.value)} />
+              </Field>
+              <Field label="Times">
+                <Input data-testid="req-occurrences" type="number" min={1} max={24} value={occurrences} onChange={(e) => setOccurrences(e.target.value)} />
+              </Field>
+            </>
+          )}
+          {scheduled && (
+            <Field label="Check at (your local time)">
+              <Input data-testid="req-scheduled-at" type="datetime-local" value={scheduledLocal} onChange={(e) => setScheduledLocal(e.target.value)} />
+            </Field>
+          )}
+        </div>
+        {periodic && (
+          <p className="text-xs text-slate-600">
+            If a later check finds the account enabled again, the closed investigation is reopened by rule and its owner is notified. The closure stays in the history.
+          </p>
+        )}
+        {scheduled && (
+          <p className="text-xs text-slate-600">
+            Nothing is checked before this time, so the investigation cannot be closed as resolved and verified until then. {readback ? "The source is read automatically at the set time (or when the action is claimed, if later)." : "An attestation before this time is refused."}
+          </p>
+        )}
+        <Actions busy={f.busy} error={f.error} onClose={onClose} submitLabel="Define requirement" testId="req-submit" disabled={(readback ? !sourceRef || !sourceKey || !account || (periodic && !periodicValid) : !statement) || (scheduled && !scheduledValid)} />
       </Form>
+    </Dialog>
+  );
+}
+
+/* ------------------------------------------------------------------ templates (FR-I-14) */
+
+export function ApplyTemplateDialog({ inv, open, onClose, onDone }: DialogProps & { inv: Investigation }) {
+  const s = useSession();
+  const list = useApi<InvestigationTemplate[]>("/investigation-templates");
+  const entities = useEntities(inv.scopeEntityIds);
+  const [templateId, setTemplateId] = useState("");
+  const [assignee, setAssignee] = useState("");
+  const [entityId, setEntityId] = useState("");
+  const [sourceRef, setSourceRef] = useState("");
+  const f = useSubmit(onClose, onDone);
+
+  const templates = list.data ?? [];
+  const chosen = templates.find((t) => t.templateId === templateId) ?? templates[0];
+  const readsBack = !!chosen?.requirements.some((r) => r.method === "CONNECTOR_READBACK");
+  const account = entityId || inv.scopeEntityIds.find((id) => entities[id]?.type?.includes("ACCOUNT")) || inv.scopeEntityIds[0] || "";
+
+  return (
+    <Dialog open={open} onClose={onClose} title="Apply an investigation template" wide>
+      {list.error ? (
+        <FormError error={list.error} />
+      ) : templates.length === 0 ? (
+        <p className="text-sm text-slate-600" data-testid="no-templates">
+          {list.loading ? "Loading templates…" : "No template has been defined yet. An analyst or administrator can define one under Investigations → Templates."}
+        </p>
+      ) : (
+        <Form
+          onSubmit={() =>
+            f.submit(
+              () =>
+                api(`/investigations/${inv.investigationId}/template-applications`, {
+                  method: "POST",
+                  body: { templateId: chosen!.templateId, assigneeId: assignee, entityId: readsBack ? account : undefined, sourceRef: readsBack ? sourceRef : undefined },
+                }),
+              "Template applied",
+            )
+          }
+        >
+          <p className="text-sm text-slate-600">
+            The template&apos;s actions and verification requirements are created exactly as if you had requested them one by one. A high-impact action still needs an approver, and nothing is verified by applying a template.
+          </p>
+          <Field label="Template">
+            <Select data-testid="template-choice" value={chosen?.templateId ?? ""} onChange={(e) => setTemplateId(e.target.value)}>
+              {templates.map((t) => (
+                <option key={t.templateId} value={t.templateId}>
+                  {t.name} (v{t.version}){t.ruleKey ? ` · for ${t.ruleKey}` : ""}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {chosen && (
+            <div className="rounded-lg border border-slate-200 p-3 text-sm" data-testid="template-preview">
+              {chosen.description && <p className="mb-2 text-slate-600">{chosen.description}</p>}
+              {chosen.hypothesis && (
+                <p className="mb-2 text-xs text-slate-600">
+                  Hypothesis (used only if the investigation has none): <span className="text-slate-800">{chosen.hypothesis}</span>
+                </p>
+              )}
+              <ul className="list-disc space-y-1 pl-5">
+                {chosen.actions.map((a) => (
+                  <li key={a.key}>
+                    {a.description} <Badge tone={a.impactClass === "HIGH" || a.impactClass === "CRITICAL" ? "amber" : "slate"}>{label(a.impactClass)}</Badge>
+                    {a.dueInDays ? <span className="text-xs text-slate-500"> · due in {a.dueInDays} day(s)</span> : null}
+                    {chosen.requirements
+                      .filter((r) => r.actionKey === a.key)
+                      .map((r, i) => (
+                        <div key={i} className="text-xs text-slate-500">
+                          Verified by: {label(r.method)} ({label(r.independenceRule)}){r.timing?.kind === "periodic" ? ", then periodically after closure" : r.timing?.kind === "scheduled" ? `, at ${new Date(String(r.timing.at)).toLocaleString()}` : ""}
+                        </div>
+                      ))}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <PersonPicker label="Assign the actions to" value={assignee} onChange={setAssignee} testId="template-assignee" />
+          {readsBack && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Account to read back">
+                <Select data-testid="template-entity" value={account} onChange={(e) => setEntityId(e.target.value)}>
+                  {inv.scopeEntityIds.map((id) => (
+                    <option key={id} value={id}>
+                      {entities[id]?.label ?? id.slice(0, 8)}
+                      {entities[id]?.type ? ` (${entities[id].type.toLowerCase()})` : ""}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Account reference at the source" hint={s.harness ? "Listed on the Demo identity provider page" : "The account's identifier at the source system"}>
+                <Input data-testid="template-source-ref" value={sourceRef} onChange={(e) => setSourceRef(e.target.value)} />
+              </Field>
+            </div>
+          )}
+          <Actions busy={f.busy} error={f.error} onClose={onClose} submitLabel="Apply template" testId="template-apply" disabled={!chosen || !assignee || (readsBack && (!account || !sourceRef))} />
+        </Form>
+      )}
     </Dialog>
   );
 }
@@ -476,6 +670,79 @@ export function RiskDialog({ inv, open, onClose, onDone }: DialogProps & { inv: 
         </Field>
         <Actions busy={f.busy} error={f.error} onClose={onClose} submitLabel="Propose" testId="risk-submit" disabled={!justification || !expires} />
       </Form>
+    </Dialog>
+  );
+}
+
+/* ------------------------------------------------------------------ opening and linking (FR-I-01) */
+
+/**
+ * Opens an investigation without a finding (an audit observation, a tip-off). It follows the same
+ * lifecycle and rules as one opened from a finding; findings can be linked to it afterwards.
+ */
+export function NewInvestigationDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
+  const [title, setTitle] = useState("");
+  const [hypothesis, setHypothesis] = useState("");
+  const [priority, setPriority] = useState("MEDIUM");
+  const m = useMutation();
+  async function submit() {
+    const r = await m.run(() => api<Investigation>("/investigations", { method: "POST", body: { title, hypothesis: hypothesis || undefined, priority } }), "Investigation opened");
+    if (r) {
+      onClose();
+      onCreated(r.investigationId);
+    }
+  }
+  return (
+    <Dialog open={open} onClose={onClose} title="Open an investigation without a finding">
+      <Form onSubmit={() => void submit()}>
+        <p className="text-sm text-slate-600">For something no rule has raised yet, such as an auditor&apos;s observation. You become its owner; you can link findings to it later.</p>
+        <Field label="Title">
+          <Input data-testid="new-inv-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field label="Hypothesis (optional)">
+          <Textarea data-testid="new-inv-hypothesis" value={hypothesis} onChange={(e) => setHypothesis(e.target.value)} />
+        </Field>
+        <Field label="Priority">
+          <Select data-testid="new-inv-priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
+            {["LOW", "MEDIUM", "HIGH", "CRITICAL"].map((p) => (
+              <option key={p} value={p}>
+                {label(p)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Actions busy={m.busy} error={m.error} onClose={onClose} submitLabel="Open investigation" testId="new-inv-submit" disabled={!title.trim()} />
+      </Form>
+    </Dialog>
+  );
+}
+
+/** Links a further finding to this investigation. A finding belongs to at most one investigation. */
+export function LinkFindingDialog({ inv, open, onClose, onDone }: DialogProps & { inv: Investigation }) {
+  const findings = useApi<FindingSummary[]>("/intelligence/findings?limit=200");
+  const [findingId, setFindingId] = useState("");
+  const f = useSubmit(onClose, onDone);
+  const choices = (findings.data ?? []).filter((x) => !inv.findingIds.includes(x.findingId));
+  return (
+    <Dialog open={open} onClose={onClose} title="Link a finding">
+      {findings.error ? (
+        <FormError error={findings.error} />
+      ) : (
+        <Form onSubmit={() => f.submit(() => api(`/investigations/${inv.investigationId}/findings`, { method: "POST", body: { findingId } }), "Finding linked")}>
+          <p className="text-sm text-slate-600">A finding that already belongs to another investigation cannot be linked; the system refuses it.</p>
+          <Field label="Finding">
+            <Select data-testid="link-finding-choice" value={findingId} onChange={(e) => setFindingId(e.target.value)}>
+              <option value="">{findings.loading ? "Loading findings…" : "Choose a finding…"}</option>
+              {choices.map((x) => (
+                <option key={x.findingId} value={x.findingId}>
+                  {label(x.findingType)} · {label(x.severity)} · {x.findingId.slice(0, 8)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Actions busy={f.busy} error={f.error} onClose={onClose} submitLabel="Link finding" testId="link-finding-submit" disabled={!findingId} />
+        </Form>
+      )}
     </Dialog>
   );
 }

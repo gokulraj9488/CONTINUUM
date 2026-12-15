@@ -1,3 +1,4 @@
+import { redirectTo } from "@/lib/server/redirect";
 import { NextRequest, NextResponse } from "next/server";
 import { IdentityError, identity, productEnabled } from "@/lib/server/identity";
 
@@ -14,7 +15,7 @@ function publicBase(request: NextRequest): string {
  * httpOnly cookie, so the callback is accepted only in the browser that started it.
  */
 export async function GET(request: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
-  if (!productEnabled()) return NextResponse.redirect(new URL("/", request.url));
+  if (!productEnabled()) return redirectTo("/");
   const { provider } = await ctx.params;
   if (!/^[a-z][a-z0-9-]{1,30}$/.test(provider)) return NextResponse.redirect(new URL("/login?sso=invalid", request.url));
   try {
@@ -32,6 +33,6 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
     return res;
   } catch (e) {
     const code = e instanceof IdentityError ? e.code : "SSO_UNAVAILABLE";
-    return NextResponse.redirect(new URL(`/login?sso=${encodeURIComponent(code)}`, request.url));
+    return redirectTo(`/login?sso=${encodeURIComponent(code)}`);
   }
 }

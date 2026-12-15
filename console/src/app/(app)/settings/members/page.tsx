@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { UserPlus, Copy } from "lucide-react";
-import { PageHeader, Card, CardHeader, Table, th, td, Loading, EmptyState, ErrorPanel, Badge, Button, Field, Input, Select, FormError, ConfirmDialog } from "@/components/ui";
+import { PageHeader, Card, CardHeader, Table, th, td, Loading, EmptyState, ErrorPanel, Badge, Button, Field, Input, Select, FormError, ConfirmDialog, Dialog, Checkbox } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { api } from "@/lib/api";
 import { useApi, useMutation } from "@/lib/hooks";
 import { fmtDateTime, label } from "@/lib/format";
+import { needsAuthenticator } from "@/lib/mfa-policy";
 
 type Member = {
   membershipId: string;
@@ -18,7 +19,9 @@ type Member = {
   status: string;
   policyRoles: string[];
   you: boolean;
+  actorId: string;
 };
+type PolicyRoles = { roles: { role: string; custom: boolean }[] };
 type Invitation = { id: string; email: string; productRole: string; createdAt: string; expiresAt: string; status: string; acceptUrl?: string; emailed: boolean };
 
 const ROLES = [
@@ -39,6 +42,11 @@ export default function MembersPage() {
   const [invite, setInvite] = useState({ email: "", role: "RISK_ANALYST" });
   const [created, setCreated] = useState<Invitation | null>(null);
   const [confirm, setConfirm] = useState<{ member: Member; action: "suspend" | "remove" } | null>(null);
+  // FR-A-02: custom roles defined under Roles and permissions, assigned here with a reason.
+  const canEditPolicy = s.product?.allowedActions.includes("platform.policy.read") ?? false;
+  const policy = useApi<PolicyRoles>(canManage && canEditPolicy ? "/platform/policy" : null);
+  const customRoles = (policy.data?.roles ?? []).filter((r) => r.custom).map((r) => r.role);
+  const [assign, setAssign] = useState<{ member: Member; roles: string[]; reason: string } | null>(null);
 
   async function act(path: string, body: unknown, ok: string) {
     // Most of these answer 204 (no body): success is the absence of an error.
@@ -53,7 +61,7 @@ export default function MembersPage() {
     <>
       <PageHeader
         title="Users and roles"
-        subtitle="Each product role is a fixed bundle of permissions; separation of duties always applies (nobody approves their own request). Removing a role or suspending a member keeps the full history."
+        subtitle="Each product role is a fixed bundle of permissions; separation of duties always applies (nobody approves their own request). Removing a role or suspending a member keeps the full history. Every role except Risk analyst (owner, administrator, GRC manager, investigator, auditor, and any custom role with approval, administration, attestation or raw-data permissions) requires an authenticator app."
       />
       <FormError error={m.error} />
       <Card>
@@ -77,7 +85,7 @@ export default function MembersPage() {
                 <tr key={x.membershipId} data-testid={`member-${x.email}`}>
                   <td className={td}>
                     <div className="font-medium text-slate-900">
-                      {x.displayName} {x.you && <span className="text-xs text-slate-400">(you)</span>}
+                      {x.displayName} {x.you && <span className="text-xs text-slate-500">(you)</span>}
                     </div>
                     <div className="text-xs text-slate-500">{x.email}</div>
                   </td>
@@ -99,7 +107,20 @@ export default function MembersPage() {
                       x.productRoleLabel
                     )}
                   </td>
-                  <td className={`${td} text-xs text-slate-500`}>{x.policyRoles.map(label).join(", ") || "none"}</td>
+                  <td className={`${td} text-xs text-slate-500`}>
+                    {x.policyRoles.map(label).join(", ") || "none"}
+                    {canManage && customRoles.length > 0 && x.status === "ACTIVE" && (
+                      <div className="mt-1">
+                        <Button
+                          small
+                          data-testid="member-custom-roles"
+                          onClick={() => setAssign({ member: x, roles: x.policyRoles.filter((r) => r.startsWith("custom_")), reason: "" })}
+                        >
+                          Custom roles
+                        </Button>
+                      </div>
+                    )}
+                  </td>
                   <td className={td}>
                     <Badge tone={x.status === "ACTIVE" ? "green" : x.status === "SUSPENDED" ? "amber" : "slate"} testId="member-status">
                       {label(x.status)}
@@ -155,6 +176,7 @@ export default function MembersPage() {
                   {ROLES.filter(([v]) => v !== "ORGANISATION_OWNER").map(([v, t]) => (
                     <option key={v} value={v}>
                       {t}
+                      {needsAuthenticator(v) ? " (needs an authenticator)" : ""}
                     </option>
                   ))}
                 </Select>
@@ -226,6 +248,41 @@ export default function MembersPage() {
           ? `${confirm?.member.displayName} loses every role in this organisation. Their history stays.`
           : `${confirm?.member.displayName} loses access at once, until reactivated.`}
       </ConfirmDialog>
+      <Dialog open={assign !== null} title={`Custom roles of ${assign?.member.displayName ?? ""}`} onClose={() => setAssign(null)}>
+        {assign && (
+          <form
+            className="space-y-3"
+            data-testid="custom-roles-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const ok = await m.run(
+                () => api(`/platform/actors/${assign.member.actorId}/custom-roles`, { method: "PUT", body: { customRoles: assign.roles, reason: assign.reason.trim() } }),
+                "Custom roles saved",
+              );
+              if (ok) {
+                setAssign(null);
+                members.reload();
+              }
+            }}
+          >
+            {customRoles.map((r) => (
+              <Checkbox
+                key={r}
+                label={label(r)}
+                checked={assign.roles.includes(r)}
+                onChange={(e) => setAssign({ ...assign, roles: e.target.checked ? [...assign.roles, r] : assign.roles.filter((x) => x !== r) })}
+                data-testid={`custom-role-${r}`}
+              />
+            ))}
+            <Field label="Reason" htmlFor="cr-reason" required>
+              <Input id="cr-reason" maxLength={300} value={assign.reason} onChange={(e) => setAssign({ ...assign, reason: e.target.value })} data-testid="custom-roles-reason" />
+            </Field>
+            <Button variant="primary" type="submit" busy={m.busy} disabled={assign.reason.trim().length === 0} data-testid="custom-roles-save">
+              Save
+            </Button>
+          </form>
+        )}
+      </Dialog>
     </>
   );
 }

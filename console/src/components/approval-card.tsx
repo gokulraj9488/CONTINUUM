@@ -151,11 +151,11 @@ export function ApprovalCard({ approval, onDecided }: { approval: ApprovalReques
               <option value="APPROVED">Approve</option>
               <option value="REJECTED">Reject</option>
             </Select>
-            <Textarea aria-label="Justification" data-testid="decision-justification" rows={2} placeholder="Why (recorded with the decision)" value={justification} onChange={(e) => setJustification(e.target.value)} />
+            <Textarea aria-label="Justification" data-testid="decision-justification" rows={2} placeholder="Why (required; recorded with the decision)" required value={justification} onChange={(e) => setJustification(e.target.value)} />
           </div>
           <FormError error={m.error} />
           <div className="flex justify-end">
-            <Button variant="primary" data-testid="decision-submit" busy={m.busy} onClick={submit}>
+            <Button variant="primary" data-testid="decision-submit" busy={m.busy} disabled={!justification.trim()} onClick={submit}>
               {decision === "APPROVED" ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
               Record decision
             </Button>

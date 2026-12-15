@@ -67,7 +67,7 @@ export default function RecommendationsPage() {
                           on an investigation
                         </Link>
                       )}
-                      <div className="text-xs text-slate-400">{fmtDateTime(r.createdAt)}</div>
+                      <div className="text-xs text-slate-500">{fmtDateTime(r.createdAt)}</div>
                     </td>
                     <td className={td}>
                       {stub ? <Badge tone="slate">Deterministic test model</Badge> : <Badge tone="violet">{r.providerId} · {r.modelId}</Badge>}
@@ -77,7 +77,7 @@ export default function RecommendationsPage() {
                     </td>
                     <td className={`${td} text-sm`}>
                       {r.statementsValid} of {r.statementsTotal} kept
-                      {r.statementsRejected > 0 && <div className="text-xs text-amber-700">{r.statementsRejected} rejected (no valid citation)</div>}
+                      {r.statementsRejected > 0 && <div className="text-xs text-amber-800">{r.statementsRejected} rejected (no valid citation)</div>}
                     </td>
                     <td className={`${td} text-sm text-slate-600`}>{r.feedbackCount > 0 ? `${r.feedbackCount} review${r.feedbackCount > 1 ? "s" : ""}` : "Not yet"}</td>
                     <td className={td}>

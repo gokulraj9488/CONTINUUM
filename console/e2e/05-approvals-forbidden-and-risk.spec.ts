@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { backend, investigation, investigationIdByTitle, localInSeconds, openInvestigation, persona, signIn } from "./helpers";
 
+// Slow-host knob, as in playwright.config.ts. The acceptance's lifetime and the waits for it scale together, so a slow
+// host that waits longer for the page cannot let the acceptance run out before the test has looked at it.
+const SCALE = Math.max(1, Number(process.env.E2E_TIMEOUT_SCALE ?? "1") || 1);
+
 type Approval = { decision?: string | null; approverId?: string | null; packageHash: string };
 
 /**
@@ -100,7 +104,7 @@ test.describe.serial("approvals, forbidden actions and risk acceptance", () => {
     await openInvestigation(page, id, "outcome");
     await page.getByTestId("propose-risk").click();
     await page.getByTestId("risk-justification").fill("The account must stay for a legal hold review");
-    await page.getByTestId("risk-expires").fill(await localInSeconds(page, 55));
+    await page.getByTestId("risk-expires").fill(await localInSeconds(page, 55 * SCALE));
     await page.getByTestId("risk-submit").click();
     await expect(page.getByTestId("risk-pending")).toBeVisible();
 
@@ -111,9 +115,10 @@ test.describe.serial("approvals, forbidden actions and risk acceptance", () => {
     await expect(pending.getByTestId("approval-expiry")).toBeVisible();
     await pending.getByTestId("decision-justification").fill("Accepted until the legal hold review ends");
     await pending.getByTestId("decision-submit").click();
-    await expect(pending.getByTestId("approval-decision")).toContainText("Approved").catch(() => undefined);
+    // The decided card leaves the pending list, so this is only a short, optional look at it.
+    await expect(pending.getByTestId("approval-decision")).toContainText("Approved", { timeout: 5_000 }).catch(() => undefined);
 
-    await expect.poll(async () => (await investigation("analyst", id)).outcome, { timeout: 30_000 }).toBe("RISK_ACCEPTED");
+    await expect.poll(async () => (await investigation("analyst", id)).outcome, { timeout: 30_000 * SCALE }).toBe("RISK_ACCEPTED");
   });
 
   test("the closure as risk accepted is recorded with its expiry and is not a resolution", async ({ page }) => {
@@ -126,7 +131,7 @@ test.describe.serial("approvals, forbidden actions and risk acceptance", () => {
   });
 
   test("when the acceptance expires the investigation reopens by itself and the earlier closure stays in the history", async ({ page }) => {
-    await expect.poll(async () => (await investigation("analyst", id)).state, { timeout: 90_000, intervals: [2000] }).toBe("OPEN");
+    await expect.poll(async () => (await investigation("analyst", id)).state, { timeout: 90_000 * SCALE, intervals: [2000] }).toBe("OPEN");
 
     await signIn(page, "analyst");
     await openInvestigation(page, id, "outcome");

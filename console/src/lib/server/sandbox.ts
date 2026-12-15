@@ -1,4 +1,5 @@
-import { apiBase } from "@/lib/server/session";
+import { apiBase, gatewayHeaders } from "@/lib/server/session";
+import { upstreamFailure } from "@/lib/server/upstream";
 import type { SandboxPersona } from "@/lib/types";
 
 /**
@@ -29,6 +30,8 @@ export type CreatedSandbox = {
 };
 
 const cache = new Map<string, { at: number; value: SandboxSession }>();
+const CREATE_TIMEOUT_MS = 120_000;
+const TOKEN_TIMEOUT_MS = 15_000;
 const CACHE_MS = 5 * 60 * 1000;
 
 /** Public demonstration on (default) or off (CONSOLE_PUBLIC_DEMO=off). */
@@ -55,17 +58,20 @@ async function problemOf(res: Response): Promise<SandboxError> {
 }
 
 export async function createSandbox(): Promise<CreatedSandbox> {
+  const startedAt = Date.now();
   let res: Response;
   try {
     res = await fetch(`${apiBase()}/api/v1/demo/sandboxes`, {
       method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      headers: { ...gatewayHeaders(), Accept: "application/json", "Content-Type": "application/json" },
       body: "{}",
-      signal: AbortSignal.timeout(120_000),
+      signal: AbortSignal.timeout(CREATE_TIMEOUT_MS),
       cache: "no-store",
     });
-  } catch {
-    throw new SandboxError(502, "BACKEND_UNAVAILABLE", "The CONTINUUM API cannot be reached");
+  } catch (e) {
+    // A demonstration left behind by a lost answer is harmless: it expires on its own.
+    const f = upstreamFailure(e, { method: "POST", path: "/api/v1/demo/sandboxes", timeoutMs: CREATE_TIMEOUT_MS, startedAt, changes: false });
+    throw new SandboxError(f.status, f.code, f.detail);
   }
   if (res.status !== 201) throw await problemOf(res);
   return (await res.json()) as CreatedSandbox;
@@ -81,12 +87,13 @@ export async function sandboxSession(id: string, secret: string, persona: string
   try {
     res = await fetch(`${apiBase()}/api/v1/demo/sandboxes/${encodeURIComponent(id)}/token`, {
       method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      headers: { ...gatewayHeaders(), Accept: "application/json", "Content-Type": "application/json" },
       body: JSON.stringify({ secret, persona }),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
       cache: "no-store",
     });
-  } catch {
+  } catch (e) {
+    upstreamFailure(e, { method: "POST", path: `/api/v1/demo/sandboxes/${id}/token`, timeoutMs: TOKEN_TIMEOUT_MS, startedAt: now, changes: false });
     return null;
   }
   if (res.status !== 200) {

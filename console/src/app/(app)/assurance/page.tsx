@@ -8,9 +8,10 @@ import { ASSERTED_MEANING, ReviewStateBadge, VerdictBadge, fileToBase64 } from "
 import { api } from "@/lib/api";
 import { useApi, useMutation } from "@/lib/hooks";
 import { fmtDateTime } from "@/lib/format";
+import { AssessmentViewer, EvidenceViewer } from "@/components/evidence-viewer";
 
 type RunSummary = { runId: string; versionId: string; status: string; verdict?: string; startedAt: string; reviewState: string; registryVersion: string };
-type Version = { controlFamily?: string; versionId: string; sourceRef: string; controlRef: string; versionNo: number; asOf: string; conclusion: string; claimCount: number; accountCount: number; submittedAt: string; assuranceStatus: string };
+type Version = { controlFamily?: string; declaredCount: number; versionId: string; sourceRef: string; controlRef: string; versionNo: number; asOf: string; conclusion: string; claimCount: number; accountCount: number; submittedAt: string; assuranceStatus: string };
 type Issue = { row?: number; code: string; detail: string; blocking: boolean };
 type Snapshot = { snapshotId: string; kind: string; sourceSystem: string; asOf: string; rowsTotal: number; rowsAccepted: number; rowsRejected: number; blockingIssues: number; usableForAssurance: boolean; ingestedAt: string; issues: Issue[] };
 type Evidence = { evidenceId: string; logicalRef: string; version: number; purpose: string; sizeBytes: number; sha256: string; sensitivity: string; retainUntil: string; legalHold: boolean; state: string; lastIntegrity?: string };
@@ -20,6 +21,8 @@ type DialogId = "evidence" | "population" | "assessment" | "run" | null;
 
 export default function AssurancePage() {
   const [tab, setTab] = useState<TabId>("runs");
+  const [viewEvidence, setViewEvidence] = useState<string | null>(null);
+  const [viewAssessment, setViewAssessment] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogId>(null);
   const runs = useApi<RunSummary[]>("/assurance/runs?limit=100");
   const versions = useApi<Version[]>("/assurance/assessments?limit=100");
@@ -107,8 +110,9 @@ export default function AssurancePage() {
                     <th className={th}>Version</th>
                     <th className={th}>Status</th>
                     <th className={th}>Producer’s conclusion</th>
-                    <th className={th}>Claims</th>
+                    <th className={th}>Claims and scope</th>
                     <th className={th}>As of</th>
+                    <th className={th}><span className="sr-only">Open</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -120,8 +124,16 @@ export default function AssurancePage() {
                         <Badge tone="amber" title={v.assuranceStatus} testId="asserted-badge">Asserted · not verified</Badge>
                       </td>
                       <td className={td}>{v.conclusion.toLowerCase()}</td>
-                      <td className={td}>{v.claimCount} claims, {v.accountCount} accounts</td>
+                      <td className={td} data-testid="claims-and-scope">
+                        {v.claimCount} claims
+                        <span className="block text-xs text-slate-600">
+                          {v.controlFamily === "USER_ACCESS_RECERTIFICATION"
+                            ? `${v.declaredCount} accounts declared in scope`
+                            : `${v.accountCount} privileged account${v.accountCount === 1 ? "" : "s"} reviewed`}
+                        </span>
+                      </td>
                       <td className={`${td} whitespace-nowrap text-slate-600`}>{fmtDateTime(v.asOf)}</td>
+                      <td className={td}><Button small onClick={() => setViewAssessment(v.versionId)} data-testid={`view-assessment-${v.sourceRef}`} aria-label={`View the claims of ${v.sourceRef}`}>View claims</Button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -176,6 +188,7 @@ export default function AssurancePage() {
                     <th className={th}>SHA-256</th>
                     <th className={th}>State</th>
                     <th className={th}>Retained until</th>
+                    <th className={th}><span className="sr-only">Open</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -189,6 +202,11 @@ export default function AssurancePage() {
                         {e.legalHold && <Badge tone="amber">Legal hold</Badge>}
                       </td>
                       <td className={`${td} whitespace-nowrap text-slate-600`}>{fmtDateTime(e.retainUntil)}</td>
+                      <td className={td}>
+                        {e.state !== "DELETED" && (
+                          <Button small onClick={() => setViewEvidence(e.evidenceId)} data-testid={`view-evidence-${e.logicalRef}-v${e.version}`} aria-label={`View content of ${e.logicalRef} version ${e.version}`}>View content</Button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -198,6 +216,8 @@ export default function AssurancePage() {
         )}
       </Card>
       <p className="mt-4 text-xs text-slate-500">{ASSERTED_MEANING}</p>
+      <EvidenceViewer evidenceId={viewEvidence} onClose={() => setViewEvidence(null)} />
+      <AssessmentViewer versionId={viewAssessment} onClose={() => setViewAssessment(null)} onOpenEvidence={(id) => { setViewAssessment(null); setViewEvidence(id); }} />
 
       <EvidenceDialog open={dialog === "evidence"} onClose={() => setDialog(null)} onDone={refresh} />
       <PopulationDialog open={dialog === "population"} onClose={() => setDialog(null)} onDone={refresh} />

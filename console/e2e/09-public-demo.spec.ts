@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// Background work (signing, read-back) is polled; on a slow host the same E2E_TIMEOUT_SCALE as playwright.config applies.
+const SCALE = Math.max(1, Number(process.env.E2E_TIMEOUT_SCALE ?? "1") || 1);
+
 /**
  * The self-service demonstration, as a reviewer meets it: the product introduction, the demo
  * explanation, a sandbox of their own, the guided tour, switching between predefined people (whose
@@ -25,7 +28,7 @@ test.describe.serial("the public demonstration", () => {
 
   test("starting the demo gives a sandbox of one's own, labelled DEMO, with the guided tour open", async ({ page }) => {
     await page.context().clearCookies();
-    await page.goto("/demo");
+    await page.goto("/demo", { waitUntil: "networkidle" }); // wait for hydration: an earlier click does nothing
     await page.getByTestId("start-demo").click();
     await expect(page).toHaveURL(/\/dashboard\?tour=1/, { timeout: 120_000 });
     await expect(page.getByTestId("demo-badge")).toHaveText("DEMO");
@@ -36,6 +39,8 @@ test.describe.serial("the public demonstration", () => {
     await page.getByTestId("nav-investigations").click();
     await expect(page.getByText("Leaver Alex Rivera still has an enabled privileged account").first()).toBeVisible();
     // The guided steps link to the real records.
+    // The link target is resolved asynchronously from the sandbox; click only once it points at the real finding.
+    await expect(page.getByTestId("tour-go-evidence")).toHaveAttribute("href", /\/findings\/[0-9a-f-]{36}/);
     await page.getByTestId("tour-go-evidence").click();
     await expect(page).toHaveURL(/\/findings\/[0-9a-f-]{36}$/);
     await expect(page.getByTestId("finding-investigation")).toBeVisible();
@@ -43,7 +48,7 @@ test.describe.serial("the public demonstration", () => {
 
   test("switching person keeps that person's permissions only, enforced by the server", async ({ page }) => {
     await page.context().clearCookies();
-    await page.goto("/demo");
+    await page.goto("/demo", { waitUntil: "networkidle" }); // wait for hydration: an earlier click does nothing
     await page.getByTestId("start-demo").click();
     await expect(page.getByTestId("demo-badge")).toBeVisible({ timeout: 120_000 });
     await page.getByTestId("persona-switch").selectOption("auditor");
@@ -63,7 +68,7 @@ test.describe.serial("the public demonstration", () => {
 
   test("a visitor cannot use another sandbox or a person that does not exist", async ({ page, request }) => {
     await page.context().clearCookies();
-    await page.goto("/demo");
+    await page.goto("/demo", { waitUntil: "networkidle" }); // wait for hydration: an earlier click does nothing
     await page.getByTestId("start-demo").click();
     await expect(page.getByTestId("demo-badge")).toBeVisible({ timeout: 120_000 });
     const res = await page.request.post("/api/demo/persona", {
@@ -78,11 +83,14 @@ test.describe.serial("the public demonstration", () => {
 
   test("starting again gives a fresh copy and exiting returns to the introduction", async ({ page }) => {
     await page.context().clearCookies();
-    await page.goto("/demo");
+    await page.goto("/demo", { waitUntil: "networkidle" }); // wait for hydration: an earlier click does nothing
     await page.getByTestId("start-demo").click();
     await expect(page.getByTestId("demo-badge")).toBeVisible({ timeout: 120_000 });
     await page.getByTestId("demo-restart").click();
     await page.getByTestId("confirm-action").click();
+    // The confirmation stays open (busy) until the fresh copy exists; the URL alone does not show
+    // that, because the first copy was already on the same address.
+    await expect(page.getByTestId("confirm-action")).toBeHidden({ timeout: 120_000 });
     await expect(page).toHaveURL(/\/dashboard\?tour=1/, { timeout: 120_000 });
     await expect(page.getByTestId("demo-badge")).toBeVisible();
     await page.getByTestId("demo-exit").click();
@@ -94,7 +102,7 @@ test.describe.serial("the public demonstration", () => {
   test("the guided path works in a sandbox: approve, a false claim fails verification, the real fix verifies, closure", async ({ page }) => {
     test.setTimeout(240_000);
     await page.context().clearCookies();
-    await page.goto("/demo");
+    await page.goto("/demo", { waitUntil: "networkidle" }); // wait for hydration: an earlier click does nothing
     await page.getByTestId("start-demo").click();
     await expect(page.getByTestId("demo-badge")).toBeVisible({ timeout: 120_000 });
     const asPerson = async (key: string, name: string) => {
@@ -123,7 +131,7 @@ test.describe.serial("the public demonstration", () => {
       await page.reload();
       await page.getByTestId("tab-verification").click();
       await expect(page.getByTestId("requirement-latest")).toHaveText("Failed", { timeout: 2_000 });
-    }).toPass({ timeout: 60_000 });
+    }).toPass({ timeout: 60_000 * SCALE });
     const investigationUrl = page.url().split("?")[0];
 
     // The real fix at the synthetic identity provider, then a second claim: verified.
@@ -137,7 +145,7 @@ test.describe.serial("the public demonstration", () => {
     await expect(async () => {
       await page.reload();
       await expect(page.getByTestId("investigation-state")).toHaveText("Verified", { timeout: 2_000 });
-    }).toPass({ timeout: 60_000 });
+    }).toPass({ timeout: 60_000 * SCALE });
 
     // The analyst closes it.
     await asPerson("analyst", "Priya Raman");

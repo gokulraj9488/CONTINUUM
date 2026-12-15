@@ -18,6 +18,7 @@ export const CAPABILITY_LABEL: Record<Capability, string> = {
   SIMILAR_CASES: "Similar earlier cases",
   SCOPE_SUGGESTION: "Scope suggestions",
   DRAFT_NARRATIVE: "Draft closing narrative",
+  DRAFT_ACTIONS: "Draft action descriptions",
   ASSURANCE_EXPLANATION: "Explanation of an assurance result",
 };
 
@@ -128,7 +129,7 @@ function FactCitation({ alias, r }: { alias: string; r: ResolvedAlias }) {
               {label(fact.data.fact.basis)} · {fact.data.fact.sourceSystemKey ?? "no source"} · valid from {fmtDateTime(fact.data.fact.validFrom)}
             </span>
           ) : (
-            <span className="mt-1 block text-slate-400">…</span>
+            <span className="mt-1 block text-slate-500">…</span>
           )}
         </span>
       )}
@@ -138,7 +139,7 @@ function FactCitation({ alias, r }: { alias: string; r: ResolvedAlias }) {
 
 export function Citation({ alias, resolved }: { alias: string; resolved: Record<string, ResolvedAlias> }) {
   const r = resolved[alias];
-  if (!r) return <span className="font-mono text-[11px] text-slate-400">{alias}</span>;
+  if (!r) return <span className="font-mono text-[11px] text-slate-500">{alias}</span>;
   switch (r.type) {
     case "FACT":
       return <FactCitation alias={alias} r={r} />;
@@ -194,7 +195,7 @@ export function StatementRow({ s, resolved, compact }: { s: Statement; resolved:
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={hypothesis ? "amber" : "indigo"}>{hypothesis ? "Hypothesis" : "Claim"}</Badge>
         {!compact && <span className="text-xs text-slate-500">{label(s.topic)}</span>}
-        <span className="ml-auto font-mono text-[11px] text-slate-400">{s.id}</span>
+        <span className="ml-auto font-mono text-[11px] text-slate-500">{s.id}</span>
       </div>
       <p className="mt-1 text-slate-800">{s.text}</p>
       {s.citations.length > 0 ? (

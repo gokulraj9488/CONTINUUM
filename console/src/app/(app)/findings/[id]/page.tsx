@@ -70,7 +70,7 @@ export default function FindingPage() {
                 · recurrence of an earlier finding
               </Link>
             ) : null}
-            <span className="text-xs text-slate-400">Severity and assessment come from the rule, never from AI.</span>
+            <span className="text-xs text-slate-500">Severity and assessment come from the rule, never from AI.</span>
           </div>
         </div>
         {inv ? (

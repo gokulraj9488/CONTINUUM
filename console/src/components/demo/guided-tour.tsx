@@ -133,7 +133,7 @@ const STEPS: Step[] = [
     title: "The problem comes back",
     as: "iam",
     href: () => "/harness",
-    what: "In the demo identity provider, enable arivera again. CONTINUUM detects the recurrence: a new finding linked to the earlier one, and the earlier conclusion is flagged on the Outdated page.",
+    what: "In the demo identity provider, enable arivera again. CONTINUUM detects the recurrence: a new finding linked to the earlier one, the earlier conclusion is flagged on the Outdated page, and the investigation closed as “resolved, verified” is reopened by rule, keeping its closure in the record.",
     why: "Resolved is not forever. CONTINUUM keeps watching.",
   },
   {
@@ -165,7 +165,7 @@ const STEPS: Step[] = [
     title: "A person decides, and the decision is signed",
     as: "approver",
     href: () => "/assurance",
-    what: "As Hannah Brooks, open the run and record Reject (or Qualify) with a reason. The decision is separate from the verdict, attributed to you, and cryptographically signed; the person who ran the test cannot decide it.",
+    what: "As Hannah Brooks, open the run and record Reject (or Qualify) with a reason. The decision is separate from the verdict, attributed to you, and cryptographically signed; the person who submitted the assessment cannot review it.",
     why: "The machine verdict and the human decision are kept apart and both preserved.",
   },
   {
@@ -189,7 +189,7 @@ const STEPS: Step[] = [
     title: "Tests AR-01 to AR-07 judge the recertification",
     as: "analyst",
     href: (ids) => (ids.uarRun ? `/assurance/runs/${ids.uarRun}` : "/assurance"),
-    what: "Open the recertification run. Seven deterministic tests ran over the HR, identity and decision data: a leaver was certified (AR-06), a revocation was never carried out (AR-04), a reviewer reviewed their own access (AR-05) and an account was never reviewed (AR-03). The verdict is “Not supported”.",
+    what: "Open the recertification run. Seven deterministic tests ran over the HR, identity and decision data: an account was never reviewed (AR-03), a revocation was never carried out (AR-04), a reviewer reviewed their own access (AR-05) and a leaver who had already left before the decision, Morgan Ellis, was certified (AR-06). The verdict is “Not supported”. (Alex Rivera left after the decisions, so certifying Alex was correct when made; the privileged access review finds the live account instead.)",
     why: "Same engine, same rules as the privileged access review: a verdict from evidence, never from the report's own conclusion.",
   },
   {
@@ -233,11 +233,19 @@ const STEPS: Step[] = [
     why: "Stale is not wrong and not a verdict: it says the result may no longer reflect the data that exists now.",
   },
   {
-    id: "reassess",
-    title: "A person starts the reassessment",
+    id: "identity-change",
+    title: "The administrator fixes it: a revised identity export",
     as: "analyst",
-    href: (ids) => (ids.uarRun ? `/assurance/runs/${ids.uarRun}` : "/assurance"),
-    what: "Enter a reason and press Start reassessment. A new run is created on the latest data. Back on the original run the Reassessments table records who started it, why, and what differs. The original run, its verdict and the approver's signed decision are untouched.",
+    href: () => "/harness",
+    what: "On the demonstration page press “Publish revised identity export”. The synthetic identity provider now reports arivera as disabled. It is stored as a new version of the identity evidence (open Assurance, Evidence tab: version 2 beside version 1); the original export and every earlier run stay exactly as they were.",
+    why: "Evidence is never overwritten. A revised export is a new, separately hashed version, so the old conclusion can still be reproduced and the new one can be tested.",
+  },
+  {
+    id: "reassess",
+    title: "A person starts the reassessment, and the result changes",
+    as: "analyst",
+    href: (ids) => (ids.parRun ? `/assurance/runs/${ids.parRun}` : "/assurance"),
+    what: "On the privileged access review run enter a reason and press Start reassessment. A new run tests the latest evidence with the same deterministic tests: the critical finding about arivera is removed (PA-03 now passes). A lesser finding appears (PA-05): the AI review still declares one privileged account, and the revised data has none enabled. The verdict stays “Not supported”: the earlier claims were made about the earlier data. Back on the original run, the comparison shows both verdicts, the finding removed and the finding added, the evidence versions used (identity v1 to v2) and the tests whose result changed. The original run, its verdict and the approver's signed decision are untouched.",
     why: "Nothing happens by itself, and history is never overwritten: you can always see what was concluded, when, and what changed since.",
   },
   {
@@ -316,7 +324,7 @@ export function GuidedTour({ open, onClose }: { open: boolean; onClose: () => vo
     <aside
       data-testid="guided-tour"
       aria-label="Guided tour"
-      className="fixed inset-x-0 bottom-0 z-30 max-h-[45vh] overflow-y-auto border-t border-slate-200 bg-white shadow-2xl md:left-60 2xl:inset-x-auto 2xl:top-0 2xl:right-0 2xl:bottom-0 2xl:max-h-none 2xl:w-[24rem] 2xl:border-t-0 2xl:border-l"
+      className="fixed inset-x-0 bottom-0 z-30 max-h-[36vh] overflow-y-auto border-t border-slate-200 bg-white shadow-2xl md:left-60 lg:inset-x-auto lg:top-0 lg:right-0 lg:bottom-0 lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l"
     >
       <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4">
         <div>
@@ -327,7 +335,7 @@ export function GuidedTour({ open, onClose }: { open: boolean; onClose: () => vo
         </div>
         <button
           type="button"
-          aria-label="Close the guided tour"
+          aria-label="Hide the guided tour (reopen it from the demonstration bar)" title="Hide the tour. Reopen it from the demonstration bar."
           onClick={onClose}
           className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none"
         >

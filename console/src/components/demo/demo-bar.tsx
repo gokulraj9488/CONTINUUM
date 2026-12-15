@@ -22,6 +22,8 @@ export function DemoBar({ tourOpen, onToggleTour }: { tourOpen: boolean; onToggl
   if (!sb) return null;
 
   async function switchTo(key: string) {
+    // Choosing the person already acting changes nothing; do not reload the page for it.
+    if (key === sb?.persona) return;
     setSwitching(true);
     setError(null);
     const res = await fetch("/api/demo/persona", {
@@ -62,7 +64,7 @@ export function DemoBar({ tourOpen, onToggleTour }: { tourOpen: boolean; onToggl
   return (
     <div data-testid="demo-bar" className="border-b border-amber-300 bg-amber-50 text-amber-950">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-sm sm:px-6">
-        <span className="rounded-md bg-amber-500 px-2 py-0.5 text-xs font-bold tracking-wider text-white" data-testid="demo-badge">
+        <span className="rounded-md bg-amber-500 px-2 py-0.5 text-xs font-bold tracking-wider text-slate-900" data-testid="demo-badge">
           DEMO
         </span>
         <span className="min-w-0">

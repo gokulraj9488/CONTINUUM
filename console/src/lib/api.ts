@@ -1,12 +1,19 @@
 import type { ApiProblem } from "@/lib/types";
 
+/** For an answer without a description. 502 to 504 come from a proxy in between: the outcome is not known. */
+function fallback(status: number): string {
+  return status >= 502 && status <= 504
+    ? `CONTINUUM did not answer (${status}). It may be busy. Check whether your change was made before you try again.`
+    : `Request failed (${status})`;
+}
+
 /** A refusal or failure from the backend (or from the console's own proxy), exactly as reported. */
 export class ApiError extends Error {
   readonly status: number;
   readonly problem: ApiProblem;
 
   constructor(status: number, problem: ApiProblem) {
-    super(problem.detail ?? problem.title ?? `Request failed (${status})`);
+    super(problem.detail ?? problem.title ?? fallback(status));
     this.status = status;
     this.problem = problem;
   }

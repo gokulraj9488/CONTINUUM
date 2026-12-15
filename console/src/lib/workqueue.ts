@@ -50,6 +50,22 @@ export function uninvestigated(findings: FindingSummary[], details: Investigatio
   return findings.filter((f) => !taken.has(f.findingId));
 }
 
+/** FR-A-04: investigations closed with an outcome other than a verified resolution. */
+export function unverifiedClosures(details: Investigation[]): Investigation[] {
+  return details.filter((d) => d.state === "CLOSED" && !!d.outcome && d.outcome !== "RESOLVED_VERIFIED");
+}
+
+/**
+ * FR-A-04, the SLA measure: actions in open investigations whose due date has passed at {@code now}
+ * and that are neither verified nor withdrawn.
+ */
+export function overdueActions(details: Investigation[], now: number): Investigation["actions"] {
+  return details
+    .filter((d) => d.state !== "CLOSED")
+    .flatMap((d) => d.actions)
+    .filter((a) => !!a.dueAt && new Date(a.dueAt).getTime() < now && !["VERIFIED", "WITHDRAWN"].includes(a.state));
+}
+
 export async function loadWork(signal?: AbortSignal): Promise<Work> {
   const summaries = await api<Summary[]>("/investigations?limit=200", { signal });
   const details = await Promise.all(summaries.map((s) => api<Investigation>(`/investigations/${s.investigationId}`, { signal })));

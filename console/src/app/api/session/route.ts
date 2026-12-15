@@ -4,15 +4,21 @@ import {
   accessCodeMatches,
   accessCodeRequired,
   apiBase,
+  gatewayHeaders,
   sessionSecret,
   encodeCookie,
   loadPersonaFile,
   demoEnabled,
   resolveSession,
   type FilePersona,
+  type ResolvedSession,
 } from "@/lib/server/session";
+import { IdentityError, identityProblem } from "@/lib/server/identity";
+import { failureBody, upstreamFailure } from "@/lib/server/upstream";
 
 export const dynamic = "force-dynamic";
+
+const PROBE_TIMEOUT_MS = 10_000;
 
 function problem(status: number, code: string, detail: string) {
   return NextResponse.json({ status, code, title: code, detail }, { status });
@@ -24,7 +30,13 @@ function publicPersonas(): Omit<FilePersona, "token">[] {
 }
 
 export async function GET(request: NextRequest) {
-  const s = await resolveSession(request.cookies.get(COOKIE)?.value);
+  let s: ResolvedSession | null;
+  try {
+    s = await resolveSession(request.cookies.get(COOKIE)?.value);
+  } catch (e) {
+    if (e instanceof IdentityError) return identityProblem(e);
+    throw e;
+  }
   if (!s) {
     return NextResponse.json({ authenticated: false, demo: demoEnabled(), accessCodeRequired: accessCodeRequired(), personas: publicPersonas() });
   }
@@ -52,16 +64,18 @@ export async function POST(request: NextRequest) {
     cookie = encodeCookie({ p: body.persona });
   } else if (body.token && body.token.split(".").length === 3) {
     // The token is checked against the backend before it is accepted.
+    const startedAt = Date.now();
     try {
       const probe = await fetch(`${apiBase()}/api/v1/investigations?limit=1`, {
-        headers: { Authorization: `Bearer ${body.token}` },
-        signal: AbortSignal.timeout(10_000),
+        headers: { ...gatewayHeaders(), Authorization: `Bearer ${body.token}` },
+        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
       });
       if (probe.status === 401) {
         return problem(401, "TOKEN_REJECTED", "The backend did not accept this token");
       }
-    } catch {
-      return problem(502, "BACKEND_UNAVAILABLE", "The CONTINUUM API cannot be reached");
+    } catch (e) {
+      const f = upstreamFailure(e, { method: "GET", path: "/api/v1/investigations", timeoutMs: PROBE_TIMEOUT_MS, startedAt });
+      return NextResponse.json(failureBody(f), { status: f.status });
     }
     cookie = encodeCookie({ t: body.token });
   } else {

@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { COOKIE, apiBase, harnessBase, resolveSession } from "@/lib/server/session";
+import { COOKIE, apiBase, gatewayHeaders, harnessBase, resolveSession, type ResolvedSession } from "@/lib/server/session";
+import { IdentityError, identityProblem } from "@/lib/server/identity";
+import { failureBody, upstreamFailure } from "@/lib/server/upstream";
 
 export const dynamic = "force-dynamic";
+
+const TIMEOUT_MS = 10_000;
+const HARNESS = { name: "The demonstration harness", prefix: "HARNESS" };
 
 function problem(status: number, code: string, detail: string) {
   return NextResponse.json({ status, code, title: code, detail }, { status });
@@ -21,7 +26,13 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
   const { path } = await ctx.params;
   const rel = path.join("/");
   const method = request.method.toUpperCase();
-  const session = await resolveSession(request.cookies.get(COOKIE)?.value);
+  let session: ResolvedSession | null;
+  try {
+    session = await resolveSession(request.cookies.get(COOKIE)?.value);
+  } catch (e) {
+    if (e instanceof IdentityError) return identityProblem(e);
+    throw e;
+  }
   const sandbox = !!session?.info.sandbox;
   const base = sandbox ? `${apiBase()}/api/v1/demo` : harnessBase();
   if (!session || !session.info.harness || !base) {
@@ -31,26 +42,28 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
   const disabling = method === "POST" && /^idp\/accounts\/[a-z0-9-]+\/(disable|enable)$/.test(rel);
   // The guided tour's controlled organisational change: only in a self-service sandbox, where the
   // backend publishes a revised synthetic HR export as the signed-in person.
-  const orgChange = sandbox && method === "POST" && rel === "org-change";
+  const orgChange = sandbox && method === "POST" && (rel === "org-change" || rel === "identity-change");
   if (!listing && !disabling && !orgChange) {
     return problem(404, "HARNESS_PATH_NOT_ALLOWED", "Not available");
   }
   if ((disabling || orgChange) && request.headers.get("x-continuum-console") !== "1") {
     return problem(403, "CSRF_HEADER_MISSING", "Missing console header");
   }
+  const startedAt = Date.now();
   try {
     const r = await fetch(sandbox ? `${base}/${rel}` : `${base}/harness/${rel}`, {
       method,
-      headers: sandbox ? { Authorization: `Bearer ${session.token}`, Accept: "application/json" } : undefined,
-      signal: AbortSignal.timeout(10_000),
+      headers: sandbox ? { ...gatewayHeaders(), Authorization: `Bearer ${session.token}`, Accept: "application/json" } : undefined,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
     });
     return new NextResponse(await r.text(), {
       status: r.status,
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
-  } catch {
-    return problem(502, "HARNESS_UNAVAILABLE", "The demonstration harness cannot be reached");
+  } catch (e) {
+    const f = upstreamFailure(e, { method, path: `/${rel}`, timeoutMs: TIMEOUT_MS, startedAt, service: HARNESS });
+    return NextResponse.json(failureBody(f), { status: f.status });
   }
 }
 

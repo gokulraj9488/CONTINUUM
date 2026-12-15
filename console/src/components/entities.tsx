@@ -66,8 +66,8 @@ export function EntityLabel({ id }: { id: string }) {
       data-testid="entity"
       className="inline-flex items-center gap-1.5"
     >
-      <Icon className="h-3.5 w-3.5 text-slate-400" />
-      {r ? r.label : <span className="text-slate-400">…</span>}
+      <Icon className="h-3.5 w-3.5 text-slate-500" />
+      {r ? r.label : <span className="text-slate-500">…</span>}
     </span>
   );
 }

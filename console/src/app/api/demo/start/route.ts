@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { COOKIE, encodeCookie } from "@/lib/server/session";
+import { COOKIE, accessCodeMatches, accessCodeRequired, encodeCookie } from "@/lib/server/session";
 import { SandboxError, allowStart, createSandbox, publicDemoEnabled } from "@/lib/server/sandbox";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +23,14 @@ export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (origin && new URL(origin).host !== request.headers.get("host")) {
     return problem(403, "CROSS_ORIGIN", "Cross-origin calls are not accepted");
+  }
+  // Where an access code is configured (an invited audience only, such as the Render showcase), a
+  // sandbox is started only for someone who gives it. Checked before the rate limit counts the attempt.
+  if (accessCodeRequired()) {
+    const body = (await request.json().catch(() => ({}))) as { accessCode?: unknown };
+    if (!accessCodeMatches(body.accessCode)) {
+      return problem(403, "ACCESS_CODE_INVALID", "This demonstration needs the access code you were given");
+    }
   }
   const address = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
   if (!allowStart(address)) {

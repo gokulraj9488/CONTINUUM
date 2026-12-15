@@ -5,6 +5,11 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* WCAG AA: the default slate-500 reaches only 4.44:1 on the page background (#f5f7fa); this value gives 5.05:1. */
+@theme {
+  --color-slate-500: #5b6b83;
+}
+
 @theme inline {
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);

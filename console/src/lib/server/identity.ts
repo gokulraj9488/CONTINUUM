@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
-import { apiBase } from "@/lib/server/session";
+import { NextResponse } from "next/server";
+import { apiBase, gatewayHeaders } from "@/lib/server/session";
+import { failureBody, upstreamFailure } from "@/lib/server/upstream";
 
 /**
  * The console's server-side client for CONTINUUM product identity (/api/v1/identity). Every call
@@ -42,15 +44,44 @@ export class IdentityError extends Error {
     readonly status: number,
     readonly code: string,
     detail: string,
+    /** No answer arrived and the change may still have been made. */
+    readonly outcomeUnknown = false,
   ) {
     super(detail);
   }
 }
 
-type Opts = { method?: "GET" | "POST"; session?: string; body?: unknown; address?: string; agent?: string };
+/** The limit for identity calls, which normally take well under a second. */
+export const IDENTITY_TIMEOUT_MS = 20_000;
+
+/**
+ * Creating an organisation sets up a tenant over a database connection of its own, so it may take
+ * longer than any other identity call. The API bounds its own steps below this.
+ */
+export const ORGANISATION_CREATE_TIMEOUT_MS = 90_000;
+
+/** The answer for a failed identity call, in the API's error shape. */
+export function identityProblem(e: IdentityError): NextResponse {
+  return NextResponse.json(
+    failureBody({ status: e.status, code: e.code, detail: e.message, outcomeUnknown: e.outcomeUnknown }),
+    { status: e.status },
+  );
+}
+
+type Opts = {
+  method?: "GET" | "POST";
+  session?: string;
+  body?: unknown;
+  address?: string;
+  agent?: string;
+  timeoutMs?: number;
+  /** False for a POST that changes nothing a person would need to check after a timeout. */
+  changes?: boolean;
+};
 
 export async function identity<T>(path: string, opts: Opts = {}): Promise<T> {
   const headers: Record<string, string> = {
+    ...gatewayHeaders(),
     Accept: "application/json",
     "X-Continuum-Console-Key": process.env.CONSOLE_IDENTITY_KEY ?? "",
   };
@@ -59,19 +90,23 @@ export async function identity<T>(path: string, opts: Opts = {}): Promise<T> {
   if (opts.agent) headers["X-Continuum-Client-Agent"] = opts.agent.slice(0, 300);
   const method = opts.method ?? (opts.body === undefined ? "GET" : "POST");
   if (method === "POST") headers["Content-Type"] = "application/json";
+  const timeoutMs = opts.timeoutMs ?? IDENTITY_TIMEOUT_MS;
+  const startedAt = Date.now();
   let res: Response;
+  let text: string;
   try {
     res = await fetch(`${apiBase()}/api/v1/identity${path}`, {
       method,
       headers,
       body: method === "POST" ? JSON.stringify(opts.body ?? {}) : undefined,
       cache: "no-store",
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
-    throw new IdentityError(502, "BACKEND_UNAVAILABLE", "The CONTINUUM API cannot be reached");
+    text = await res.text();
+  } catch (e) {
+    const f = upstreamFailure(e, { method, path: `/api/v1/identity${path}`, timeoutMs, startedAt, changes: opts.changes });
+    throw new IdentityError(f.status, f.code, f.detail, f.outcomeUnknown);
   }
-  const text = await res.text();
   let json: Record<string, unknown> | undefined;
   try {
     json = text ? (JSON.parse(text) as Record<string, unknown>) : undefined;
@@ -106,6 +141,7 @@ export async function accessToken(session: string, membershipId: string): Promis
   const t = await identity<{ accessToken: string; expiresAt: string }>("/token", {
     session,
     body: { membershipId },
+    changes: false,
   });
   tokens.set(k, { token: t.accessToken, expiresAt: Date.parse(t.expiresAt) });
   if (tokens.size > 5000) {

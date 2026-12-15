@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { EventView, FindingSummary, Investigation, RequirementView } from "@/lib/types";
-import { approvalIdsOf, isPending, openRequirements, uninvestigated, verificationCounts } from "@/lib/workqueue";
+import type { ActionView, EventView, FindingSummary, Investigation, RequirementView } from "@/lib/types";
+import { approvalIdsOf, isPending, openRequirements, overdueActions, uninvestigated, unverifiedClosures, verificationCounts } from "@/lib/workqueue";
 
 const base: Investigation = {
   investigationId: "i1",
@@ -60,5 +60,42 @@ describe("the work the console discovers", () => {
   it("lists the findings no investigation has taken up", () => {
     const f = (id: string) => ({ findingId: id }) as FindingSummary;
     expect(uninvestigated([f("f1"), f("f2")], [base]).map((x) => x.findingId)).toEqual(["f2"]);
+  });
+
+  // FR-A-04: the second row of dashboard tiles.
+  it("counts closures without a verified resolution, and only those", () => {
+    const closed = (outcome: Investigation["outcome"], id: string): Investigation => ({ ...base, investigationId: id, state: "CLOSED", outcome });
+    const got = unverifiedClosures([
+      closed("RESOLVED_VERIFIED", "a"),
+      closed("RISK_ACCEPTED", "b"),
+      closed("FALSE_POSITIVE", "c"),
+      closed("DUPLICATE", "d"),
+      { ...base, investigationId: "e" },
+    ]);
+    expect(got.map((d) => d.investigationId)).toEqual(["b", "c", "d"]);
+  });
+
+  it("counts actions past their due date in open investigations that are not verified or withdrawn", () => {
+    const now = Date.parse("2026-06-01T00:00:00Z");
+    const act = (id: string, dueAt: string | undefined, state: ActionView["state"]): ActionView =>
+      ({ actionId: id, description: "d", assigneeId: "a", dueAt, impactClass: "LOW", state, requestedBy: "r", claimIds: [] }) as ActionView;
+    const got = overdueActions(
+      [
+        {
+          ...base,
+          actions: [
+            act("late", "2026-05-01T00:00:00Z", "IN_PROGRESS"),
+            act("future", "2026-07-01T00:00:00Z", "IN_PROGRESS"),
+            act("no-date", undefined, "REQUESTED"),
+            act("verified", "2026-05-01T00:00:00Z", "VERIFIED"),
+            act("withdrawn", "2026-05-01T00:00:00Z", "WITHDRAWN"),
+            act("claimed", "2026-05-01T00:00:00Z", "COMPLETED_CLAIMED"),
+          ],
+        },
+        { ...base, investigationId: "closed", state: "CLOSED", actions: [act("closed-late", "2026-05-01T00:00:00Z", "IN_PROGRESS")] },
+      ],
+      now,
+    );
+    expect(got.map((a) => a.actionId)).toEqual(["late", "claimed"]);
   });
 });

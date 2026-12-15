@@ -3,22 +3,28 @@
    A full page load on purpose after every sign-in step: the session cookie changed, so the server must
    render the next page with the new session, and no client state of the previous one may survive. */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { Building2, KeyRound, LogIn, ShieldCheck, Smartphone } from "lucide-react";
 import { ApiError } from "@/lib/api";
+import { OUTCOME_UNKNOWN, createOrganisation } from "@/lib/organisation-create";
 import { Button, Card, Field, FormError, Input } from "@/components/ui";
 import type { ProductMembership } from "@/lib/types";
 
 /** Calls the console's own sign-in routes (never the API directly). */
 export async function auth<T>(path: string, body?: unknown, method: "GET" | "POST" = "POST"): Promise<T> {
-  const res = await fetch(`/api/auth/${path}`, {
-    method,
-    headers: method === "POST" ? { "Content-Type": "application/json", "X-Continuum-Console": "1" } : undefined,
-    body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`/api/auth/${path}`, {
+      method,
+      headers: method === "POST" ? { "Content-Type": "application/json", "X-Continuum-Console": "1" } : undefined,
+      body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, { code: "NETWORK_ERROR", detail: "The console could not be reached. Check your connection and try again." });
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, json);
   return json as T;
@@ -87,6 +93,23 @@ function useSubmit() {
   return { busy, error, run };
 }
 
+const noSubscription = () => () => undefined;
+
+/**
+ * A form that stays disabled until the page's scripts are running. Before that, the browser would submit it
+ * natively: the page reloads, the typed values are lost, nothing reaches the server and no error is shown.
+ */
+export function AuthForm({ onSubmit, className, children }: { onSubmit: (e: FormEvent) => void; className?: string; children: ReactNode }) {
+  const ready = useSyncExternalStore(noSubscription, () => true, () => false);
+  return (
+    <form onSubmit={onSubmit}>
+      <fieldset disabled={!ready} className={`min-w-0 ${className ?? ""}`}>
+        {children}
+      </fieldset>
+    </form>
+  );
+}
+
 // ------------------------------------------------------------------------------------- sign in
 
 export function ProductLogin({ ssoError, selfSignup }: { ssoError?: string; selfSignup: boolean }) {
@@ -108,7 +131,7 @@ export function ProductLogin({ ssoError, selfSignup }: { ssoError?: string; self
     <Frame title="Sign in" subtitle="Your CONTINUUM workspace" testId="product-login">
       {ssoError && <Problem error={new ApiError(401, { code: ssoError })} />}
       <Problem error={error} />
-      <form onSubmit={submit} className="space-y-4">
+      <AuthForm onSubmit={submit} className="space-y-4">
         <Field label="E-mail address" htmlFor="email" required>
           <Input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} data-testid="login-email" />
         </Field>
@@ -118,7 +141,7 @@ export function ProductLogin({ ssoError, selfSignup }: { ssoError?: string; self
         <Button variant="primary" busy={busy} className="w-full justify-center" data-testid="login-submit">
           <LogIn className="h-4 w-4" /> Sign in
         </Button>
-      </form>
+      </AuthForm>
       {providers.length > 0 && (
         <div className="mt-6 space-y-2 border-t border-slate-100 pt-6">
           {providers.map((p) => (
@@ -200,14 +223,14 @@ export function MfaStep({ stage }: { stage: "mfa" | "enrol" }) {
           </a>
         </div>
       )}
-      <form onSubmit={submit} className="space-y-4">
+      <AuthForm onSubmit={submit} className="space-y-4">
         <Field label="Code" htmlFor="code" required>
           <Input id="code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} data-testid="mfa-code" />
         </Field>
         <Button variant="primary" busy={busy} className="w-full justify-center" data-testid="mfa-submit">
           {stage === "enrol" ? "Confirm and continue" : "Verify"}
         </Button>
-      </form>
+      </AuthForm>
       <SignOutLink />
     </Frame>
   );
@@ -233,6 +256,8 @@ export function OrganisationSelect({ memberships, platformAdmin, name }: { membe
   const { busy, error, run } = useSubmit();
   const [orgName, setOrgName] = useState("");
   const [slug, setSlug] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [unresolved, setUnresolved] = useState<string | null>(null);
   const active = memberships.filter((m) => m.status === "ACTIVE");
   return (
     <Frame title={`Welcome, ${name}`} subtitle={active.length ? "Choose the organisation to work in." : "You are not a member of an organisation yet."} testId="organisation-select">
@@ -252,24 +277,34 @@ export function OrganisationSelect({ memberships, platformAdmin, name }: { membe
               className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-4 py-3 text-left hover:border-indigo-300 hover:bg-indigo-50/40 disabled:opacity-50"
             >
               <span className="flex items-center gap-3">
-                <Building2 className="h-4 w-4 text-slate-400" />
+                <Building2 className="h-4 w-4 text-slate-500" />
                 <span>
                   <span className="block text-sm font-medium text-slate-900">{m.organisationName}</span>
                   <span className="block text-xs text-slate-500">{m.productRole.replaceAll("_", " ").toLowerCase()}</span>
                 </span>
               </span>
-              {m.status !== "ACTIVE" && <span className="text-xs text-amber-700">{m.status.toLowerCase()}</span>}
+              {m.status !== "ACTIVE" && <span className="text-xs text-amber-800">{m.status.toLowerCase()}</span>}
             </button>
           </li>
         ))}
       </ul>
       {platformAdmin && (
-        <form
+        <AuthForm
           className="mt-6 space-y-3 border-t border-slate-100 pt-6"
           onSubmit={(e) => {
             e.preventDefault();
             run(async () => {
-              await auth("organisations", { name: orgName, slug });
+              try {
+                await createOrganisation(
+                  { name: orgName, slug },
+                  { call: auth, unresolved: unresolved === slug, onChecking: () => setChecking(true) },
+                );
+              } catch (err) {
+                if (err instanceof ApiError && err.code === OUTCOME_UNKNOWN) setUnresolved(slug);
+                throw err;
+              } finally {
+                setChecking(false);
+              }
               window.location.assign("/dashboard");
             });
           }}
@@ -281,10 +316,15 @@ export function OrganisationSelect({ memberships, platformAdmin, name }: { membe
           <Field label="Identifier" htmlFor="org-slug" hint="Lower-case letters, digits and hyphens" required>
             <Input id="org-slug" required pattern="[a-z0-9][a-z0-9-]{1,62}" value={slug} onChange={(e) => setSlug(e.target.value)} data-testid="org-slug" />
           </Field>
+          {checking && (
+            <p role="status" className="text-sm text-slate-600" data-testid="org-checking">
+              This is taking longer than usual. Checking whether the organisation was created; please keep this page open.
+            </p>
+          )}
           <Button variant="primary" busy={busy} data-testid="org-create">
             Create
           </Button>
-        </form>
+        </AuthForm>
       )}
       <SignOutLink />
     </Frame>
@@ -340,7 +380,7 @@ export function InvitationAccept({ token, signedIn }: { token: string; signedIn:
           </p>
         )
       ) : (
-        <form
+        <AuthForm
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -359,7 +399,7 @@ export function InvitationAccept({ token, signedIn }: { token: string; signedIn:
           <Button variant="primary" busy={busy} className="w-full justify-center" data-testid="invitation-register">
             Create my account and join
           </Button>
-        </form>
+        </AuthForm>
       )}
     </Frame>
   );
@@ -379,7 +419,7 @@ export function ForgotPassword() {
           If the address has an account, a link is on its way. If your organisation has no e-mail configured, ask your administrator to reset your access.
         </p>
       ) : (
-        <form
+        <AuthForm
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -395,7 +435,7 @@ export function ForgotPassword() {
           <Button variant="primary" busy={busy}>
             Send the link
           </Button>
-        </form>
+        </AuthForm>
       )}
       <Link href="/login" className="mt-6 block text-sm text-indigo-700 hover:underline">
         Back to sign-in
@@ -416,7 +456,7 @@ export function ResetPassword({ token }: { token: string }) {
           Your password is changed. Sign in.
         </Link>
       ) : (
-        <form
+        <AuthForm
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -432,7 +472,7 @@ export function ResetPassword({ token }: { token: string }) {
           <Button variant="primary" busy={busy}>
             Set the password
           </Button>
-        </form>
+        </AuthForm>
       )}
     </Frame>
   );
@@ -448,7 +488,7 @@ export function Register() {
       {sent ? (
         <p className="text-sm text-slate-700">Check your e-mail and open the confirmation link.</p>
       ) : (
-        <form
+        <AuthForm
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -470,7 +510,7 @@ export function Register() {
           <Button variant="primary" busy={busy}>
             Create the account
           </Button>
-        </form>
+        </AuthForm>
       )}
     </Frame>
   );

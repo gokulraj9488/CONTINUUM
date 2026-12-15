@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAllowed } from "@/lib/proxy-policy";
-import { COOKIE, apiBase, resolveSession } from "@/lib/server/session";
+import { COOKIE, apiBase, gatewayHeaders, resolveSession, type ResolvedSession } from "@/lib/server/session";
+import { IdentityError, identityProblem } from "@/lib/server/identity";
+import { failureBody, upstreamFailure } from "@/lib/server/upstream";
 
 export const dynamic = "force-dynamic";
+
+const TIMEOUT_MS = 30_000;
 
 function problem(status: number, code: string, detail: string) {
   return NextResponse.json({ status, code, title: code, detail }, { status });
@@ -32,7 +36,14 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
       return problem(403, "CROSS_ORIGIN", "Cross-origin calls are not accepted");
     }
   }
-  const session = await resolveSession(request.cookies.get(COOKIE)?.value);
+  let session: ResolvedSession | null;
+  try {
+    session = await resolveSession(request.cookies.get(COOKIE)?.value);
+  } catch (e) {
+    // The session could not be checked; that is not the same as being signed out.
+    if (e instanceof IdentityError) return identityProblem(e);
+    throw e;
+  }
   if (!session || !session.token) {
     return problem(401, "NOT_SIGNED_IN", "Sign in to continue");
   }
@@ -41,14 +52,16 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
   const init: RequestInit = {
     method,
     headers: {
+      ...gatewayHeaders(),
       Authorization: `Bearer ${session.token}`,
       Accept: "application/json",
       ...(method === "POST" || method === "PUT" ? { "Content-Type": "application/json" } : {}),
     },
     body: method === "POST" || method === "PUT" ? await request.text() : undefined,
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     cache: "no-store",
   };
+  const startedAt = Date.now();
   try {
     const upstream = await fetch(url, init);
     // A 204, 205 or 304 answer has no body; the Response constructor refuses one, even an empty one.
@@ -61,8 +74,9 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
         "Cache-Control": "no-store",
       },
     });
-  } catch {
-    return problem(502, "BACKEND_UNAVAILABLE", "The CONTINUUM API cannot be reached");
+  } catch (e) {
+    const f = upstreamFailure(e, { method, path: apiPath, timeoutMs: TIMEOUT_MS, startedAt });
+    return NextResponse.json(failureBody(f), { status: f.status });
   }
 }
 

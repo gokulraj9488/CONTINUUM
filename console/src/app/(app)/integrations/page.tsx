@@ -41,7 +41,7 @@ export default function IntegrationsPage() {
                 <tr key={s.sourceId}>
                   <td className={td}>
                     <div className="flex items-center gap-2 font-medium text-slate-900">
-                      <Plug className="h-4 w-4 text-slate-400" /> {s.displayName}
+                      <Plug className="h-4 w-4 text-slate-500" /> {s.displayName}
                     </div>
                     <div className="text-xs text-slate-500">{s.key}</div>
                   </td>

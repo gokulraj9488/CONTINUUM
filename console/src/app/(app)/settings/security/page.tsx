@@ -103,7 +103,7 @@ export default function SecuritySettingsPage() {
             {sessions?.map((x) => (
               <li key={x.sessionId} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
                 <span className="flex items-center gap-3">
-                  <MonitorSmartphone className="h-4 w-4 text-slate-400" />
+                  <MonitorSmartphone className="h-4 w-4 text-slate-500" />
                   <span>
                     <span className="block text-slate-900">
                       {x.authMethod === "OIDC" ? `Single sign-on (${x.provider})` : "Password"} {x.current && <Badge tone="indigo">this session</Badge>}

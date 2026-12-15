@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { COOKIE, decodeCookie, encodeCookie } from "@/lib/server/session";
-import { IdentityError, clientAddress, forgetTokens, identity, productEnabled } from "@/lib/server/identity";
+import { IdentityError, ORGANISATION_CREATE_TIMEOUT_MS, clientAddress, forgetTokens, identity, identityProblem, productEnabled } from "@/lib/server/identity";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +59,7 @@ async function handle(request: NextRequest, ctx: { params: Promise<{ op: string[
   try {
     switch (`${request.method} ${path}`) {
       case "POST login": {
-        const r = await identity<SessionResponse>("/login", { body: { email: body.email, password: body.password }, address, agent });
+        const r = await identity<SessionResponse>("/login", { body: { email: body.email, password: body.password }, address, agent, changes: false });
         return withSession(request, NextResponse.json({ mfaRequired: r.mfaRequired, mfaEnrolmentRequired: r.mfaEnrolmentRequired }), r.sessionToken);
       }
       case "POST mfa/verify": {
@@ -83,6 +83,8 @@ async function handle(request: NextRequest, ctx: { params: Promise<{ op: string[
         return withSession(request, NextResponse.json({ signedOut: true }), null);
       }
       case "GET session":
+        // BUG-02: no session cookie is "not signed in" (401), not a malformed request (400).
+        if (!session) return problem(401, "SESSION_INVALID", "You are not signed in");
         return NextResponse.json(await identity("/session", { session }));
       case "POST organisation": {
         const me = await identity<{ memberships: { membershipId: string; status: string }[] }>("/session", { session });
@@ -91,10 +93,15 @@ async function handle(request: NextRequest, ctx: { params: Promise<{ op: string[
         return withSession(request, NextResponse.json({ selected: chosen.membershipId }), session, chosen.membershipId);
       }
       case "POST organisations": {
-        const r = await identity<{ membershipId: string }>("/organisations", { session, body: { name: body.name, slug: body.slug } });
+        const r = await identity<{ membershipId: string }>("/organisations", {
+          session,
+          body: { name: body.name, slug: body.slug },
+          timeoutMs: ORGANISATION_CREATE_TIMEOUT_MS,
+        });
         return withSession(request, NextResponse.json(r, { status: 201 }), session ?? null, r.membershipId);
       }
       case "GET sessions":
+        if (!session) return problem(401, "SESSION_INVALID", "You are not signed in");
         return NextResponse.json(await identity("/sessions", { session }));
       case "POST sessions/revoke":
         await identity(`/sessions/${encodeURIComponent(String(body.sessionId))}/revoke`, { session, body: {} });
@@ -115,7 +122,7 @@ async function handle(request: NextRequest, ctx: { params: Promise<{ op: string[
         await identity("/email/verify", { body: { token: body.token } });
         return NextResponse.json({ verified: true });
       case "POST invitation/preview":
-        return NextResponse.json(await identity("/invitations/preview", { body: { token: body.token } }));
+        return NextResponse.json(await identity("/invitations/preview", { body: { token: body.token }, changes: false }));
       case "POST invitation/accept": {
         const r = await identity<{ membershipId: string }>("/invitations/accept", { session, body: { token: body.token } });
         return withSession(request, NextResponse.json(r), session ?? null, r.membershipId);
@@ -133,7 +140,7 @@ async function handle(request: NextRequest, ctx: { params: Promise<{ op: string[
         return problem(404, "NOT_FOUND", "Unknown sign-in operation");
     }
   } catch (e) {
-    if (e instanceof IdentityError) return problem(e.status, e.code, e.message);
+    if (e instanceof IdentityError) return identityProblem(e);
     return problem(500, "SIGN_IN_ERROR", "The request could not be completed");
   }
 }
