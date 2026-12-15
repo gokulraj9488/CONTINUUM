@@ -35,6 +35,12 @@
     <bouncycastle.version>1.87</bouncycastle.version>
     <!-- AWS KMS signing for the production trust signer (KMS module only; no Netty, no Apache client). -->
     <awssdk.version>2.59.2</awssdk.version>
+    <!-- PDF rendering of the investigation export (FR-I-15). Apache-2.0, pure Java, no native code. -->
+    <pdfbox.version>3.0.8</pdfbox.version>
+    <!-- Security: Spring Boot 4.1.2 manages OpenTelemetry 1.62.0, which has a quadratic-CPU flaw in W3C tracestate
+         parsing (CVE-2026-118259, fixed in 1.67.0). Override of the Boot-managed version; remove it when Boot's own
+         managed version is 1.67.0 or newer. -->
+    <opentelemetry.version>1.67.0</opentelemetry.version>
 
     <!-- Build plugins not managed by the parent (pinned exactly) -->
     <spotless-maven-plugin.version>3.11.0</spotless-maven-plugin.version>
@@ -69,6 +75,21 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <!-- NFR-10 traces: Micrometer Observation bridged to the OpenTelemetry SDK (open source, no
+         service). Trace and span ids go into every log line; spans are exported over OTLP only when
+         an operator sets management.opentelemetry.tracing.export.otlp.endpoint to a collector. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-tracing-bridge-otel</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.opentelemetry</groupId>
+      <artifactId>opentelemetry-exporter-otlp</artifactId>
     </dependency>
 
     <!-- Authentication: JWT resource server (SEC-01 subset). No session, no OAuth client. -->
@@ -125,6 +146,11 @@
       <groupId>software.amazon.awssdk</groupId>
       <artifactId>url-connection-client</artifactId>
       <version>${awssdk.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+      <version>${pdfbox.version}</version>
     </dependency>
     <dependency>
       <groupId>org.springdoc</groupId>

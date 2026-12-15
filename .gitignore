@@ -26,6 +26,13 @@ Thumbs.db
 *.jks
 application-local-secrets.yml
 secrets/
+# Generated secret files (e.g. ops/render/generate-render-secrets.sh output), in case one lands in the tree
+*secrets*.env
+render-secrets.env
+
+# Python bytecode caches (ops scripts)
+__pycache__/
+*.pyc
 
 # Logs and local data
 *.log

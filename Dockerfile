@@ -13,7 +13,8 @@ FROM eclipse-temurin:21-jre-alpine
 ARG CONTINUUM_REVISION=local
 LABEL org.opencontainers.image.revision=$CONTINUUM_REVISION       org.opencontainers.image.title="CONTINUUM API"
 ENV CONTINUUM_REVISION=$CONTINUUM_REVISION
-RUN addgroup -S continuum && adduser -S continuum -G continuum
+# Pick up fixed OS packages published since the base image was built (Trivy found fixable HIGH in busybox and openssl).
+RUN apk upgrade --no-cache && addgroup -S continuum && adduser -S continuum -G continuum
 WORKDIR /app
 COPY --from=build /src/target/continuum-*.jar /app/continuum.jar
 USER continuum
