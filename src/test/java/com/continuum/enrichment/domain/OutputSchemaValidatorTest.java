@@ -37,6 +37,7 @@ class OutputSchemaValidatorTest {
           case "SIMILAR_CASES" -> "PRECEDENT";
           case "SCOPE_SUGGESTION" -> "ADDITIONAL_ENTITY";
           case "DRAFT_NARRATIVE" -> "SUMMARY";
+          case "DRAFT_ACTIONS" -> "PROPOSED_ACTION";
           case "ASSURANCE_EXPLANATION" -> "VERDICT_BASIS";
           default -> "ACCESS_REACH";
         };

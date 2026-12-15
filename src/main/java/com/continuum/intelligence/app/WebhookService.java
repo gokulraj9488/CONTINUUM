@@ -31,11 +31,20 @@ public class WebhookService {
   private static final Pattern SECRET_REF = Pattern.compile("^[a-z0-9][a-z0-9_-]{0,63}$");
 
   public record SubscriptionView(
-      UUID subscriptionId, String name, String url, String secretRef, String state) {
+      UUID subscriptionId,
+      String name,
+      String url,
+      String secretRef,
+      String state,
+      List<String> events) {
     static SubscriptionView of(SubscriptionRow r) {
-      return new SubscriptionView(r.subscriptionId(), r.name(), r.url(), r.secretRef(), r.state());
+      return new SubscriptionView(
+          r.subscriptionId(), r.name(), r.url(), r.secretRef(), r.state(), r.eventKinds());
     }
   }
+
+  /** The kinds of change a subscription can receive (FR-X-05). */
+  public static final List<String> EVENT_KINDS = List.of("FINDING", "INVESTIGATION");
 
   public record DeliveryView(
       String deliveryKey, int attempt, String status, Integer httpStatus, String errorClass) {
@@ -71,6 +80,19 @@ public class WebhookService {
   }
 
   public SubscriptionView subscribe(CommandContext ctx, String name, String url, String secretRef) {
+    return subscribe(ctx, name, url, secretRef, null);
+  }
+
+  /**
+   * Subscribes a destination to the given kinds of change; none given means finding changes only,
+   * as before investigation webhooks existed.
+   */
+  public SubscriptionView subscribe(
+      CommandContext ctx, String name, String url, String secretRef, List<String> events) {
+    List<String> kinds =
+        events == null || events.isEmpty()
+            ? List.of("FINDING")
+            : EVENT_KINDS.stream().filter(events::contains).toList();
     return runner.execute(
         ctx,
         "intelligence.webhook.subscribe",
@@ -83,6 +105,10 @@ public class WebhookService {
             throw new ValidationException(
                 "WEBHOOK_SECRET_REF_INVALID", "The secret reference is invalid");
           }
+          if (events != null && (kinds.size() != new java.util.HashSet<>(events).size())) {
+            throw new ValidationException(
+                "WEBHOOK_EVENTS_INVALID", "events may contain FINDING and INVESTIGATION only");
+          }
           policy.validate(url);
           if (secrets.current(secretRef).isEmpty()) {
             throw new ValidationException(
@@ -91,7 +117,8 @@ public class WebhookService {
           UUID id = UUID.randomUUID();
           var now = TimeSupport.now(clock);
           repository.insertSubscription(
-              id, name, url, secretRef, now, ctx.actor().id(), scope.commandId());
+              id, name, url, secretRef, kinds, now, ctx.actor().id(), scope.commandId());
+          scope.detail("events", String.join(",", kinds));
           repository.insertSubscriptionState(id, "ACTIVE", now, ctx.actor().id());
           scope.detail("subscriptionId", id);
           return SubscriptionView.of(repository.findSubscription(id).orElseThrow());

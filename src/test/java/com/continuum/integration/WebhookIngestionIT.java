@@ -212,6 +212,10 @@ class WebhookIngestionIT extends IntegrationFlowTest {
   void aSourceThatSendsTooManyRequestsIsRateLimited() {
     TenantFixture t = newTenant();
     registerSource(t, "hris", "HRIS");
+    // Pin time: the bucket refills with the clock (600 a minute is 10 a second), so on a slow or
+    // busy machine the 700 requests could otherwise refill as fast as they drain it. A pinned clock
+    // makes the outcome exact: 600 requests are admitted, the rest are limited. (AP-4 A3.)
+    clock.set(Instant.now());
     int limited = 0;
     int refused = 0;
     long ts = Instant.now().getEpochSecond();

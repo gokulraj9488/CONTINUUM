@@ -229,7 +229,7 @@ public class InvokeHandler
       ContextPackager.Built built =
           switch (request.subjectKind()) {
             case "INVESTIGATION" ->
-                packager.buildForInvestigation(ctx, request.subjectId(), policy, now);
+                packager.buildForInvestigation(ctx, capability, request.subjectId(), policy, now);
             case "FINDING" ->
                 packager.buildForFinding(
                     ctx, capability, request.subjectId(), request.subjectVersion(), policy, now);

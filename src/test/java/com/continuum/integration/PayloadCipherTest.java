@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.continuum.integration.config.IntegrationProperties;
 import com.continuum.integration.security.PayloadCipher;
 import com.continuum.platform.error.ValidationException;
+import com.continuum.platform.secret.TenantKeys;
 import com.continuum.testsupport.TestSecretProvider;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -41,7 +42,9 @@ class PayloadCipherTest {
         .doesNotContain("personal data");
     assertThat(sealed.nonce()).hasSize(12);
     assertThat(sealed.keyRef()).isEqualTo("payload-default");
-    assertThat(sealed.keyVersion()).isEqualTo(1);
+    assertThat(sealed.keyVersion())
+        .as("sealed under the tenant's key derived from master version 1")
+        .isEqualTo(TenantKeys.derivedVersion(1));
     assertThat(
             cipher.open(
                 sealed.ciphertext(),
@@ -117,7 +120,7 @@ class PayloadCipherTest {
     var old = cipher.seal(plain, tenant, source, event);
     secrets.put("payload-default", 2, secrets.randomKey());
     var fresh = cipher.seal(plain, tenant, source, event);
-    assertThat(fresh.keyVersion()).isEqualTo(2);
+    assertThat(fresh.keyVersion()).isEqualTo(TenantKeys.derivedVersion(2));
     assertThat(
             cipher.open(
                 old.ciphertext(),
@@ -141,6 +144,33 @@ class PayloadCipherTest {
                     event))
         .as("a retired key makes old payloads unreadable, by design")
         .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void aPayloadStoredBeforePerTenantKeysStillOpensUnderItsMasterVersion() throws Exception {
+    byte[] nonce = new byte[12];
+    new java.security.SecureRandom().nextBytes(nonce);
+    javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+    c.init(
+        javax.crypto.Cipher.ENCRYPT_MODE,
+        new javax.crypto.spec.SecretKeySpec(
+            secrets.version("payload-default", 1).orElseThrow().value(), "AES"),
+        new javax.crypto.spec.GCMParameterSpec(128, nonce));
+    c.updateAAD((tenant + "|" + source + "|" + event).getBytes(StandardCharsets.US_ASCII));
+    byte[] legacy = c.doFinal(plain);
+    assertThat(cipher.open(legacy, nonce, "payload-default", 1, tenant, source, event))
+        .isEqualTo(plain);
+  }
+
+  @Test
+  void anotherTenantsKeyCannotOpenAPayload() {
+    var s = cipher.seal(plain, tenant, source, event);
+    UUID other = UUID.randomUUID();
+    assertThatThrownBy(
+            () ->
+                cipher.open(
+                    s.ciphertext(), s.nonce(), s.keyRef(), s.keyVersion(), other, source, event))
+        .isInstanceOf(ValidationException.class);
   }
 
   @Test

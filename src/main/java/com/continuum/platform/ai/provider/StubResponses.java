@@ -38,6 +38,7 @@ final class StubResponses {
       case "SIMILAR_CASES" -> similarCases(view, b, out);
       case "SCOPE_SUGGESTION" -> scope(view, b, out);
       case "DRAFT_NARRATIVE" -> narrative(view, b, out);
+      case "DRAFT_ACTIONS" -> draftActions(view, b);
       case "ASSURANCE_EXPLANATION" -> explanation(view, b);
       default -> consequence(view, b);
     }
@@ -291,6 +292,54 @@ final class StubResponses {
     }
   }
 
+  /**
+   * Deterministic draft actions: one proposed action per finding of the investigation (cited), a
+   * completion check per verification requirement, and an open point when nothing can be proposed.
+   */
+  private static void draftActions(JsonNode view, Builder b) {
+    JsonNode inv = view.path("investigation");
+    String i = inv.path("alias").asString("I1");
+    int proposed = 0;
+    for (JsonNode f : inv.path("findings")) {
+      if (proposed >= 3) {
+        break;
+      }
+      String n = f.asString("");
+      if (n.isBlank()) {
+        continue;
+      }
+      b.claim(
+          "PROPOSED_ACTION",
+          "Remove the access that finding "
+              + n
+              + " reports and record who removed it and when, within investigation "
+              + i
+              + ".",
+          n,
+          i);
+      proposed++;
+    }
+    for (JsonNode r : inv.path("requirements")) {
+      if (proposed >= 6) {
+        break;
+      }
+      String alias = r.path("alias").asString("");
+      b.claim(
+          "COMPLETION_CHECK",
+          "Requirement " + alias + " (" + safe(r.path("method")) + ") confirms the removal.",
+          alias);
+      proposed++;
+    }
+    if (proposed == 0) {
+      b.claim(
+          "PROPOSED_ACTION",
+          "Assign an owner to investigation " + i + " to decide the remediation.",
+          i);
+    }
+    b.hypothesis(
+        "OPEN_POINT", "Whether a related account in another system needs the same change.");
+  }
+
   private static void narrative(JsonNode view, Builder b, ObjectNode out) {
     JsonNode inv = view.path("investigation");
     String i = inv.path("alias").asString("I1");
@@ -390,6 +439,7 @@ final class StubResponses {
           case "SIMILAR_CASES" -> "PRECEDENT";
           case "SCOPE_SUGGESTION" -> "ADDITIONAL_ENTITY";
           case "DRAFT_NARRATIVE" -> "ACTION";
+          case "DRAFT_ACTIONS" -> "PROPOSED_ACTION";
           case "ASSURANCE_EXPLANATION" -> "VERDICT_BASIS";
           default -> "ACCESS_REACH";
         };

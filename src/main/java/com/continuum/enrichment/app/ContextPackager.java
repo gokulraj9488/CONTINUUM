@@ -363,11 +363,15 @@ public class ContextPackager {
   // =================================================================== investigations
 
   public Built buildForInvestigation(
-      CommandContext ctx, UUID investigationId, AiPolicy policy, Instant now) {
+      CommandContext ctx,
+      AiCapability capability,
+      UUID investigationId,
+      AiPolicy policy,
+      Instant now) {
     InvestigationViews.InvestigationView iv =
         investigations.viewWithinCommand(ctx, investigationId);
     Session s = new Session(ctx, policy, now);
-    ObjectNode view = s.header(AiCapability.DRAFT_NARRATIVE);
+    ObjectNode view = s.header(capability);
     boolean humanText = s.humanTextIncluded();
     String i1 = s.aliases.alias(AliasKind.I, investigationId);
     ObjectNode inv = view.putObject("investigation");

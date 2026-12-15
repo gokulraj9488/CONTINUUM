@@ -77,7 +77,9 @@ class EventIngestionIT extends IntegrationFlowTest {
     assertThat(stored).doesNotContain("Alice Example").doesNotContain("E1").doesNotContain("evt-1");
     assertThat((byte[]) row[1]).hasSize(12);
     assertThat(row[2]).isEqualTo("payload-default");
-    assertThat(row[3]).isEqualTo(1);
+    assertThat(row[3])
+        .as("NFR-09: sealed under the tenant's own key derived from master version 1")
+        .isEqualTo(com.continuum.platform.secret.TenantKeys.derivedVersion(1));
 
     CommandContext admin = admin(t);
     assertThat(integration.status(admin, eventId).status()).isEqualTo("RECEIVED");

@@ -49,6 +49,21 @@ public class SnapshotSourceController {
         ctx, new SnapshotSourceService.ConfigCommand(r.directoryId(), r.clientId(), r.secretRef()));
   }
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "EntraSyncScheduleRequest")
+  public record ScheduleRequest(
+      @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(24)
+          int intervalHours) {}
+
+  @PutMapping(path = "/entra-id/schedule", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(
+      operationId = "scheduleEntraSync",
+      summary =
+          "Set how often the Entra directory is synchronised (0 = off, 1, 6, 12 or 24 hours); off by default")
+  public SnapshotSourceService.SourceStatus schedule(
+      CommandContext ctx, @Valid @RequestBody ScheduleRequest r) {
+    return service.setSchedule(ctx, r.intervalHours());
+  }
+
   @GetMapping
   @Operation(
       operationId = "listSnapshotSources",

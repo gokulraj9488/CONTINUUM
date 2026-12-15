@@ -12,6 +12,11 @@ public enum AiCapability {
   SCOPE_SUGGESTION(3, true),
   DRAFT_NARRATIVE(4, false),
   /**
+   * FR-I-12: drafts descriptions of remediation actions for one investigation, labelled as a draft.
+   * Only on a person's request; a person creates (or not) each action, the AI never does.
+   */
+  DRAFT_ACTIONS(4, false),
+  /**
    * AP-3: explains one finished assurance run in plain language, from its stored results and
    * evidence references. Only on a person's request; it can never change the run (ADR-033).
    */
@@ -28,7 +33,7 @@ public enum AiCapability {
   /** The kind of subject this capability works on. */
   public String subjectKind() {
     return switch (this) {
-      case DRAFT_NARRATIVE -> "INVESTIGATION";
+      case DRAFT_NARRATIVE, DRAFT_ACTIONS -> "INVESTIGATION";
       case ASSURANCE_EXPLANATION -> "ASSURANCE_RUN";
       default -> "FINDING";
     };

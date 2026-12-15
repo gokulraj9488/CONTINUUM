@@ -491,14 +491,23 @@ public class ModelGateway {
             "model",
             route.modelId(),
             "outcome",
-            outcome)
+            outcome,
+            "tenant",
+            String.valueOf(route.tenantId()))
         .increment();
   }
 
   private void record(Routed route, int in, int out, long cost) {
     meters.counter("continuum.ai.tokens", "direction", "input").increment(in);
     meters.counter("continuum.ai.tokens", "direction", "output").increment(out);
-    meters.counter("continuum.ai.cost.micro.usd", "provider", route.providerId()).increment(cost);
+    meters
+        .counter(
+            "continuum.ai.cost.micro.usd",
+            "provider",
+            route.providerId(),
+            "tenant",
+            String.valueOf(route.tenantId()))
+        .increment(cost);
   }
 
   private void skipped(SkipReason reason) {

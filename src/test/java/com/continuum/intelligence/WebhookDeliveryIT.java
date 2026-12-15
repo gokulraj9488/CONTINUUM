@@ -49,6 +49,7 @@ class WebhookDeliveryIT extends IntegrationFlowTest {
   record Received(Map<String, String> headers, String body) {}
 
   @Autowired RuleService rules;
+  @Autowired com.continuum.investigation.app.InvestigationService investigations;
 
   private HttpServer server;
   private final List<Received> received = new CopyOnWriteArrayList<>();
@@ -89,6 +90,10 @@ class WebhookDeliveryIT extends IntegrationFlowTest {
   private String subscriptionId;
 
   private void seed(String secretRef) {
+    seed(secretRef, null);
+  }
+
+  private void seed(String secretRef, List<String> events) {
     tenant = newTenant();
     CommandContext admin = admin(tenant);
     rules.installBuiltIns(admin);
@@ -100,7 +105,9 @@ class WebhookDeliveryIT extends IntegrationFlowTest {
             .post(
                 token,
                 "/api/v1/intelligence/webhooks",
-                Map.of("name", "siem", "url", url, "secretRef", secretRef));
+                events == null
+                    ? Map.of("name", "siem", "url", url, "secretRef", secretRef)
+                    : Map.of("name", "siem", "url", url, "secretRef", secretRef, "events", events));
     assertThat(r.status()).as(r.body()).isEqualTo(201);
     subscriptionId = JSON.readTree(r.body()).get("subscriptionId").asString();
   }
@@ -240,6 +247,91 @@ class WebhookDeliveryIT extends IntegrationFlowTest {
     assertThat(received).hasSize(1);
     assertThat(deliveries().get(0).get("status").asString()).isEqualTo("FAILED");
     assertThat(deliveries().get(0).get("httpStatus").asInt()).isEqualTo(302);
+  }
+
+  /**
+   * FR-X-05: a subscription that asks for investigation changes receives every state change of an
+   * investigation, signed and idempotent, with identifiers and state codes only; a subscription
+   * that did not ask (the default) receives finding changes only.
+   */
+  @Test
+  void investigationChangesReachOnlySubscriptionsThatAskedForThem() {
+    seed("outbound-grc", List.of("FINDING", "INVESTIGATION"));
+    Response other =
+        new TestApi(port)
+            .post(
+                token,
+                "/api/v1/intelligence/webhooks",
+                Map.of(
+                    "name", "findings-only", "url", url + "/other", "secretRef", "outbound-grc"));
+    assertThat(JSON.readTree(other.body()).get("events").toString()).isEqualTo("[\"FINDING\"]");
+    assertThat(
+            new TestApi(port)
+                .post(
+                    token,
+                    "/api/v1/intelligence/webhooks",
+                    Map.of(
+                        "name",
+                        "bad",
+                        "url",
+                        url,
+                        "secretRef",
+                        "outbound-grc",
+                        "events",
+                        List.of("EVERYTHING")))
+                .status())
+        .isEqualTo(400);
+    produceFinding();
+    String findingId =
+        received.stream()
+            .map(r -> JSON.readTree(r.body()))
+            .filter(b -> b.get("type").asString().equals("com.continuum.finding.changed"))
+            .findFirst()
+            .orElseThrow()
+            .get("data")
+            .get("findingId")
+            .asString();
+    received.clear();
+
+    CommandContext lead = humanWithRole(tenant, "lead-1", "analyst");
+    var inv =
+        investigations.create(
+            lead,
+            new com.continuum.investigation.app.InvestigationService.CreateCommand(
+                java.util.UUID.fromString(findingId),
+                null,
+                lead.actor().id(),
+                null,
+                "Leaver kept access",
+                null));
+    drain();
+    worker.pollOnce();
+    List<Received> toGrc =
+        received.stream().filter(r -> r.headers().get("x-continuum-delivery-id") != null).toList();
+    assertThat(toGrc).as("only the subscription that asked for investigation changes").hasSize(1);
+    Received r = toGrc.get(0);
+    JsonNode body = JSON.readTree(r.body());
+    assertThat(body.get("type").asString()).isEqualTo("com.continuum.investigation.changed");
+    assertThat(body.get("source").asString()).isEqualTo("urn:continuum:investigations");
+    assertThat(body.get("data").get("investigationId").asString())
+        .isEqualTo(inv.investigationId().toString());
+    assertThat(body.get("data").get("from").asString()).isEqualTo("PROPOSED");
+    assertThat(body.get("data").get("to").asString()).isEqualTo("OPEN");
+    assertThat(r.body())
+        .as("identifiers and codes only: no title, no reason, no tenant")
+        .doesNotContain("Leaver kept access")
+        .doesNotContain("owner assigned")
+        .doesNotContain(tenant.id().toString());
+    long ts = Long.parseLong(r.headers().get("x-continuum-timestamp"));
+    assertThat(r.headers().get("x-continuum-signature"))
+        .isEqualTo(WebhookHandlers.sign(secret, ts, r.body().getBytes(StandardCharsets.UTF_8)));
+    assertThat(r.headers().get("x-continuum-delivery-id"))
+        .startsWith(subscriptionId + ":investigation:" + inv.investigationId() + ":");
+
+    // Idempotent: running the pipeline again sends nothing more.
+    drain();
+    worker.pollOnce();
+    assertThat(received).hasSize(1);
   }
 
   @Test

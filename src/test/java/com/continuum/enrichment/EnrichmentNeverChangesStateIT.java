@@ -155,10 +155,18 @@ class EnrichmentNeverChangesStateIT extends EnrichmentScenario {
           new EnrichmentService.RequestCommand(
               "INVESTIGATION", inv.investigationId(), "DRAFT_NARRATIVE"));
       drainAll();
+      // FR-I-12: drafted action descriptions, under every fault, change nothing either.
+      stubA().script(f);
+      stubB.script(f);
+      enrichments.request(
+          w.analyst(),
+          new EnrichmentService.RequestCommand(
+              "INVESTIGATION", inv.investigationId(), "DRAFT_ACTIONS"));
+      drainAll();
     }
 
-    // Similar cases without a precedent completes without a model call, so three capabilities call.
-    assertThat(stubA().callCount() + stubB.callCount()).isGreaterThan(callsBefore + 3 * 9 - 1);
+    // Similar cases without a precedent completes without a model call, so four capabilities call.
+    assertThat(stubA().callCount() + stubB.callCount()).isGreaterThan(callsBefore + 4 * 9 - 1);
     assertThat(snapshot(w, inv.investigationId())).isEqualTo(before);
     assertThat(rowsAuthoredBy(w, aiActor(w.tenant()))).isEmpty();
     assertThat(audit.verify(w.admin()).valid()).isTrue();

@@ -34,9 +34,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Outbound finding webhooks, driven by the outbox.
+ * Outbound webhooks for finding changes and, for subscriptions that ask for them, investigation
+ * changes (FR-X-05), driven by the outbox.
  *
- * <p>Delivery is idempotent per (subscription, finding, version): a delivered key is never sent
+ * <p>Delivery is idempotent per (subscription, subject, version): a delivered key is never sent
  * twice, and the same key is sent as {@code X-Continuum-Delivery-Id} so a receiver can deduplicate.
  * Every request is signed with HMAC-SHA256 over {@code timestamp + "." + body} using the current
  * version of the subscription's secret, and carries the timestamp so a receiver can bound replays.
@@ -109,25 +110,94 @@ public final class WebhookHandlers {
     public void handle(OutboxEvent event, CommandScope scope, CommandContext ctx) {
       Map<String, Object> payload =
           new LinkedHashMap<>(json.readValue(event.payloadJson(), Map.class));
-      int queued = 0;
-      for (SubscriptionRow s : repository.listSubscriptions()) {
-        if (!s.state().equals("ACTIVE")) {
-          continue;
-        }
-        Map<String, Object> deliver = new LinkedHashMap<>(payload);
-        deliver.put("subscriptionId", s.subscriptionId().toString());
-        deliver.put("attempt", 1);
-        outbox.publish(
-            ctx.correlationId(),
-            "webhook",
-            s.subscriptionId().toString(),
-            "intelligence.webhook.deliver",
-            s.subscriptionId().toString(),
-            deliver,
-            null);
-        queued++;
+      payload.put("kind", "FINDING");
+      scope.detail("subscriptionsQueued", fanOut(repository, outbox, ctx, payload, "FINDING"));
+    }
+  }
+
+  /** Queues one delivery per active subscription that receives the given kind of change. */
+  static int fanOut(
+      IntelligenceRepository repository,
+      OutboxPublisher outbox,
+      CommandContext ctx,
+      Map<String, Object> payload,
+      String kind) {
+    int queued = 0;
+    for (SubscriptionRow s : repository.listSubscriptions()) {
+      if (!s.state().equals("ACTIVE") || !s.receives(kind)) {
+        continue;
       }
-      scope.detail("subscriptionsQueued", queued);
+      Map<String, Object> deliver = new LinkedHashMap<>(payload);
+      deliver.put("subscriptionId", s.subscriptionId().toString());
+      deliver.put("attempt", 1);
+      outbox.publish(
+          ctx.correlationId(),
+          "webhook",
+          s.subscriptionId().toString(),
+          "intelligence.webhook.deliver",
+          s.subscriptionId().toString(),
+          deliver,
+          null);
+      queued++;
+    }
+    return queued;
+  }
+
+  /**
+   * Fans an investigation state change out to every active subscription that asked for
+   * investigation changes (FR-X-05). The payload holds identifiers and state codes only.
+   */
+  @Component
+  public static class InvestigationChanged implements OutboxHandler {
+    private final IntelligenceRepository repository;
+    private final OutboxPublisher outbox;
+    private final JsonMapper json;
+
+    public InvestigationChanged(
+        IntelligenceRepository repository, OutboxPublisher outbox, JsonMapper json) {
+      this.repository = repository;
+      this.outbox = outbox;
+      this.json = json;
+    }
+
+    @Override
+    public String consumer() {
+      return "intelligence.webhook-fanout-investigation";
+    }
+
+    @Override
+    public String eventType() {
+      return "investigation.changed";
+    }
+
+    @Override
+    public String commandType() {
+      return "intelligence.webhook.fanout_investigation";
+    }
+
+    @Override
+    public Action requiredAction() {
+      return Action.WEBHOOK_DELIVER;
+    }
+
+    @Override
+    public void handle(OutboxEvent event, CommandScope scope) {
+      throw new UnsupportedOperationException("needs the command context");
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public void handle(OutboxEvent event, CommandScope scope, CommandContext ctx) {
+      Map<String, Object> in = json.readValue(event.payloadJson(), Map.class);
+      Map<String, Object> payload = new LinkedHashMap<>();
+      for (String f : new String[] {"investigationId", "from", "to", "outcome", "version"}) {
+        if (in.get(f) != null) {
+          payload.put(f, in.get(f));
+        }
+      }
+      payload.put("kind", "INVESTIGATION");
+      scope.detail(
+          "subscriptionsQueued", fanOut(repository, outbox, ctx, payload, "INVESTIGATION"));
     }
   }
 
@@ -200,10 +270,16 @@ public final class WebhookHandlers {
     public void handle(OutboxEvent event, CommandScope scope, CommandContext ctx) {
       JsonNode p = json.readTree(event.payloadJson());
       UUID subscriptionId = UUID.fromString(p.get("subscriptionId").asString());
-      String findingId = p.get("findingId").asString();
-      int version = p.get("version").asInt();
+      boolean investigation = "INVESTIGATION".equals(p.path("kind").asString(""));
+      String subjectId =
+          investigation ? p.get("investigationId").asString() : p.get("findingId").asString();
+      long version = p.get("version").asLong();
       int attempt = p.get("attempt").asInt();
-      String key = subscriptionId + ":" + findingId + ":" + version;
+      // Finding keys keep their original form, so a delivery recorded earlier is still recognised.
+      String key =
+          investigation
+              ? subscriptionId + ":investigation:" + subjectId + ":" + version
+              : subscriptionId + ":" + subjectId + ":" + version;
       scope.detail("deliveryKey", key);
       scope.detail("attempt", attempt);
 
@@ -235,7 +311,7 @@ public final class WebhookHandlers {
         return;
       }
 
-      byte[] body = body(key, p, now);
+      byte[] body = investigation ? investigationBody(key, p, now) : body(key, p, now);
       long ts = now.getEpochSecond();
       HttpRequest request =
           HttpRequest.newBuilder(uri)
@@ -284,7 +360,26 @@ public final class WebhookHandlers {
     }
 
     private static Object scalar(JsonNode n) {
-      return n.isNumber() ? (Object) n.asInt() : n.asString();
+      return n.isNumber() ? (Object) n.asLong() : n.asString();
+    }
+
+    private byte[] investigationBody(String key, JsonNode p, Instant now) {
+      Map<String, Object> data = new LinkedHashMap<>();
+      for (String f : new String[] {"investigationId", "from", "to", "outcome"}) {
+        if (p.has(f)) {
+          data.put(f, p.get(f).asString());
+        }
+      }
+      data.put("version", p.get("version").asLong());
+      Map<String, Object> envelope = new LinkedHashMap<>();
+      envelope.put("specversion", "1.0");
+      envelope.put("id", key);
+      envelope.put("source", "urn:continuum:investigations");
+      envelope.put("type", "com.continuum.investigation.changed");
+      envelope.put("time", now.toString());
+      envelope.put("datacontenttype", "application/json");
+      envelope.put("data", data);
+      return json.writeValueAsString(envelope).getBytes(StandardCharsets.UTF_8);
     }
 
     private byte[] body(String key, JsonNode p, Instant now) {

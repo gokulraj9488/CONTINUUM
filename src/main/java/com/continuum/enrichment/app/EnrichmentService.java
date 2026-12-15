@@ -506,8 +506,8 @@ public class EnrichmentService {
     if (!capability.subjectKind().equals(kind)) {
       throw new ValidationException(
           "ENRICHMENT_CAPABILITY_SUBJECT",
-          "A draft narrative is for an investigation, an assurance explanation for an assurance"
-              + " run; the other capabilities are for a finding");
+          "A draft narrative or draft actions are for an investigation, an assurance explanation"
+              + " for an assurance run; the other capabilities are for a finding");
     }
     return runner.execute(
         ctx,

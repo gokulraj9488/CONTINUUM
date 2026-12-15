@@ -3,12 +3,14 @@ package com.continuum.assurance.app;
 import com.continuum.assurance.AssuranceProperties;
 import com.continuum.assurance.persistence.AssuranceRepository;
 import com.continuum.assurance.persistence.AssuranceRepository.FetchRow;
+import com.continuum.assurance.persistence.AssuranceRepository.ScheduleRow;
 import com.continuum.assurance.persistence.AssuranceRepository.SourceConfigRow;
 import com.continuum.assurance.source.EntraProperties;
 import com.continuum.assurance.source.SnapshotSource;
 import com.continuum.assurance.source.SnapshotSource.Credentials;
 import com.continuum.assurance.source.SnapshotSource.FailureClass;
 import com.continuum.assurance.source.SnapshotSource.FetchResult;
+import com.continuum.assurance.source.SyncSchedule;
 import com.continuum.platform.actor.CommandContext;
 import com.continuum.platform.authz.Action;
 import com.continuum.platform.authz.AuthorisationService;
@@ -74,7 +76,8 @@ public class SnapshotSourceService {
       Boolean snapshotUsable,
       Instant startedAt,
       Instant completedAt,
-      UUID requestedBy) {}
+      UUID requestedBy,
+      String triggerKind) {}
 
   public record SourceStatus(
       String sourceKey,
@@ -87,7 +90,10 @@ public class SnapshotSourceService {
       String lastFailureClass,
       int consecutiveFailures,
       Long lagSeconds,
-      String note) {}
+      String note,
+      Integer scheduleIntervalHours,
+      String scheduleState,
+      Instant nextDueAt) {}
 
   public static final String ENTRA = "entra-id";
 
@@ -101,6 +107,7 @@ public class SnapshotSourceService {
   private final CommandRunner runner;
   private final TenantTransactions transactions;
   private final Clock clock;
+  private final com.continuum.platform.tenancy.AdvisoryLocks locks;
   private final Set<String> running = ConcurrentHashMap.newKeySet();
 
   public SnapshotSourceService(
@@ -113,7 +120,9 @@ public class SnapshotSourceService {
       AuthorisationService authorisation,
       CommandRunner runner,
       TenantTransactions transactions,
-      Clock clock) {
+      Clock clock,
+      com.continuum.platform.tenancy.AdvisoryLocks locks) {
+    this.locks = locks;
     this.repository = repository;
     this.populations = populations;
     this.sources =
@@ -193,6 +202,15 @@ public class SnapshotSourceService {
         break;
       }
     }
+    ScheduleRow schedule = repository.latestSchedule(key).orElse(null);
+    SyncSchedule.Decision decision =
+        SyncSchedule.decide(
+            schedule == null ? null : schedule.intervalHours(),
+            schedule == null ? null : schedule.setAt(),
+            cfg.isPresent(),
+            recent.isEmpty() ? null : recent.get(0).completedAt(),
+            consecutive,
+            clock.instant());
     Long lag =
         lastOk == null ? null : Duration.between(lastOk.completedAt(), clock.instant()).toSeconds();
     String health;
@@ -227,7 +245,10 @@ public class SnapshotSourceService {
         lastBad == null ? null : lastBad.failureClass(),
         consecutive,
         lag,
-        note);
+        note,
+        schedule == null ? null : schedule.intervalHours(),
+        decision.state().name(),
+        decision.nextDueAt());
   }
 
   public List<FetchView> fetches(CommandContext ctx, int limit) {
@@ -243,8 +264,106 @@ public class SnapshotSourceService {
 
   // -------------------------------------------------------------------------------------- sync
 
-  /** Synchronises now (a person asks; there is no hidden schedule). */
+  /** Synchronises now (a person asks). */
   public FetchView sync(CommandContext ctx) {
+    return runSync(ctx, "MANUAL");
+  }
+
+  // ---------------------------------------------------------------------------------- schedule
+
+  /** Sets how often the source is synchronised: 0 (off), 1, 6, 12 or 24 hours. Off by default. */
+  public SourceStatus setSchedule(CommandContext ctx, int intervalHours) {
+    if (!Set.of(0, 1, 6, 12, 24).contains(intervalHours)) {
+      throw new ValidationException(
+          "SCHEDULE_INVALID", "intervalHours must be 0 (off), 1, 6, 12 or 24");
+    }
+    runner.execute(
+        ctx,
+        "assurance.source.schedule",
+        scope -> {
+          authorisation.require(ctx, Action.ASSURANCE_SOURCE_MANAGE);
+          if (intervalHours > 0 && repository.latestSourceConfig(ENTRA).isEmpty()) {
+            throw new ConflictException(
+                "SOURCE_NOT_CONFIGURED", "Configure the directory before scheduling");
+          }
+          repository.insertSchedule(
+              new ScheduleRow(
+                  UUID.randomUUID(), ENTRA, intervalHours, ctx.actor().id(), clock.instant()));
+          scope.detail("source", ENTRA).detail("intervalHours", intervalHours);
+          return null;
+        });
+    return status(ctx).get(0);
+  }
+
+  /** What the scheduler did for one tenant. */
+  public enum ScheduledOutcome {
+    NOT_DUE,
+    SYNCED,
+    FAILED,
+    BUSY
+  }
+
+  /**
+   * One scheduled step for one tenant, as that tenant's system actor: reads the tenant's schedule
+   * in its own tenant transaction and, if a synchronisation is due, runs the same path as a manual
+   * one (so every guarantee of it applies). The failure of one tenant is the caller's to contain.
+   */
+  public ScheduledOutcome syncIfDue(
+      UUID tenantId, java.util.function.Supplier<CommandContext> system) {
+    if (!entra.enabled()) {
+      return ScheduledOutcome.NOT_DUE;
+    }
+    // A lock held for the whole step stops a second API instance from running the same tenant at
+    // the
+    // same time (the in-process guard in runSync covers one instance only).
+    return locks
+        .tryWith("entra-sync/" + tenantId, () -> dueAndRun(tenantId, system))
+        .orElse(ScheduledOutcome.BUSY);
+  }
+
+  private ScheduledOutcome dueAndRun(
+      UUID tenantId, java.util.function.Supplier<CommandContext> system) {
+    if (!entra.enabled()) {
+      return ScheduledOutcome.NOT_DUE;
+    }
+    SyncSchedule.Decision decision =
+        transactions.executeReadOnly(
+            tenantId,
+            () -> {
+              ScheduleRow schedule = repository.latestSchedule(ENTRA).orElse(null);
+              List<FetchRow> recent = repository.recentFetches(ENTRA, 50);
+              int consecutive = 0;
+              for (FetchRow f : recent) {
+                if (!"FAILED".equals(f.status())) {
+                  break;
+                }
+                consecutive++;
+              }
+              return SyncSchedule.decide(
+                  schedule == null ? null : schedule.intervalHours(),
+                  schedule == null ? null : schedule.setAt(),
+                  repository.latestSourceConfig(ENTRA).isPresent(),
+                  recent.isEmpty() ? null : recent.get(0).completedAt(),
+                  consecutive,
+                  clock.instant());
+            });
+    if (decision.state() != SyncSchedule.State.DUE) {
+      return ScheduledOutcome.NOT_DUE;
+    }
+    try {
+      FetchView v = runSync(system.get(), "SCHEDULED");
+      return "SUCCEEDED".equals(v.status()) ? ScheduledOutcome.SYNCED : ScheduledOutcome.FAILED;
+    } catch (ConflictException e) {
+      if ("SYNC_IN_PROGRESS".equals(e.code())) {
+        return ScheduledOutcome.BUSY;
+      }
+      throw e;
+    }
+  }
+
+  // -------------------------------------------------------------------------------------- sync
+
+  private FetchView runSync(CommandContext ctx, String trigger) {
     SnapshotSource source = sources.get(ENTRA);
     SourceConfigRow cfg =
         transactions.executeReadOnly(
@@ -307,7 +426,7 @@ public class SnapshotSourceService {
           message = "The population could not be imported";
         }
       }
-      return record(ctx, result, failure, message, snapshotId, usable, started, completed);
+      return record(ctx, result, failure, message, snapshotId, usable, started, completed, trigger);
     } finally {
       running.remove(lock);
     }
@@ -321,7 +440,8 @@ public class SnapshotSourceService {
       UUID snapshotId,
       Boolean usable,
       Instant started,
-      Instant completed) {
+      Instant completed,
+      String trigger) {
     return runner.execute(
         ctx,
         "assurance.source.sync",
@@ -344,7 +464,8 @@ public class SnapshotSourceService {
                   ok ? snapshotId : null,
                   started,
                   completed,
-                  ctx.actor().id());
+                  ctx.actor().id(),
+                  trigger);
           repository.insertFetch(row);
           scope
               .detail("source", ENTRA)
@@ -383,6 +504,7 @@ public class SnapshotSourceService {
         usable,
         f.startedAt(),
         f.completedAt(),
-        f.requestedBy());
+        f.requestedBy(),
+        f.triggerKind());
   }
 }

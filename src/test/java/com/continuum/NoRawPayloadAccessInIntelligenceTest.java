@@ -68,7 +68,15 @@ class NoRawPayloadAccessInIntelligenceTest {
                 + java.io.File.separator
                 + "persistence"
                 + java.io.File.separator
-                + "PostgresEvidenceStore.java");
+                + "PostgresEvidenceStore.java",
+            // FR-M-11 (V038): its memory counterpart, the one class that reads sealed memory
+            // evidence bytes; memory.evidence_content mirrors assurance.evidence_content (the
+            // application role may insert but not read them).
+            "memory"
+                + java.io.File.separator
+                + "persistence"
+                + java.io.File.separator
+                + "EvidenceContentStore.java");
     try (Stream<Path> files = Files.walk(root)) {
       for (Path source : files.filter(p -> p.toString().endsWith(".java")).toList()) {
         String rel = root.relativize(source).toString();

@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -21,14 +22,21 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Outbound finding webhook subscriptions. Destinations must be on the configured allowlist. */
+/**
+ * Outbound webhook subscriptions for finding and investigation changes (FR-X-05). Destinations must
+ * be on the configured allowlist.
+ */
 @RestController
 @RequestMapping(path = "/api/v1/intelligence/webhooks", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Intelligence")
 public class WebhookController {
 
+  /** {@code events}: FINDING and/or INVESTIGATION; omitted means finding changes only. */
   public record SubscribeRequest(
-      @NotBlank String name, @NotBlank String url, @NotBlank String secretRef) {}
+      @NotBlank String name,
+      @NotBlank String url,
+      @NotBlank String secretRef,
+      @Size(max = 2) List<String> events) {}
 
   private final WebhookService webhooks;
 
@@ -41,9 +49,9 @@ public class WebhookController {
   @Operation(
       operationId = "createWebhookSubscription",
       summary =
-          "Subscribe an allowlisted HTTPS destination to finding changes. The signing secret is referenced, never supplied.")
+          "Subscribe an allowlisted HTTPS destination to finding changes, investigation changes or both. The signing secret is referenced, never supplied.")
   public SubscriptionView subscribe(CommandContext ctx, @Valid @RequestBody SubscribeRequest r) {
-    return webhooks.subscribe(ctx, r.name(), r.url(), r.secretRef());
+    return webhooks.subscribe(ctx, r.name(), r.url(), r.secretRef(), r.events());
   }
 
   @GetMapping

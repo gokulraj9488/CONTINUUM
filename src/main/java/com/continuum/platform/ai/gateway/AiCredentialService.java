@@ -128,7 +128,11 @@ public class AiCredentialService {
       throw new ValidationException("CREDENTIAL_INVALID", "Enter the provider's API key");
     }
     byte[] sealed =
-        box.seal(KEY_REF, key.getBytes(StandardCharsets.UTF_8), aad(ctx.tenantId(), p.id()));
+        box.seal(
+            KEY_REF,
+            ctx.tenantId(),
+            key.getBytes(StandardCharsets.UTF_8),
+            aad(ctx.tenantId(), p.id()));
     String fingerprint = fingerprint(key);
     String lastFour = key.substring(key.length() - 4);
     runner.execute(
@@ -322,7 +326,8 @@ public class AiCredentialService {
                 new ProviderCallContext.Credential(
                     providerId,
                     new String(
-                        box.open(KEY_REF, (byte[]) m.get("ciphertext"), aad(tenant, providerId)),
+                        box.open(
+                            KEY_REF, tenant, (byte[]) m.get("ciphertext"), aad(tenant, providerId)),
                         StandardCharsets.UTF_8)));
   }
 

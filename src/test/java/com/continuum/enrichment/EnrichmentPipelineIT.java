@@ -181,6 +181,69 @@ class EnrichmentPipelineIT extends EnrichmentScenario {
         .contains("I1");
   }
 
+  /**
+   * FR-I-12: drafted action descriptions, made only on a person's request, labelled as AI drafts,
+   * each proposed action citing the finding that makes it necessary, and no action created.
+   */
+  @Test
+  void draftActionDescriptionsAreMadeOnRequestCiteTheFindingAndCreateNoAction() {
+    World w = seed(true);
+    var inv =
+        investigations.create(
+            w.analyst(),
+            new InvestigationService.CreateCommand(
+                w.findingId(), null, w.analyst().actor().id(), null, "Leaver access", null));
+    drainAll();
+    var before = investigations.get(w.analyst(), inv.investigationId(), null);
+    assertThat(
+            status(
+                    enrichments.list(w.analyst(), "INVESTIGATION", inv.investigationId()),
+                    "DRAFT_ACTIONS")
+                .latestRequest())
+        .as("never made automatically")
+        .isNull();
+    assertThatThrownBy(
+            () ->
+                enrichments.request(
+                    w.analyst(),
+                    new EnrichmentService.RequestCommand(
+                        "FINDING", w.findingId(), "DRAFT_ACTIONS")))
+        .isInstanceOf(com.continuum.platform.error.ValidationException.class);
+
+    var request =
+        enrichments.request(
+            w.analyst(),
+            new EnrichmentService.RequestCommand(
+                "INVESTIGATION", inv.investigationId(), "DRAFT_ACTIONS"));
+    assertThat(request.origin()).isEqualTo("HUMAN");
+    drainAll();
+    var done =
+        status(
+            enrichments.list(w.analyst(), "INVESTIGATION", inv.investigationId()), "DRAFT_ACTIONS");
+    assertThat(done.latestRequest().state()).isEqualTo("COMPLETED");
+    var e = done.latestEnrichment();
+    assertThat(e.label()).isEqualTo("AI-generated, advisory");
+    var trace = enrichments.trace(w.analyst(), e.enrichmentId());
+    Set<String> packageAliases = aliases(trace.aliasMap());
+    assertThat(e.content().path("statements"))
+        .anySatisfy(
+            s -> {
+              assertThat(s.path("topic").asString()).isEqualTo("PROPOSED_ACTION");
+              assertThat(s.path("kind").asString()).isEqualTo("CLAIM");
+              assertThat(s.path("citations").toString()).contains("N1");
+            });
+    for (JsonNode s : e.content().path("statements")) {
+      assertThat(IndependentCitationCheck.compliant("DRAFT_ACTIONS", s, packageAliases))
+          .as(s.toString())
+          .isTrue();
+    }
+    // A draft is not an action: the investigation, its state and its actions are untouched.
+    var after = investigations.get(w.analyst(), inv.investigationId(), null);
+    assertThat(after.state()).isEqualTo(before.state());
+    assertThat(after.detailsVersion()).isEqualTo(before.detailsVersion());
+    assertThat(after.actions()).isEqualTo(before.actions());
+  }
+
   @Test
   void anEnrichmentIsOutdatedWhenACitedFactChangesValueNotWhenItIsMerelyReObserved() {
     World w = seed(true);

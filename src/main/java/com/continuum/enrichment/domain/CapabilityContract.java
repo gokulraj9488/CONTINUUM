@@ -58,6 +58,20 @@ public enum CapabilityContract {
           "OUTCOME", EnumSet.of(AliasKind.O, AliasKind.I),
           "OPEN_POINT", EnumSet.allOf(AliasKind.class))),
   /**
+   * Draft action descriptions (FR-I-12): each proposed action, as a claim, cites the finding, fact,
+   * entity or investigation that makes it necessary; a completion check cites a finding, fact or
+   * verification requirement. At least one claim must be valid, so a list of unfounded proposals is
+   * rejected. Nothing here creates an action: a person does, after editing.
+   */
+  DRAFT_ACTIONS(
+      AiCapability.DRAFT_ACTIONS,
+      null,
+      true,
+      topics(
+          "PROPOSED_ACTION", EnumSet.of(AliasKind.N, AliasKind.F, AliasKind.X, AliasKind.I),
+          "COMPLETION_CHECK", EnumSet.of(AliasKind.N, AliasKind.F, AliasKind.R),
+          "OPEN_POINT", EnumSet.allOf(AliasKind.class))),
+  /**
    * An explanation of a finished assurance run: every statement cites items of that run (T). A
    * claim restates a stored result; interpretation and suggestions are hypotheses, which is what
    * keeps verified facts, AI interpretation and human action apart. At least one claim must be

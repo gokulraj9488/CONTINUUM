@@ -108,6 +108,7 @@ abstract class EnrichmentScenario extends IntegrationFlowTest {
             "SIMILAR_CASES",
             "SCOPE_SUGGESTION",
             "DRAFT_NARRATIVE",
+            "DRAFT_ACTIONS",
             "ASSURANCE_EXPLANATION")) {
       ArrayNode r = routes.putArray(c);
       for (String key : route) {
