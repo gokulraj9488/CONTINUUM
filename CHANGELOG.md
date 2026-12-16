@@ -9,6 +9,12 @@ conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented pr
 Completes the documented product scope. Verified locally with synthetic data at ₹0. Live AI, live Entra, SSO, remote CI,
 hosting and independent review remain pending external access. Nothing here makes the product production-ready.
 
+### Added for a hosted acceptance deployment (2026-12-16; branch deploy/render-full-product, prepared, not applied)
+
+- `ops/render/render-product.yaml`: Render Free blueprint for the full product (two web services; the database is a Neon Free project). Live AI and scheduled Entra sync stay off; synthetic data only.
+- `ops/render/generate-product-secrets.sh`, `ops/render/init-neon-roles.sh` (with a rolled-back `--check` dry run), `docs/RENDER_NEON_PRODUCT_DEPLOYMENT.md`.
+- Console: the session cookie's `Secure` attribute is forced on behind a TLS proxy or when `CONSOLE_PUBLIC_BASE_URL` is https (`cookieSecure`, 5 tests; console tests now 76).
+
 ### Fixed during owner acceptance (from 2026-12-15; in the source, not yet in an image)
 - **"The CONTINUUM API cannot be reached" although the organisation was created.** The console gave up after 20 s and
   reported every failure with that text. Timeouts (`BACKEND_TIMEOUT`), lost connections (`BACKEND_CONNECTION_LOST`) and
