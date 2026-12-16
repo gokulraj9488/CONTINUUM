@@ -101,17 +101,21 @@ class PeriodicReverificationIT extends InvestigationScenario {
    * they are written. The V027 trigger makes a request due at the database's wall clock, while this
    * scenario runs on a simulated clock months earlier, so the worker would not consider it due yet;
    * in a deployment the two clocks agree. Only the request's due time is moved (a column the worker
-   * itself reschedules); the record and its signature are produced by the product code.
+   * itself reschedules) and only for this scenario's tenant, so requests left pending by other
+   * tests sharing the database are neither touched nor relied on; the record and its signature are
+   * produced by the product code.
    */
-  private void signRequestedRecords() {
+  private void signRequestedRecords(World w) {
     try (Connection c = TestDatabase.superuserConnection();
         PreparedStatement ps =
             c.prepareStatement(
                 "UPDATE platform.outbox SET available_at = ? WHERE status = 'PENDING'"
-                    + " AND event_type = 'trust.signature.requested' AND available_at > ?")) {
+                    + " AND event_type = 'trust.signature.requested' AND available_at > ?"
+                    + " AND tenant_id = ?")) {
       Timestamp now = Timestamp.from(clock.instant());
       ps.setTimestamp(1, now);
       ps.setTimestamp(2, now);
+      ps.setObject(3, w.tenant().id());
       ps.executeUpdate();
     } catch (SQLException e) {
       throw new IllegalStateException(e);
@@ -135,7 +139,7 @@ class PeriodicReverificationIT extends InvestigationScenario {
     UUID id = closedVerified(w, 3);
     assertThat(eventsOfKind(w, id, "REVERIFICATION_SCHEDULED")).isEqualTo(1);
     UUID closure = investigations.get(w.analyst(), id, null).outcomes().get(0).outcomeId();
-    signRequestedRecords();
+    signRequestedRecords(w);
     TrustService.Verification signedAtClosure = closureSignature(w, closure);
     assertThat(signedAtClosure.status()).isEqualTo(TrustService.Status.VALID);
     int resultsAtClosure =
