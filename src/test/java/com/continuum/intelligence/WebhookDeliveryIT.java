@@ -77,6 +77,9 @@ class WebhookDeliveryIT extends IntegrationFlowTest {
         });
     server.start();
     url = "http://127.0.0.1:" + server.getAddress().getPort() + "/hook";
+    // Every test runs on simulated time: a failed delivery's retry (retry-base 2 s) must become due
+    // only when a test advances the clock, never because a slow runner let real time pass.
+    clock.set(Instant.now());
   }
 
   @AfterEach
@@ -197,9 +200,6 @@ class WebhookDeliveryIT extends IntegrationFlowTest {
 
   @Test
   void aFailingReceiverIsRetriedWithBackoffAndEveryAttemptIsRecorded() {
-    // Pin the clock so the backoff is judged against simulated time only: on a slow runner real
-    // time must not make the 2 s retry due before the test advances the clock.
-    clock.set(Instant.now());
     seed("outbound-retry");
     failuresLeft.set(2);
     produceFinding();
