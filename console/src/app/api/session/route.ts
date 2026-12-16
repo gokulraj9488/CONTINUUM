@@ -15,6 +15,7 @@ import {
 } from "@/lib/server/session";
 import { IdentityError, identityProblem } from "@/lib/server/identity";
 import { failureBody, upstreamFailure } from "@/lib/server/upstream";
+import { cookieSecure } from "@/lib/server/cookie-security";
 
 export const dynamic = "force-dynamic";
 
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
     httpOnly: true,
     sameSite: "strict",
     path: "/",
-    secure: request.nextUrl.protocol === "https:",
+    secure: cookieSecure(request),
     maxAge: 60 * 60 * 6,
   });
   return res;

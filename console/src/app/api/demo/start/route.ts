@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { COOKIE, accessCodeMatches, accessCodeRequired, encodeCookie } from "@/lib/server/session";
 import { SandboxError, allowStart, createSandbox, publicDemoEnabled } from "@/lib/server/sandbox";
+import { cookieSecure } from "@/lib/server/cookie-security";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
       httpOnly: true,
       sameSite: "strict",
       path: "/",
-      secure: request.nextUrl.protocol === "https:",
+      secure: cookieSecure(request),
       maxAge,
     });
     return res;

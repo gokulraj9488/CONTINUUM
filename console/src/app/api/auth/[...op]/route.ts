@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { COOKIE, decodeCookie, encodeCookie } from "@/lib/server/session";
 import { IdentityError, ORGANISATION_CREATE_TIMEOUT_MS, clientAddress, forgetTokens, identity, identityProblem, productEnabled } from "@/lib/server/identity";
+import { cookieSecure } from "@/lib/server/cookie-security";
 
 export const dynamic = "force-dynamic";
 
@@ -31,14 +32,14 @@ function guard(request: NextRequest): NextResponse | null {
 
 function withSession(request: NextRequest, res: NextResponse, session: string | null, membership?: string | null) {
   if (session === null) {
-    res.cookies.set(COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0, secure: request.nextUrl.protocol === "https:" });
+    res.cookies.set(COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0, secure: cookieSecure(request) });
     return res;
   }
   res.cookies.set(COOKIE, encodeCookie({ u: session, ...(membership ? { m: membership } : {}) }), {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    secure: request.nextUrl.protocol === "https:",
+    secure: cookieSecure(request),
     maxAge: SESSION_MAX_AGE,
   });
   return res;

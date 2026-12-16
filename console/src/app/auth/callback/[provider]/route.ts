@@ -2,6 +2,7 @@ import { redirectTo } from "@/lib/server/redirect";
 import { NextRequest, NextResponse } from "next/server";
 import { COOKIE, encodeCookie } from "@/lib/server/session";
 import { IdentityError, identity, productEnabled } from "@/lib/server/identity";
+import { cookieSecure } from "@/lib/server/cookie-security";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      secure: request.nextUrl.protocol === "https:",
+      secure: cookieSecure(request),
       maxAge: 12 * 60 * 60,
     });
     res.cookies.set("ct_oidc", "", { path: "/auth/callback", maxAge: 0 });

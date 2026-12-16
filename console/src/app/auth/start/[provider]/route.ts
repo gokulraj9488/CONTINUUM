@@ -1,6 +1,7 @@
 import { redirectTo } from "@/lib/server/redirect";
 import { NextRequest, NextResponse } from "next/server";
 import { IdentityError, identity, productEnabled } from "@/lib/server/identity";
+import { cookieSecure } from "@/lib/server/cookie-security";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
       httpOnly: true,
       sameSite: "lax",
       path: "/auth/callback",
-      secure: request.nextUrl.protocol === "https:",
+      secure: cookieSecure(request),
       maxAge: 600,
     });
     return res;
