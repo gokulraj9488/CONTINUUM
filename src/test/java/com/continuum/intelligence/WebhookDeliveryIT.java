@@ -82,6 +82,7 @@ class WebhookDeliveryIT extends IntegrationFlowTest {
   @AfterEach
   void stopReceiver() {
     server.stop(0);
+    clock.useSystemTime();
   }
 
   private TenantFixture tenant;
@@ -196,6 +197,9 @@ class WebhookDeliveryIT extends IntegrationFlowTest {
 
   @Test
   void aFailingReceiverIsRetriedWithBackoffAndEveryAttemptIsRecorded() {
+    // Pin the clock so the backoff is judged against simulated time only: on a slow runner real
+    // time must not make the 2 s retry due before the test advances the clock.
+    clock.set(Instant.now());
     seed("outbound-retry");
     failuresLeft.set(2);
     produceFinding();
