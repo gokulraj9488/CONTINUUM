@@ -1,13 +1,12 @@
 # CONTINUUM
 
-> **Product freeze, 2026-12-13.** Feature development is complete within the documented product scope and verified
-> locally with synthetic data. It is not hosted and not production-ready; live AI, live Entra/SSO, remote CI and an
-> independent security review are pending external access. Start with
-> [docs/FINAL_PRODUCT_OVERVIEW.md](docs/FINAL_PRODUCT_OVERVIEW.md); limitations are in
-> [docs/PRODUCT_LIMITATIONS.md](docs/PRODUCT_LIMITATIONS.md). The history below is kept as written: where it mentions
-> a "public site", a "reviewer demonstration" host or "automated reviewer-demo delivery", that describes a deployment
-> path that was prepared but **never run**. Nothing is hosted anywhere. To run the product locally, see
-> [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md).
+> **Reviewers: start with [docs/REVIEWER_GUIDE.md](docs/REVIEWER_GUIDE.md).**
+>
+> **Status, 2026-12-17.** The full product runs as a free acceptance environment (Render Free and Neon Free) with
+> synthetic data. It is **not production-ready**. No live AI provider, real identity provider or real HR system has been
+> connected, and there has been no independent security review. Limitations are in
+> [docs/PRODUCT_LIMITATIONS.md](docs/PRODUCT_LIMITATIONS.md). The history below is kept as written: where it says that
+> nothing is hosted or deployed, or describes a public reviewer demonstration, it predates this environment.
 
 Persistent GRC intelligence layer. **Phase 2: Persistent Memory Core and Platform** is conditionally accepted. **Phase 3:
 Continuous Change Intelligence** is implemented and every engineering criterion is closed (P3-AC-04, the 9,000,000-event dry-run, passed in run R12-C; P3-AC-08 is enforced by the database), and it is **accepted with a documented product-owner waiver of P3-AC-09** (2026-11-14): the independent non-engineer usability session was not conducted and no independent usability success is claimed ([docs/PHASE3_P3_AC_09_DISPOSITION.md](docs/PHASE3_P3_AC_09_DISPOSITION.md)). The connector contract v1 is frozen (CC-1), D-7 and ADR-019 are accepted and CC-2 (a causation identifier) is deferred (all 2026-11-13). The product definition lives in
@@ -88,7 +87,7 @@ with the `local` profile). The committed snapshot is [docs/api/openapi.json](doc
 | `src/main/java/com/continuum/platform/ai` | Provider abstraction and adapters (Gemini, Groq, Ollama, OpenAI, Anthropic, stub; only the stub has been run, the others against mock servers), model catalogue, tenant AI policy, budget ledger, routing, circuit breakers, the egress client. |
 | `src/main/resources/enrichment/templates` | Versioned prompt templates and output schemas, locked by `templates.lock`. |
 | `console` | The operator console (Next.js, TypeScript, Tailwind CSS): a thin client of the REST API. |
-| `src/main/resources/db/migration` | Flyway migrations V001 to V041. |
+| `src/main/resources/db/migration` | Flyway migrations V001 to V042. |
 | `ops/db` | Database role provisioning (runs once, outside Flyway). |
 | `ops/presenter`, `ops/hardened`, `ops/backup`, `ops/monitoring`, `ops/render` | Local presenter stack, hardened overlay and browser-test runner, encrypted backup and restore rehearsal, local monitor and fault test, Render Free showcase preparation (not deployed). |
 | `src/test` | Unit, architecture, PostgreSQL integration, contract and benchmark tests. |

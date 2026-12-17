@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAllowed } from "@/lib/proxy-policy";
 import { COOKIE, apiBase, gatewayHeaders, resolveSession, type ResolvedSession } from "@/lib/server/session";
 import { IdentityError, identityProblem } from "@/lib/server/identity";
-import { failureBody, upstreamFailure } from "@/lib/server/upstream";
+import { failureBody, gatewayFailure, parseJson, upstreamFailure } from "@/lib/server/upstream";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,8 @@ function problem(status: number, code: string, detail: string) {
  * A thin, allow-listed pass-through to the CONTINUUM REST API. It adds the caller's bearer token
  * (which never reaches the browser) and returns the backend's answer, status and body unchanged, so
  * a refusal by the backend (401, 403, 404, 409, 422) is shown to the person exactly as given. It
- * contains no business logic and decides nothing about who may do what.
+ * contains no business logic and decides nothing about who may do what. The one answer it replaces is a
+ * 502, 503 or 504 that the hosting platform gave in the API's place: that page is not the API's.
  */
 async function forward(request: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
@@ -67,6 +68,10 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
     // A 204, 205 or 304 answer has no body; the Response constructor refuses one, even an empty one.
     const empty = upstream.status === 204 || upstream.status === 205 || upstream.status === 304;
     const text = empty ? null : await upstream.text();
+    if (upstream.status >= 502 && upstream.status <= 504) {
+      const g = gatewayFailure(upstream.status, parseJson(text), { method, path: apiPath, timeoutMs: TIMEOUT_MS, startedAt });
+      if (g) return NextResponse.json(failureBody(g), { status: g.status });
+    }
     return new NextResponse(text, {
       status: upstream.status,
       headers: {

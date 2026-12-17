@@ -1,6 +1,6 @@
 import { apiBase, gatewayHeaders, type ResolvedSession } from "@/lib/server/session";
 import { IdentityError, accessToken, identity, productEnabled, type Me } from "@/lib/server/identity";
-import { upstreamFailure } from "@/lib/server/upstream";
+import { gatewayFailure, parseJson, upstreamFailure } from "@/lib/server/upstream";
 import type { ProductInfo } from "@/lib/types";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -25,13 +25,19 @@ const VIEW_TIMEOUT_MS = 10_000;
 
 async function read(path: string, headers: Record<string, string>): Promise<{ ok: boolean; status: number; json: unknown }> {
   const startedAt = Date.now();
+  const call = { method: "GET", path, timeoutMs: VIEW_TIMEOUT_MS, startedAt };
+  let res: Response;
+  let json: unknown;
   try {
-    const res = await fetch(`${apiBase()}${path}`, { headers, cache: "no-store", signal: AbortSignal.timeout(VIEW_TIMEOUT_MS) });
-    return { ok: res.ok, status: res.status, json: res.ok ? await res.json() : undefined };
+    res = await fetch(`${apiBase()}${path}`, { headers, cache: "no-store", signal: AbortSignal.timeout(VIEW_TIMEOUT_MS) });
+    json = res.ok ? await res.json() : parseJson(await res.text());
   } catch (e) {
-    const f = upstreamFailure(e, { method: "GET", path, timeoutMs: VIEW_TIMEOUT_MS, startedAt });
+    const f = upstreamFailure(e, call);
     throw new IdentityError(f.status, f.code, f.detail);
   }
+  const g = gatewayFailure(res.status, json, call);
+  if (g) throw new IdentityError(g.status, g.code, g.detail);
+  return { ok: res.ok, status: res.status, json: res.ok ? json : undefined };
 }
 
 async function organisationView(token: string): Promise<{ me: MeInOrganisation; directory: Record<string, string> }> {

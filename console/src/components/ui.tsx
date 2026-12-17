@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ApiError } from "@/lib/api";
+import { API_AWAY, apiReadiness } from "@/lib/api-readiness";
 import { label } from "@/lib/format";
 
 export function cn(...parts: (string | false | null | undefined)[]): string {
@@ -350,6 +351,25 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
 }
 
 /** A refusal or failure from the server, shown as given. 403 is presented as "not permitted". */
+/**
+ * Shown while the API is asleep, starting or restarting. The error stays visible; this only asks the
+ * readiness probe every five seconds and repeats the read once the API is ready. Reads only: a change is
+ * never sent again by itself.
+ */
+function WaitForApi({ onReady }: { onReady: () => void }) {
+  const [gaveUp, setGaveUp] = useState(false);
+  const ready = useRef(onReady);
+  useEffect(() => {
+    ready.current = onReady;
+  });
+  useEffect(() => apiReadiness(() => ready.current(), () => setGaveUp(true)), []);
+  return (
+    <p role="status" data-testid="waiting-for-api" className="mt-2">
+      {gaveUp ? "It is still not ready after five minutes. Try again, or tell your administrator." : "Waiting for it to be ready. This will load by itself."}
+    </p>
+  );
+}
+
 export function ErrorPanel({ error, onRetry }: { error: ApiError; onRetry?: () => void }) {
   const forbidden = error.status === 403;
   const missing = error.status === 404;
@@ -376,6 +396,7 @@ export function ErrorPanel({ error, onRetry }: { error: ApiError; onRetry?: () =
           {error.code}
           {error.problem.correlationId ? ` · ${error.problem.correlationId}` : ""}
         </div>
+        {onRetry && API_AWAY.has(error.code) && <WaitForApi onReady={onRetry} />}
         {onRetry && !forbidden && (
           <Button small className="mt-2" onClick={onRetry}>
             Try again

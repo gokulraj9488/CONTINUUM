@@ -132,6 +132,70 @@ test.describe.serial("the authenticated product (isolated environment)", () => {
     await visitor.close();
   });
 
+  // MEM-06: an entity as it was, and as it was known, between an import and the import that corrected it.
+  test("a corrected fact can be read as it was and as it was known, with its relationships", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await signIn(page, ANALYST, ANALYST_PASSWORD);
+    await expect(page).toHaveURL(/\/select|\/dashboard/);
+    if (page.url().includes("/select")) await page.getByTestId(`choose-${SLUG}`).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    const importFile = async (name: string) => {
+      await page.goto("/memory");
+      await page.getByTestId("grc-file").setInputFiles(`../docs/acceptance-samples/${name}`);
+      await page.getByTestId("grc-import").click();
+      await expect(page.getByTestId("grc-result")).toContainText("8 facts recorded · 0 unchanged");
+    };
+    // The local time a person would type, to the second, so the test need not wait for whole minutes.
+    const localNow = () =>
+      page.evaluate(() => {
+        const d = new Date();
+        return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+      });
+    const before = await localNow();
+    await page.waitForTimeout(2_000);
+    await importFile("memory-v1.csv");
+    await page.waitForTimeout(2_000);
+    const between = await localNow();
+    await page.waitForTimeout(2_000);
+    await importFile("memory-v2.csv");
+
+    await page.getByTestId("grc-items").locator("tr", { hasText: "CTL-1" }).getByRole("link", { name: "Open" }).click();
+    const facts = page.getByTestId("memory-facts");
+    await expect(facts).toContainText("within four hours");
+    await expect(page.getByTestId("memory-superseded")).toContainText("within one day");
+
+    for (const [mode, title] of [["WORLD_AT", /Facts as true at/], ["KNEW_AT", /Facts as known at/]] as const) {
+      await page.getByTestId("pit-mode").selectOption(mode);
+      await page.getByTestId("pit-at").fill(between);
+      await page.getByTestId("pit-apply").click();
+      await expect(page.getByText(title)).toBeVisible();
+      await expect(facts).toContainText("within one day");
+      await expect(facts).not.toContainText("within four hours");
+      await expect(facts).toContainText("Access control policy");
+      await expect(facts).toContainText("Unauthorised access by former staff");
+      await expect(page.getByTestId("memory-superseded")).toHaveCount(0);
+
+      await page.getByTestId("pit-at").fill(before);
+      await page.getByTestId("pit-apply").click();
+      await expect(page.getByText("No facts at this point in time")).toBeVisible();
+    }
+
+    // While the API is away the page says so, and loads by itself once the API is ready again.
+    let away = true;
+    await page.route("**/api/backend/api/v1/memory/entities/*/facts**", (route) =>
+      away ? route.fulfill({ status: 502, json: { status: 502, code: "BACKEND_NOT_READY", detail: "The CONTINUUM API is not answering yet." } }) : route.continue(),
+    );
+    await page.getByTestId("pit-at").fill(between);
+    await page.getByTestId("pit-apply").click();
+    await expect(page.getByTestId("waiting-for-api")).toBeVisible();
+    away = false;
+    await expect(facts).toContainText("within one day", { timeout: 20_000 });
+    await context.close();
+  });
+
   // FR-A-02: the tenant administrator changes what a role may do, and gives a person a custom role.
   test("the owner creates a custom role with a reason and gives it to the analyst", async ({ page }) => {
     await page.context().addCookies(JSON.parse((await import("node:fs")).readFileSync("test-results/product-admin.json", "utf8")).cookies);
