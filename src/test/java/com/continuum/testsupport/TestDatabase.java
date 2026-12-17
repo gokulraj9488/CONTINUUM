@@ -7,7 +7,9 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import javax.sql.DataSource;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -26,6 +28,7 @@ public final class TestDatabase {
 
   public static final String IMAGE = "postgres:16.4-alpine";
   public static final String DATABASE = "continuum";
+  private static final int MAX_CONNECTIONS = 300;
 
   private static final PostgreSQLContainer POSTGRES;
   private static final String JDBC_URL;
@@ -84,10 +87,17 @@ public final class TestDatabase {
             // The default 60 s is too short on a loaded developer machine, where the first start
             // of the database alone can take longer; waiting longer changes no check.
             .withStartupTimeout(java.time.Duration.ofMinutes(5));
+    // Spring keeps every test context of the run cached, each with its own connection pools, so the
+    // suite together needs more than PostgreSQL's default of 100 connections. Which tests run
+    // shortly before one that opens a new connection depends on the file order of the machine.
+    List<String> command =
+        new ArrayList<>(
+            List.of("postgres", "-c", "fsync=off", "-c", "max_connections=" + MAX_CONNECTIONS));
     if (Boolean.getBoolean("bench.profile")) {
       // Benchmark profiling only: statement statistics for the performance investigation.
-      postgres.withCommand("postgres", "-c", "shared_preload_libraries=pg_stat_statements");
+      command.addAll(List.of("-c", "shared_preload_libraries=pg_stat_statements"));
     }
+    postgres.withCommand(command.toArray(String[]::new));
     postgres.start();
     return postgres;
   }

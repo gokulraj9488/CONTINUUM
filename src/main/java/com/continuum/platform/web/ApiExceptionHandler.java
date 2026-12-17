@@ -6,6 +6,7 @@ import com.continuum.platform.error.NotFoundException;
 import com.continuum.platform.error.ValidationException;
 import com.continuum.platform.tenancy.MissingTenantContextException;
 import jakarta.validation.ConstraintViolationException;
+import java.sql.SQLException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -117,12 +118,25 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   ProblemDetail unexpected(Exception e) {
-    log.error("Unexpected error: {}", e.getClass().getName());
+    log.error("Unexpected error: {}", causes(e));
     return Problems.of(
         HttpStatus.INTERNAL_SERVER_ERROR,
         "INTERNAL_ERROR",
         "Server error",
         "The request could not be processed");
+  }
+
+  /** Class names and SQLState only: exception messages can embed row values. */
+  static String causes(Throwable e) {
+    StringBuilder out = new StringBuilder(e.getClass().getName());
+    int depth = 0;
+    for (Throwable t = e.getCause(); t != null && depth < 10; t = t.getCause(), depth++) {
+      out.append(" <- ").append(t.getClass().getName());
+      if (t instanceof SQLException sql && sql.getSQLState() != null) {
+        out.append(" sqlstate=").append(sql.getSQLState());
+      }
+    }
+    return out.toString();
   }
 
   @Override
