@@ -208,6 +208,9 @@ class WebhookDeliveryIT extends IntegrationFlowTest {
 
     drain();
     assertThat(received).as("the retry is not due yet (backoff)").hasSize(1);
+    clock.advance(Duration.ofMillis(1_900));
+    drain();
+    assertThat(received).as("still not due just before the 2 s backoff ends").hasSize(1);
     clock.advance(Duration.ofSeconds(3));
     drain();
     assertThat(received).as("second attempt after the first backoff").hasSize(2);
