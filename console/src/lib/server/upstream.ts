@@ -5,11 +5,13 @@
  *  - unreachable: no connection was made, so the API never saw the request.
  *  - timeout: the API did not answer within the limit. It may still be working, or have finished.
  *  - connection-lost: the connection broke after it was made. The request may have been carried out.
+ *  - gateway: the hosting platform answered 502, 503 or 504 in the API's place, because the API is asleep,
+ *    starting or restarting (see gatewayFailure).
  *
- * For a request that changes something, the last two leave the outcome unknown: it must be checked,
+ * For a request that changes something, the last three leave the outcome unknown: it must be checked,
  * not simply sent again.
  */
-export type UpstreamFailureKind = "unreachable" | "timeout" | "connection-lost";
+export type UpstreamFailureKind = "unreachable" | "timeout" | "connection-lost" | "gateway";
 
 export type UpstreamFailure = {
   kind: UpstreamFailureKind;
@@ -89,19 +91,54 @@ export function upstreamFailure(e: unknown, call: UpstreamCall): UpstreamFailure
       : kind === "unreachable"
         ? { kind, outcomeUnknown, status: 502, code: `${prefix}_UNAVAILABLE`, detail: `${name} cannot be reached` }
         : { kind, outcomeUnknown, status: 502, code: `${prefix}_CONNECTION_LOST`, detail: `The connection to ${name.replace(/^The /, "the ")} was lost. ${next}` };
+  logFailure(failure, call, cause ? { cause } : {});
+  return failure;
+}
+
+function logFailure(f: UpstreamFailure, call: UpstreamCall, extra: Record<string, unknown>): void {
   console.warn(
     JSON.stringify({
       event: "upstream_failure",
       operation: `${call.method} ${loggablePath(call.path)}`,
-      kind,
-      code: failure.code,
-      ...(cause ? { cause } : {}),
+      kind: f.kind,
+      code: f.code,
+      ...extra,
       timeoutMs: call.timeoutMs,
       elapsedMs: Date.now() - call.startedAt,
-      outcomeUnknown,
+      outcomeUnknown: f.outcomeUnknown,
     }),
   );
+}
+
+/**
+ * A 502, 503 or 504 that the API did not write, or null. Every error of the API carries a code; an answer
+ * without one comes from the hosting platform in front of it. It is neither a refusal nor the API's own
+ * error, so it is reported as the API not being ready, and the platform's page is never passed on.
+ */
+export function gatewayFailure(status: number, body: unknown, call: UpstreamCall): UpstreamFailure | null {
+  if (status < 502 || status > 504) return null;
+  if (typeof (body as { code?: unknown } | null | undefined)?.code === "string") return null;
+  const { name, prefix } = call.service ?? API;
+  const outcomeUnknown = call.changes ?? call.method !== "GET";
+  const next = outcomeUnknown ? "The change may still have been made: check before trying again" : "Try again when it is ready";
+  const failure: UpstreamFailure = {
+    kind: "gateway",
+    outcomeUnknown,
+    status,
+    code: `${prefix}_NOT_READY`,
+    detail: `${name} is not answering yet. It may be starting or restarting, which can take a few minutes. ${next}`,
+  };
+  logFailure(failure, call, { gatewayStatus: status });
   return failure;
+}
+
+/** The parsed body, or undefined when it is not JSON. */
+export function parseJson(text: string | null): unknown {
+  try {
+    return text ? (JSON.parse(text) as unknown) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The JSON body of a failure, in the API's error shape. */

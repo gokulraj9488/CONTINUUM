@@ -58,7 +58,7 @@ async function createOrganisation() {
 
 async function backendGet(path: string) {
   const { GET } = await import("@/app/api/backend/[...path]/route");
-  return GET(new NextRequest(`https://console.test/api/backend/${path}`, { headers }), { params: Promise.resolve({ path: path.split("/") }) });
+  return GET(new NextRequest(`https://console.test/api/backend/${path}`, { headers }), { params: Promise.resolve({ path: path.split("?")[0].split("/") }) });
 }
 
 describe("creating an organisation through the console", () => {
@@ -139,6 +139,86 @@ describe("other calls", () => {
     expect(res.status).toBe(504);
     expect(await res.json()).toMatchObject({ code: "BACKEND_TIMEOUT" });
     expect(received.at(-1)).toBe("GET /api/v1/investigations");
+  });
+});
+
+/**
+ * MEM-06: while the API sleeps or restarts, the hosting platform answers in its place, with a page that is
+ * not the API's. The first call it meets is the session check, so the request itself is never forwarded.
+ */
+describe("an answer from the hosting platform instead of the API (MEM-06)", () => {
+  const HISTORY = "api/v1/memory/entities/00000000-0000-4000-8000-000000000001/facts?mode=WORLD_AT&direction=OUTGOING&validAt=2026-12-17T15:40:00.000Z&knownAt=2026-12-17T15:40:00.000Z";
+  const membership = { membershipId: "m-1", tenantId: "t", slug: "s", organisationName: "S", productRole: "RISK_ANALYST", status: "ACTIVE" };
+  const gateway = (res: http.ServerResponse, status: number) => {
+    res.writeHead(status, { "Content-Type": "text/html" });
+    res.end("<html><body>Bad Gateway: internal-host-name</body></html>");
+  };
+  const signedIn = (path: string, res: http.ServerResponse, token: string): boolean => {
+    if (path.endsWith("/identity/session")) json(res, 200, { userId: "u", email: "e", displayName: "D", platformAdmin: false, mfaEnabled: true, mfaRequired: false, mfaSatisfied: true, memberships: [membership] });
+    else if (path.endsWith("/identity/token")) json(res, 200, { accessToken: token, expiresAt: new Date(Date.now() + 30_000).toISOString() });
+    else if (path.endsWith("/organisation/me")) json(res, 200, { actorId: "a", productRole: "RISK_ANALYST", allowedActions: [] });
+    else if (path.endsWith("/organisation/members")) json(res, 200, []);
+    else return false;
+    return true;
+  };
+
+  // Each case signs in anew: no access token is left from another one.
+  beforeEach(async () => (await import("@/lib/server/identity")).forgetTokens(SESSION));
+
+  it.each([502, 503, 504])("is reported as the API not being ready, not as a refusal (%i at the session check)", async (status) => {
+    handler = (_p, res) => gateway(res, status);
+    const res = await backendGet(HISTORY);
+    expect(res.status).toBe(status);
+    const body = await res.json();
+    expect(body.code).toBe("BACKEND_NOT_READY");
+    expect(body.detail).toMatch(/starting or restarting/);
+    expect(body.outcomeUnknown).toBeUndefined();
+    expect(JSON.stringify(body)).not.toMatch(/refused|internal-host-name/);
+    expect(received).toEqual(["GET /api/v1/identity/session"]);
+    const line = String(log.mock.calls[0][0]);
+    expect(JSON.parse(line)).toMatchObject({ operation: "GET /api/v1/identity/session", kind: "gateway", gatewayStatus: status });
+    expect(line).not.toMatch(/must-never-be-logged|internal-host-name/);
+  });
+
+  it("is reported the same way when the API goes away after the session check", async () => {
+    handler = (path, res) => void (signedIn(path, res, "after.session") || gateway(res, 502));
+    const res = await backendGet(HISTORY);
+    expect(res.status).toBe(502);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect((await res.json()).code).toBe("BACKEND_NOT_READY");
+  });
+
+  it("is reported the same way when the organisation cannot be opened", async () => {
+    handler = (path, res) => void (path.endsWith("/organisation/me") ? gateway(res, 502) : signedIn(path, res, "organisation.away"));
+    const res = await backendGet(HISTORY);
+    expect(res.status).toBe(502);
+    expect((await res.json()).code).toBe("BACKEND_NOT_READY");
+  });
+
+  it("says that a change may have been made when one was sent", async () => {
+    handler = (_p, res) => gateway(res, 502);
+    const res = await createOrganisation();
+    expect(res.status).toBe(502);
+    const body = await res.json();
+    expect(body).toMatchObject({ code: "BACKEND_NOT_READY", outcomeUnknown: true });
+    expect(body.detail).toContain("check before trying again");
+  });
+
+  it("leaves the API's own 503 as the API described it", async () => {
+    handler = (_p, res) => json(res, 503, { code: "TENANT_SETUP_BUSY", detail: "Try again in a moment" });
+    const res = await backendGet(HISTORY);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ code: "TENANT_SETUP_BUSY", detail: "Try again in a moment" });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each(["WORLD_AT", "KNEW_AT"])("does not touch a historical query once the API answers (%s)", async (mode) => {
+    const view = { mode, entries: [], supersededFacts: [], learnedLaterFacts: [] };
+    handler = (path, res) => void (signedIn(path, res, `healthy.${mode}`) || json(res, 200, view));
+    const res = await backendGet(HISTORY.replace("WORLD_AT", mode));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(view);
+    expect(received.at(-1)).toBe("GET /" + HISTORY.replace("WORLD_AT", mode));
   });
 });
 

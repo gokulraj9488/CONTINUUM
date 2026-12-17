@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { apiBase, gatewayHeaders } from "@/lib/server/session";
-import { failureBody, upstreamFailure } from "@/lib/server/upstream";
+import { failureBody, gatewayFailure, parseJson, upstreamFailure } from "@/lib/server/upstream";
 
 /**
  * The console's server-side client for CONTINUUM product identity (/api/v1/identity). Every call
@@ -107,13 +107,10 @@ export async function identity<T>(path: string, opts: Opts = {}): Promise<T> {
     const f = upstreamFailure(e, { method, path: `/api/v1/identity${path}`, timeoutMs, startedAt, changes: opts.changes });
     throw new IdentityError(f.status, f.code, f.detail, f.outcomeUnknown);
   }
-  let json: Record<string, unknown> | undefined;
-  try {
-    json = text ? (JSON.parse(text) as Record<string, unknown>) : undefined;
-  } catch {
-    json = undefined;
-  }
+  const json = parseJson(text) as Record<string, unknown> | undefined;
   if (!res.ok) {
+    const g = gatewayFailure(res.status, json, { method, path: `/api/v1/identity${path}`, timeoutMs, startedAt, changes: opts.changes });
+    if (g) throw new IdentityError(g.status, g.code, g.detail, g.outcomeUnknown);
     throw new IdentityError(
       res.status,
       typeof json?.code === "string" ? json.code : `HTTP_${res.status}`,
