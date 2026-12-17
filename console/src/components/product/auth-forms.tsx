@@ -99,11 +99,11 @@ const noSubscription = () => () => undefined;
  * A form that stays disabled until the page's scripts are running. Before that, the browser would submit it
  * natively: the page reloads, the typed values are lost, nothing reaches the server and no error is shown.
  */
-export function AuthForm({ onSubmit, className, children }: { onSubmit: (e: FormEvent) => void; className?: string; children: ReactNode }) {
+export function AuthForm({ onSubmit, className, children, disabled = false }: { onSubmit: (e: FormEvent) => void; className?: string; children: ReactNode; disabled?: boolean }) {
   const ready = useSyncExternalStore(noSubscription, () => true, () => false);
   return (
     <form onSubmit={onSubmit}>
-      <fieldset disabled={!ready} className={`min-w-0 ${className ?? ""}`}>
+      <fieldset disabled={!ready || disabled} className={`min-w-0 ${className ?? ""}`}>
         {children}
       </fieldset>
     </form>
@@ -116,10 +116,45 @@ export function ProductLogin({ ssoError, selfSignup }: { ssoError?: string; self
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [providers, setProviders] = useState<{ id: string; displayName: string }[]>([]);
+  const [apiReady, setApiReady] = useState(false);
+  const [apiWaitSeconds, setApiWaitSeconds] = useState(0);
   const { busy, error, run } = useSubmit();
+
+  // Render Free services sleep when idle. Wake the API with safe GET readiness probes and do not
+  // let users submit credentials until the backend is actually ready. Never retry a login POST.
   useEffect(() => {
-    auth<{ id: string; displayName: string }[]>("oidc/providers", undefined, "GET").then(setProviders).catch(() => setProviders([]));
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const startedAt = Date.now();
+
+    async function pollReadiness() {
+      try {
+        const response = await fetch("/api/system/readiness", { cache: "no-store" });
+        const result = (await response.json().catch(() => ({}))) as { status?: string };
+        if (!cancelled && response.ok && result.status === "ready") {
+          setApiReady(true);
+          return;
+        }
+      } catch {
+        // A cold or restarting API is expected to be temporarily unreachable.
+      }
+      if (!cancelled) {
+        setApiWaitSeconds(Math.floor((Date.now() - startedAt) / 1000));
+        timer = setTimeout(pollReadiness, 5_000);
+      }
+    }
+
+    void pollReadiness();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!apiReady) return;
+    auth<{ id: string; displayName: string }[]>("oidc/providers", undefined, "GET").then(setProviders).catch(() => setProviders([]));
+  }, [apiReady]);
   function submit(e: FormEvent) {
     e.preventDefault();
     run(async () => {
@@ -131,7 +166,22 @@ export function ProductLogin({ ssoError, selfSignup }: { ssoError?: string; self
     <Frame title="Sign in" subtitle="Your CONTINUUM workspace" testId="product-login">
       {ssoError && <Problem error={new ApiError(401, { code: ssoError })} />}
       <Problem error={error} />
-      <AuthForm onSubmit={submit} className="space-y-4">
+      {!apiReady && (
+        <div role="status" aria-live="polite" data-testid="api-waking" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-900">
+          <span className="font-medium">Waking up CONTINUUM services…</span>
+          <span className="mt-1 block text-amber-800">
+            {apiWaitSeconds >= 10
+              ? "The backend is starting. This can take up to 90 seconds on the free hosting tier. Keep this page open; sign-in will become available automatically."
+              : "Checking that the backend is ready before enabling sign-in."}
+          </span>
+        </div>
+      )}
+      {apiReady && (
+        <p role="status" data-testid="api-ready" className="mb-4 text-xs text-emerald-700">
+          Services ready
+        </p>
+      )}
+      <AuthForm onSubmit={submit} className="space-y-4" disabled={!apiReady || busy}>
         <Field label="E-mail address" htmlFor="email" required>
           <Input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} data-testid="login-email" />
         </Field>
