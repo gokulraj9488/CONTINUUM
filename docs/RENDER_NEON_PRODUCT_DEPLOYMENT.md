@@ -1,6 +1,7 @@
 # CONTINUUM full product on Render Free + Neon Free: acceptance deployment runbook
 
-Status: **prepared, not applied.** Nothing has been pushed, no Render or Neon account was used, no service exists.
+Status: **applied** as a free acceptance environment (updated 2026-12-17). The hosted database is PostgreSQL 18, not the
+16 shown below. The steps are kept as they were prepared.
 This hosts the **actual product** for **manual acceptance testing with synthetic data**. It is **not production hosting
 and is not claimed to be production ready.** The presenter blueprint `ops/render/render.yaml` is not used.
 

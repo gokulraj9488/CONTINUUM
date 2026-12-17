@@ -1,5 +1,9 @@
 # Product limitations
 
+> **Update, 2026-12-17.** The product now also runs as a free acceptance environment with synthetic data, and CI runs on
+> GitHub Actions. Statements below that nothing is hosted or that no CI run was observed describe 2026-12-13. The limits
+> of the hosted site are in [REVIEWER_GUIDE.md](REVIEWER_GUIDE.md). It is still not production-ready.
+
 Written for the product owner, presenters and client evaluators. This is the complete, plain list of what CONTINUUM
 does not do, does only partly, or has not been shown to do, as of the product freeze on 2026-12-13. It is drawn from
 [AP_4_REQUIREMENTS_TRACEABILITY.md](AP_4_REQUIREMENTS_TRACEABILITY.md) (statuses are copied, never upgraded here) and
