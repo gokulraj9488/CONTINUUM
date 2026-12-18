@@ -25,7 +25,11 @@ public record TenantFixture(
   public static TenantFixture provision(String prefix, String issuer) {
     byte[] r = new byte[4];
     new SecureRandom().nextBytes(r);
-    String slug = prefix + "-" + HexFormat.of().formatHex(r);
+    return provisionExact(prefix + "-" + HexFormat.of().formatHex(r), issuer);
+  }
+
+  /** Provisions a tenant with exactly this slug (a test that must name it in configuration). */
+  public static TenantFixture provisionExact(String slug, String issuer) {
     String admin = "admin@" + slug;
     try (Connection c = TestDatabase.provisionerConnection();
         PreparedStatement ps =

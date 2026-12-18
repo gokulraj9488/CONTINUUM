@@ -1,0 +1,79 @@
+# Unified demonstration: acceptance report
+
+Branch: `feature/unified-scenario`, from `deploy/render-full-product` at `0032016`. Date: 2026-12-18.
+Not merged, not deployed, not pushed at the time of writing.
+
+## Status key
+
+| Status | Meaning |
+|---|---|
+| PASS | Executed in this work and passed |
+| FAIL | Executed in this work and failed |
+| NOT RUN | Written but not executed here. The reason is given |
+| BLOCKED | Needs something not available: Docker, the hosted deployment, or approval |
+| DOCUMENTED ONLY | Described for the owner to perform |
+
+Docker was not started, as instructed. All integration tests (`*IT`) need Docker (Testcontainers PostgreSQL), so none ran locally. They run in GitHub CI.
+
+## Tests executed locally
+
+| Check | Command | Result |
+|---|---|---|
+| Backend unit, architecture and format checks | `mvn -B spotless:check test` | **PASS**: 367 tests, 0 failures. Includes `ArchitectureTest` (52), `ApiSchemaNamesTest`, `ScenarioDatasetTest` (5, new) |
+| Backend compile, including all ITs | as above (test-compile) | **PASS** |
+| Console type check | `npx tsc --noEmit` | **PASS** |
+| Console lint (changed files) | `npx eslint …` | **PASS** |
+| Console unit tests | `npx vitest run` | **PASS**: 18 files, 96 tests. Includes the new `scenario.test.ts` and the scenario case in `proxy-policy.test.ts` |
+| Console production build | `next build` | **NOT RUN**: skipped to spare the 7.5 GB host. CI builds it |
+
+The first backend run failed one test, `ApiSchemaNamesTest`. Three scenario response types (`RunSummary`, `RunDetail`, `ReplayView`) had the same API schema names as the assurance module's. They were renamed with a `Scenario` prefix and the suite then passed. No test or assertion was changed.
+
+## Acceptance tests written, not run locally
+
+`src/test/java/com/continuum/scenario/ScenarioRunIT.java` (needs Docker). **NOT RUN**, to run in CI.
+
+| ID | What it asserts |
+|---|---|
+| SC-01 | An administrator prepares the showcase. All 12 stages are COMPLETE, each evaluated against persisted data, with the dataset hash recorded and a stage history of at least 13 records |
+| SC-02 | The read-only reviewer can read the showcase, but its attempts to close the investigation or claim completion are refused |
+| SC-03 | The reviewer runs a fresh scenario. All stages are COMPLETE, and the showcase's stages, records and finding count are unchanged |
+| SC-04 | Replay reproduces every stage with the live finding count unchanged. The replay is stored with its hash |
+| SC-05 | Comparing the showcase and the fresh run shows 0 stage differences. The report carries a SHA-256 |
+| SC-06 | The API over HTTP with the reviewer's token returns 200. Another organisation gets 404 for the run (tenant isolation) |
+| SC-07 | An organisation that is not designated cannot start a run |
+| SC-08 | Only an administrator can prepare the showcase. The read-only reviewer's attempt to start the first run is refused and nothing is recorded |
+
+The AI stage in the IT uses the deterministic test stub (`stub-a`, approved in the test profile), not a live provider.
+
+## Security and tenant isolation
+
+| Control | How it is enforced | Evidence |
+|---|---|---|
+| Tenant isolation of scenario records | Forced RLS on all three tables, so every read and write runs in the caller's tenant transaction | V043. SC-06 (CI) |
+| Completed records cannot be changed | Update, delete and truncate triggers reject the change. The service has no update path | V043 |
+| Showcase never overwritten | Unique partial index (one SHOWCASE per tenant). Fresh runs use new run numbers, people and sources | V043. SC-03 (CI) |
+| Read-only reviewer cannot change product records | Existing policy (auditor_readonly holds no write action). Unchanged | SC-02 (CI) |
+| Runs only in designated organisations | `continuum.scenario.showcase-tenants`, checked on every start and replay | SC-07 (CI) |
+| Bounded run right for reviewers | `scenario.run` is HUMAN only, rate-limited per day, and audited | V043, `ScenarioService` |
+| No secrets in the browser | The console calls only the six proxied operations. No provider or connector secret is returned | `proxy-policy.ts`. Proxy test PASS |
+| Sandbox demo mode not used | The module does not use `DemoGuard` or the demo HTTP API. `DemoGuard` is unchanged | Code |
+| Synthetic data labelled | Dataset, report and console carry a synthetic notice. Domain `northwind.example` | `ScenarioDatasetTest` PASS |
+| AI cannot change decisions | The evaluator records the finding's severity and assessment after enrichment. AI output is advisory | `ScenarioEvaluator` |
+
+## Not done, and why
+
+| Item | Status | Reason |
+|---|---|---|
+| Screenshots of the running interface | BLOCKED | Needs a running environment: local Docker or a hosted deployment. Both need approval |
+| Hosted reviewer organisation and account | DOCUMENTED ONLY | Needs deployment approval. Steps are in `docs/UNIFIED_DEMONSTRATION.md` |
+| AI stage COMPLETE on the hosted product | BLOCKED | Live AI is off under the ₹0 rule. On the hosted product the stage will show BLOCKED |
+| `ScenarioRunIT` and all other ITs | NOT RUN | Docker not started. They run in CI once the branch is pushed |
+
+## Known limitations
+
+These are documented in `docs/UNIFIED_DEMONSTRATION.md`:
+
+- The synthetic identity provider keeps its state in memory and loses it on restart.
+- An unsuccessful showcase is kept as it is.
+- One run executes at a time per API instance.
+- Free-tier wake-up delay.

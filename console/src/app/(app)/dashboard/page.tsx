@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ClipboardList, Clock, Hourglass, Plug, SearchCheck, ShieldAlert, ShieldCheck, Stamp } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, ClipboardList, FlaskConical, Clock, Hourglass, Plug, SearchCheck, ShieldAlert, ShieldCheck, Stamp } from "lucide-react";
 import { BudgetNotice } from "@/components/ai/budget-notice";
 import { Person, useSession } from "@/components/session";
 import { Badge, Card, CardHeader, EmptyState, ErrorPanel, Loading, PageHeader, PriorityBadge, ResultBadge, StateBadge, Table, linkAction, td, th } from "@/components/ui";
@@ -10,6 +11,7 @@ import type { ApiError } from "@/lib/api";
 import { fmtDateTime, label } from "@/lib/format";
 import { useApi, useLoader } from "@/lib/hooks";
 import type { FindingSummary } from "@/lib/types";
+import type { ScenarioOverview } from "@/lib/scenario";
 import { isPending, loadWork, openRequirements, overdueActions, uninvestigated, unverifiedClosures as closedUnverified, verificationCounts } from "@/lib/workqueue";
 
 function Tile({ icon: Icon, title, value, hint, tone, testId }: { icon: typeof ClipboardList; title: string; value: string | number; hint: string; tone: string; testId: string }) {
@@ -42,6 +44,18 @@ export default function Dashboard() {
   const stale = useApi<unknown[]>("/memory/conclusions/stale?limit=200");
   const sources = useApi<{ state: string }[]>("/integration/sources");
   const rejections = useApi<unknown[]>("/integration/rejections?limit=50");
+  // In an organisation designated for the synthetic end-to-end scenario, the completed scenario is
+  // the landing experience: the first dashboard visit of a browser session opens it. Elsewhere the
+  // request is refused or absent and nothing changes.
+  const scenario = useApi<ScenarioOverview>("/scenario/runs");
+  const scenarioReady = !!(scenario.data?.showcaseTenant && scenario.data.showcaseRunId);
+  const router = useRouter();
+  useEffect(() => {
+    if (!scenarioReady || typeof window === "undefined") return;
+    if (window.sessionStorage.getItem("continuum.scenario.landed")) return;
+    window.sessionStorage.setItem("continuum.scenario.landed", "1");
+    router.replace("/scenario");
+  }, [scenarioReady, router]);
 
   // What could not be loaded is unknown. It is never shown as zero or as "nothing is waiting".
   const known = (value: number) => (work.data ? value : work.error ? "n/a" : "…");
@@ -67,6 +81,15 @@ export default function Dashboard() {
     <div>
       <PageHeader title="Dashboard" subtitle={`Welcome, ${s.name}. This is what needs attention in your organisation.`} />
       <BudgetNotice />
+      {scenarioReady && (
+        <Link href="/scenario" data-testid="scenario-banner" className="mb-6 flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-4 text-sm text-indigo-900 hover:bg-indigo-100">
+          <FlaskConical className="h-5 w-5 shrink-0" />
+          <span>
+            <span className="block font-medium">Explore the completed end-to-end scenario</span>
+            <span className="block text-indigo-800">Synthetic Northwind data: detection, investigation, approved remediation, independent verification, replay and the evidence report.</span>
+          </span>
+        </Link>
+      )}
 
       {work.error && (
         <Card className="mb-6">

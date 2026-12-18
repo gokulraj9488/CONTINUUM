@@ -19,6 +19,20 @@ describe("the proxy allow-list", () => {
     expect(isAllowed("GET", "/api/v1/investigations/notifications")).toBe(true);
   });
 
+  it("forwards the scenario run operations and nothing else under that prefix", () => {
+    expect(isAllowed("GET", "/api/v1/scenario/runs")).toBe(true);
+    expect(isAllowed("POST", "/api/v1/scenario/runs")).toBe(true);
+    expect(isAllowed("GET", `/api/v1/scenario/runs/${U}`)).toBe(true);
+    expect(isAllowed("GET", `/api/v1/scenario/runs/${U}/report`)).toBe(true);
+    expect(isAllowed("POST", `/api/v1/scenario/runs/${U}/replay`)).toBe(true);
+    expect(isAllowed("GET", "/api/v1/scenario/compare")).toBe(true);
+    expect(isAllowed("PUT", `/api/v1/scenario/runs/${U}`)).toBe(false);
+    expect(isAllowed("DELETE", `/api/v1/scenario/runs/${U}`)).toBe(false);
+    expect(isAllowed("POST", `/api/v1/scenario/runs/${U}`)).toBe(false);
+    expect(isAllowed("POST", `/api/v1/scenario/runs/${U}/report`)).toBe(false);
+    expect(isAllowed("GET", "/api/v1/scenario/runs/not-a-uuid")).toBe(false);
+  });
+
   it("forwards investigation template calls (FR-I-14) and nothing else under that prefix", () => {
     expect(isAllowed("GET", "/api/v1/investigation-templates")).toBe(true);
     expect(isAllowed("GET", `/api/v1/investigation-templates/${U}`)).toBe(true);
