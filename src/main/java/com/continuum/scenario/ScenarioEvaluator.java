@@ -529,8 +529,9 @@ public class ScenarioEvaluator {
     if (selfApprovalsRefused == 0) {
       problems.add("no refused self-approval is in the audit chain");
     }
-    if (a.claimIds().size() < 2) {
-      problems.add("expected a premature claim and a later claim");
+    // Stage 8 ends with the premature claim; the second claim belongs to stage 9.
+    if (a.claimIds().isEmpty()) {
+      problems.add("no completion was claimed for the action");
     }
     RequirementView r = requirement(v, s);
     boolean claimNotTrusted =
@@ -576,6 +577,28 @@ public class ScenarioEvaluator {
       row.set("evidence", x.evidence());
       if (x.result().equals("VERIFIED")) {
         verified = x;
+      }
+    }
+    // The premature claim and the later claim: two claims, and a failed attempt before the success.
+    Optional<UUID> actionId = id(s, "actionId");
+    int claims =
+        v.actions().stream()
+            .filter(x -> actionId.isPresent() && x.actionId().equals(actionId.get()))
+            .findFirst()
+            .map(x -> x.claimIds().size())
+            .orElse(0);
+    d.put("claims", claims);
+    if (claims < 2) {
+      problems.add("expected the premature claim and a later claim");
+    }
+    if (verified != null) {
+      final ResultView success = verified;
+      boolean failedBefore =
+          r.results().stream()
+              .anyMatch(x -> x.result().equals("FAILED") && x.attemptNo() < success.attemptNo());
+      d.put("failedAttemptBeforeSuccess", failedBefore);
+      if (!failedBefore) {
+        problems.add("no failed verification attempt preceded the successful one");
       }
     }
     if (verified == null) {

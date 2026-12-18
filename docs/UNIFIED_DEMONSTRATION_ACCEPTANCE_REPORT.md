@@ -45,6 +45,20 @@ The first backend run failed one test, `ApiSchemaNamesTest`. Three scenario resp
 
 The AI stage in the IT uses the deterministic test stub (`stub-a`, approved in the test profile), not a live provider.
 
+## CI results
+
+The first CI run on `4d13cfa` (PR #3) passed the console, browser and image jobs. The backend job failed: 457 tests, 5 failures. Root causes and fixes:
+
+| Test | Cause | Fix |
+|---|---|---|
+| `ScenarioRunIT` | Stage 8 required two completion claims. The second claim is made in stage 9 and each stage is evaluated right after its own step, so stage 8 could never pass. This was an evaluator error, not a product defect. Stages 1–7 were already COMPLETE, AI included | Stage 8 requires the premature claim and its FAILED verification. Stage 9 now requires both claims and a FAILED attempt before the VERIFIED one (stricter than before) |
+| `MigrationUpgradeIT` | V043 rolled the new rules out to every existing tenant. The product rule (V037–V042 precedent) is that a migration never changes an existing tenant's policy | The in-migration rollout was removed. Existing tenants get the rules through the audited policy rollout |
+| `AiActorPolicyIT` | The AI actor had no explicit deny for the two new permissions | Template rules 410–411: `ai_system` DENY `scenario.read` and `scenario.run` |
+| `ProvisioningIT` | The new-tenant rule count is an inventory (309) | Updated to 322 (+11 scenario rules, +2 AI denies), with the reason in the comment, as for every earlier migration |
+| `MigrationAndPrivilegeIT` | The migration list is an inventory | `043` added |
+
+No assertion was weakened or removed.
+
 ## Security and tenant isolation
 
 | Control | How it is enforced | Evidence |

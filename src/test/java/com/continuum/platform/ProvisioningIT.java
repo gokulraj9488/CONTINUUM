@@ -58,8 +58,9 @@ class ProvisioningIT extends MemoryIntegrationTest {
                 .single())
         // 290 + V036: approver may verify signatures; + V037: 7 template rules; + V038: 6 memory
         // evidence content rules; + V039: tenant_admin may manage policy, ai_system may not;
-        // + V042: 3 system-actor rules for scheduled Entra sync.
-        .isEqualTo(309);
+        // + V042: 3 system-actor rules for scheduled Entra sync; + V043: 11 scenario rules and 2
+        // explicit AI denies.
+        .isEqualTo(322);
   }
 
   @Test

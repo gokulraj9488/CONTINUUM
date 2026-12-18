@@ -77,6 +77,10 @@ Schema `scenario`, three insert-only tables. Each has forced row-level security 
 | `scenario.read` | tenant_admin, analyst, auditor_readonly, integration_admin, action_owner, verifier, approver, risk_acceptor |
 | `scenario.run` | tenant_admin, analyst, auditor_readonly (HUMAN actors only) |
 
+The AI actor (`ai_system`) is explicitly denied both permissions.
+
+New organisations receive these rules from the policy template. Migrations never change an existing organisation's policy. An existing organisation receives the rules only when its administrator applies the audited policy rollout. The Northwind organisation is created after deployment, so it has them from the start.
+
 Starting a run or replay is also refused unless the organisation is designated as a showcase organisation (below). The first run (the completed showcase) also needs `platform.actor.create`, which only an organisation administrator holds, because it creates the synthetic personas.
 
 Granting `scenario.run` to `auditor_readonly` is a deliberate, bounded exception, for these reasons:

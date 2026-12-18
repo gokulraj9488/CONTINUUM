@@ -27,7 +27,7 @@ type NavItem = {
 
 const WORKSPACE: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/scenario", label: "End-to-end scenario", icon: FlaskConical, testId: "nav-scenario", needs: { action: "scenario.read", roles: ["tenant_admin", "analyst", "auditor_readonly", "integration_admin", "action_owner", "verifier", "approver", "risk_acceptor"], who: "a member of the organisation" } },
+  { href: "/scenario", label: "End-to-end scenario", icon: FlaskConical, testId: "nav-scenario", needs: { action: "scenario.read", roles: ["tenant_admin", "analyst", "auditor_readonly", "integration_admin", "action_owner", "verifier", "approver", "risk_acceptor"], who: "scenario access (a showcase organisation)" } },
   { href: "/assurance", label: "Assurance", icon: Scale, testId: "nav-assurance" },
   { href: "/memory", label: "Memory", icon: Database },
   { href: "/evidence", label: "Recorded evidence", icon: FileCheck2, testId: "nav-evidence" },

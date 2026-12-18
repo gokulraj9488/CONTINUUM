@@ -93,15 +93,11 @@ INSERT INTO platform.policy_template_rule (rule_no, role, action, effect, condit
   (406, 'risk_acceptor',     'scenario.read', 'ALLOW', '{}'),
   (407, 'tenant_admin',      'scenario.run',  'ALLOW', '{"actorType":["HUMAN"]}'),
   (408, 'analyst',           'scenario.run',  'ALLOW', '{"actorType":["HUMAN"]}'),
-  (409, 'auditor_readonly',  'scenario.run',  'ALLOW', '{"actorType":["HUMAN"]}');
+  (409, 'auditor_readonly',  'scenario.run',  'ALLOW', '{"actorType":["HUMAN"]}'),
+  -- The AI actor is denied every action it does not need, explicitly (see AiActorPolicyIT).
+  (410, 'ai_system',         'scenario.read', 'DENY',  '{}'),
+  (411, 'ai_system',         'scenario.run',  'DENY',  '{}');
 
-DO $rollout$
-DECLARE
-  t uuid;
-BEGIN
-  FOR t IN SELECT id FROM platform.tenant ORDER BY id LOOP
-    PERFORM platform.roll_out_policy_template(
-      t, 'V043: read and start end-to-end scenario runs (start only in designated showcase tenants)', 'migration V043');
-  END LOOP;
-END
-$rollout$;
+-- New tenants receive these rules from the template. Existing tenants receive them through the audited policy
+-- rollout when their administrator applies it; a migration never changes an existing tenant's policy
+-- (MigrationUpgradeIT).
