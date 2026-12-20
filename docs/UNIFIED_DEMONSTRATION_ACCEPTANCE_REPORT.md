@@ -109,7 +109,7 @@ No assertion was weakened or removed.
 |---|---|---|
 | Screenshots of the running interface | BLOCKED | Needs a running environment: local Docker or a hosted deployment. Both need approval |
 | Hosted reviewer organisation and account | DOCUMENTED ONLY | Needs deployment approval. Steps are in `docs/UNIFIED_DEMONSTRATION.md` |
-| AI stage COMPLETE on the hosted product | BLOCKED | Live AI is off under the ₹0 rule. On the hosted product the stage will show BLOCKED |
+| AI stage on the hosted product | NOT RUN | Not run on the hosted product. The Render blueprint configures the deterministic stub (`stub`, `stub-model-1`), so the stage may complete using the stub; whether the running service has those values is not verified. A COMPLETE result there would not be evidence of live AI. Live AI is off under the ₹0 rule and no live provider is claimed anywhere in this report |
 | `ScenarioRunIT` and all other ITs, locally | NOT RUN | Docker not started. They ran in GitHub CI and passed on `30a840a` (see "CI results"). Not run on the owner's machine or against a hosted deployment |
 
 ## Known limitations

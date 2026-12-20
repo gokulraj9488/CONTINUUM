@@ -60,7 +60,9 @@ The personas are HUMAN actors with no login.
 
 A stage is COMPLETE only when every condition holds. Otherwise it is FAILED (with the failed conditions listed), or BLOCKED when an earlier stage it depends on did not complete. Nothing in the code writes COMPLETE without a check.
 
-The AI stage is COMPLETE only when a configured provider produced an explanation with at least one statement that passed citation validation. With no provider it is BLOCKED, and it says so.
+The AI stage is COMPLETE only when a configured provider produced an explanation with at least one statement that passed citation validation. With no provider routed for the organisation it is BLOCKED, and it says so.
+
+The provider may be the deterministic stub. The Render blueprint (`ops/render/render-product.yaml`) configures the stub (provider `stub`, model `stub-model-1`, catalogue key `stub-a`), and when the stub is in the catalogue and the organisation has not enabled an AI policy of its own, the runner enables it for the showcase organisation. The AI stage may therefore complete using the stub, and the reviewer sees the provider named as `stub`. The stub is a fixed, local, test-only model. It is not a live AI provider, no request leaves the process, and a COMPLETE AI stage on the stub is not evidence of live AI. Whether the running hosted service has these values has not been verified: the blueprint is the intended configuration, and the live values are visible only in the Render dashboard and in the stage's own detail after the run.
 
 ## Data model (migration V043)
 
@@ -136,7 +138,7 @@ The operator does these steps. Nothing is set in the repository blueprint.
    Then restart the service.
 4. Sign in as the administrator of the Northwind organisation and open **End-to-end scenario**. Press **Prepare the completed scenario** and keep the page open until it finishes. It usually takes a few minutes on the free tier, and the open page also keeps the free instance awake. Check that all deterministic stages show COMPLETE.
 5. In **Users and roles**, invite the reviewer with the role **Auditor (read-only reviewer)**. The reviewer sets their own password and authenticator. No password is shared.
-6. Optional, and off under the current ₹0 rule (live AI stays off): to make the AI stage complete, configure an approved AI provider for the Northwind organisation in **AI providers** before step 4, and route consequence analysis to it. The explanation is then requested automatically when the finding is recorded. A live provider bills per call. Without one, the AI stage is shown as BLOCKED and every other stage is unaffected.
+6. The AI stage under the intended configuration: if the service has the blueprint's stub settings, the stage can complete using the deterministic stub, with no external call and no cost. After preparing the showcase, open the AI stage and check which provider it names. If it names `stub`, tell the reviewer it is the deterministic test model. If no provider is configured for the service, the stage is BLOCKED and every other stage is unaffected. Live AI stays off under the current ₹0 rule. To use a live provider (not part of this plan), configure an approved provider for the Northwind organisation in **AI providers** and route consequence analysis to it before step 4. A live provider bills per call and needs your explicit approval first.
 
 To switch the module off, set `CONTINUUM_SCENARIO_ENABLED=false` and restart. The API endpoints disappear, while the stored runs and every other record stay.
 
