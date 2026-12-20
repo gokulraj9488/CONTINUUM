@@ -399,7 +399,7 @@ public class ScenarioRunner {
                     UUID.randomUUID(),
                     job.runId(),
                     stage,
-                    ScenarioEvaluator.stage(stage).key(),
+                    stage == 0 ? "RUN_RESULT" : ScenarioEvaluator.stage(stage).key(),
                     v.status(),
                     summary,
                     json.writeValueAsString(detail),
