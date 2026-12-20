@@ -1,7 +1,7 @@
 # Unified demonstration: acceptance report
 
-Branch: `feature/unified-scenario`, from `deploy/render-full-product` at `0032016`. Date: 2026-12-18.
-Not merged, not deployed, not pushed at the time of writing.
+Branch: `feature/unified-scenario`, from `deploy/render-full-product` at `0032016`. Local work 2026-12-18; CI results below for commit `30a840a`.
+Pull request: [#3](https://github.com/gokulraj9488/CONTINUUM/pull/3), targeting `deploy/render-full-product`. Not merged. Not deployed.
 
 ## Status key
 
@@ -13,7 +13,7 @@ Not merged, not deployed, not pushed at the time of writing.
 | BLOCKED | Needs something not available: Docker, the hosted deployment, or approval |
 | DOCUMENTED ONLY | Described for the owner to perform |
 
-Docker was not started, as instructed. All integration tests (`*IT`) need Docker (Testcontainers PostgreSQL), so none ran locally. They run in GitHub CI.
+Docker was not started, as instructed. All integration tests (`*IT`) need Docker (Testcontainers PostgreSQL), so none ran locally. They ran in GitHub CI (see "CI results").
 
 ## Tests executed locally
 
@@ -28,9 +28,9 @@ Docker was not started, as instructed. All integration tests (`*IT`) need Docker
 
 The first backend run failed one test, `ApiSchemaNamesTest`. Three scenario response types (`RunSummary`, `RunDetail`, `ReplayView`) had the same API schema names as the assurance module's. They were renamed with a `Scenario` prefix and the suite then passed. No test or assertion was changed.
 
-## Acceptance tests written, not run locally
+## Acceptance tests (`ScenarioRunIT`)
 
-`src/test/java/com/continuum/scenario/ScenarioRunIT.java` (needs Docker). **NOT RUN**, to run in CI.
+`src/test/java/com/continuum/scenario/ScenarioRunIT.java` (needs Docker). **NOT RUN locally. PASS in CI** on `30a840a`: 3 of 3 tests (see "CI results"). The rows below are what the three tests assert.
 
 | ID | What it asserts |
 |---|---|
@@ -47,7 +47,32 @@ The AI stage in the IT uses the deterministic test stub (`stub-a`, approved in t
 
 ## CI results
 
-The first CI run on `4d13cfa` (PR #3) passed the console, browser and image jobs. The backend job failed: 457 tests, 5 failures. Root causes and fixes:
+### Final result: commit `30a840a`
+
+Both runs passed. These were run by GitHub Actions, not locally.
+
+| Run | Result |
+|---|---|
+| [Push run 50668599880](https://github.com/gokulraj9488/CONTINUUM/actions/runs/50668599880) | **PASS** |
+| [PR run 50668604380](https://github.com/gokulraj9488/CONTINUUM/actions/runs/50668604380) | **PASS** |
+
+| Job (same result in both runs) | Result |
+|---|---|
+| Backend (Java 21, PostgreSQL 16 in Testcontainers, stub model) | **PASS**: 457 tests, 0 failures, 0 errors, 0 skipped. `ScenarioRunIT` **PASS** (3/3). `AiActorPolicyIT`, `ProvisioningIT`, `MigrationUpgradeIT`, `MigrationAndPrivilegeIT` **PASS** |
+| Operator console (type check, lint, unit tests, build) | **PASS** |
+| Assurance workflow in a real browser | **PASS** |
+| Images, reviewer demo and isolated product environment (browser tests), image scan | **PASS** |
+| Deploy the reviewer demo | Skipped (runs on `main` only). Nothing was deployed |
+
+The backend job's own log reports 367 unit tests passing and then 457 tests in total, with `BUILD SUCCESS`. The 5 `ScenarioDatasetTest` tests are among the 367.
+
+The AI stage in `ScenarioRunIT` ran against the deterministic test stub, so this result is not evidence of a live AI provider.
+
+### How CI got there
+
+Three CI rounds were needed. The first two found real mistakes in this branch. No test or assertion was changed, weakened, skipped or removed in any fix.
+
+**Round 1, commit `4d13cfa` (push and PR runs):** the console, browser and image jobs passed. The backend job failed: 457 tests, 5 failures. Root causes and fixes (commit `578e6d2`):
 
 | Test | Cause | Fix |
 |---|---|---|
@@ -58,6 +83,10 @@ The first CI run on `4d13cfa` (PR #3) passed the console, browser and image jobs
 | `MigrationAndPrivilegeIT` | The migration list is an inventory | `043` added |
 
 No assertion was weakened or removed.
+
+**Round 2, commit `578e6d2`:** the four inventory and policy failures above passed. One failure remained: `ScenarioRunIT` failed at its check that the run status is COMPLETE (it was INTERRUPTED), although all 12 stages were COMPLETE. 457 tests, 1 failure.
+
+**Round 3, commit `30a840a` (final fix):** the final run-result record (stage 0) looked up its stage key in the list of the 12 acceptance stages, which does not contain stage 0. The lookup threw, the result was never written, and the run showed INTERRUPTED. The record now uses its own key, `RUN_RESULT`. This was a code change in `ScenarioRunner`; no test was changed for it. After it, both runs passed as shown above.
 
 ## Security and tenant isolation
 
@@ -81,7 +110,7 @@ No assertion was weakened or removed.
 | Screenshots of the running interface | BLOCKED | Needs a running environment: local Docker or a hosted deployment. Both need approval |
 | Hosted reviewer organisation and account | DOCUMENTED ONLY | Needs deployment approval. Steps are in `docs/UNIFIED_DEMONSTRATION.md` |
 | AI stage COMPLETE on the hosted product | BLOCKED | Live AI is off under the ₹0 rule. On the hosted product the stage will show BLOCKED |
-| `ScenarioRunIT` and all other ITs | NOT RUN | Docker not started. They run in CI once the branch is pushed |
+| `ScenarioRunIT` and all other ITs, locally | NOT RUN | Docker not started. They ran in GitHub CI and passed on `30a840a` (see "CI results"). Not run on the owner's machine or against a hosted deployment |
 
 ## Known limitations
 
