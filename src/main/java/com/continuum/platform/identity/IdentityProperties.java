@@ -30,6 +30,11 @@ public record IdentityProperties(
     @DefaultValue("false") boolean selfSignup,
     /** Whether any active user may create an organisation (otherwise: platform administrators). */
     @DefaultValue("false") boolean selfServiceOrganisations,
+    /**
+     * Identifiers (slugs) of the organisations a platform administrator may archive. Empty by
+     * default: nothing can be archived until the operator names exactly which organisation may be.
+     */
+    @DefaultValue List<String> archivableOrganisations,
     /** Public base URL of the console, used in links sent by e-mail. */
     @DefaultValue("http://localhost:3100") String publicBaseUrl,
     @DefaultValue Lockout lockout,

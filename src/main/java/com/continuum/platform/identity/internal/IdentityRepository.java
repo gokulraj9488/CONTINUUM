@@ -46,7 +46,12 @@ public class IdentityRepository {
   public record TotpRow(byte[] secretCiphertext, Instant confirmedAt, long lastUsedStep) {}
 
   public record OrganisationRow(
-      UUID tenantId, String slug, String name, String profileJson, Instant createdAt) {}
+      UUID tenantId,
+      String slug,
+      String name,
+      String profileJson,
+      Instant createdAt,
+      Instant archivedAt) {}
 
   public record MembershipRow(
       UUID id,
@@ -539,7 +544,7 @@ public class IdentityRepository {
   public Optional<OrganisationRow> organisation(UUID tenantId) {
     return jdbc()
         .sql(
-            "SELECT tenant_id, slug, name, profile::text AS profile, created_at FROM identity.organisation WHERE tenant_id = :t")
+            "SELECT tenant_id, slug, name, profile::text AS profile, created_at, archived_at FROM identity.organisation WHERE tenant_id = :t")
         .param("t", tenantId)
         .query(
             (rs, i) ->
@@ -548,8 +553,48 @@ public class IdentityRepository {
                     rs.getString("slug"),
                     rs.getString("name"),
                     rs.getString("profile"),
-                    instant(rs, "created_at")))
+                    instant(rs, "created_at"),
+                    instant(rs, "archived_at")))
         .optional();
+  }
+
+  /** Marks the organisation archived; false when it already was (nothing changes). */
+  public boolean archiveOrganisation(UUID tenantId, UUID archivedBy, String reason) {
+    return jdbc()
+            .sql(
+                """
+                UPDATE identity.organisation
+                   SET archived_at = now(), archived_by = :u, archive_reason = :r, updated_at = now()
+                 WHERE tenant_id = :t AND archived_at IS NULL
+                """)
+            .param("t", tenantId)
+            .param("u", archivedBy)
+            .param("r", reason)
+            .update()
+        == 1;
+  }
+
+  /** Clears the archive mark; false when the organisation was not archived. */
+  public boolean restoreOrganisation(UUID tenantId) {
+    return jdbc()
+            .sql(
+                """
+                UPDATE identity.organisation
+                   SET archived_at = NULL, archived_by = NULL, archive_reason = NULL, updated_at = now()
+                 WHERE tenant_id = :t AND archived_at IS NOT NULL
+                """)
+            .param("t", tenantId)
+            .update()
+        == 1;
+  }
+
+  /** The accounts that are members of the organisation, whatever their status except removed. */
+  public List<UUID> memberUserIds(UUID tenantId) {
+    return jdbc()
+        .sql("SELECT user_id FROM identity.membership WHERE tenant_id = :t AND status <> 'REMOVED'")
+        .param("t", tenantId)
+        .query(UUID.class)
+        .list();
   }
 
   public void updateOrganisation(UUID tenantId, String name, String profileJson) {
@@ -616,7 +661,7 @@ public class IdentityRepository {
             """
             SELECT m.id, m.tenant_id, o.slug, o.name, m.product_role, m.status
               FROM identity.membership m JOIN identity.organisation o ON o.tenant_id = m.tenant_id
-             WHERE m.user_id = :u AND m.status <> 'REMOVED'
+             WHERE m.user_id = :u AND m.status <> 'REMOVED' AND o.archived_at IS NULL
              ORDER BY o.name
             """)
         .param("u", userId)

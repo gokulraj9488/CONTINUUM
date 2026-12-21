@@ -308,6 +308,9 @@ export function OrganisationSelect({ memberships, platformAdmin, name }: { membe
   const [slug, setSlug] = useState("");
   const [checking, setChecking] = useState(false);
   const [unresolved, setUnresolved] = useState<string | null>(null);
+  const [archiveTenant, setArchiveTenant] = useState("");
+  const [archiveConfirm, setArchiveConfirm] = useState("");
+  const [archiveReason, setArchiveReason] = useState("");
   const active = memberships.filter((m) => m.status === "ACTIVE");
   return (
     <Frame title={`Welcome, ${name}`} subtitle={active.length ? "Choose the organisation to work in." : "You are not a member of an organisation yet."} testId="organisation-select">
@@ -373,6 +376,49 @@ export function OrganisationSelect({ memberships, platformAdmin, name }: { membe
           )}
           <Button variant="primary" busy={busy} data-testid="org-create">
             Create
+          </Button>
+        </AuthForm>
+      )}
+      {platformAdmin && memberships.length > 0 && (
+        <AuthForm
+          className="mt-6 space-y-3 border-t border-slate-100 pt-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const target = memberships.find((m) => m.tenantId === archiveTenant);
+            if (!target) return;
+            run(async () => {
+              await auth("organisations/archive", {
+                tenantId: target.tenantId,
+                slug: target.slug,
+                confirmSlug: archiveConfirm,
+                reason: archiveReason,
+              });
+              window.location.assign("/select");
+            });
+          }}
+        >
+          <div className="text-sm font-medium text-slate-800">Archive an organisation (platform administrator)</div>
+          <p className="text-xs text-slate-500">
+            Removes it from this list and stops sign-in to it. Nothing is deleted and it can be restored. Only organisations the operator has designated can be archived.
+          </p>
+          <Field label="Organisation" htmlFor="archive-org" required>
+            <select id="archive-org" required value={archiveTenant} onChange={(e) => setArchiveTenant(e.target.value)} data-testid="archive-org" className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+              <option value="">Choose…</option>
+              {memberships.map((m) => (
+                <option key={m.tenantId} value={m.tenantId}>
+                  {m.organisationName} ({m.slug})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Type its identifier to confirm" htmlFor="archive-confirm" required>
+            <Input id="archive-confirm" required value={archiveConfirm} onChange={(e) => setArchiveConfirm(e.target.value)} data-testid="archive-confirm" />
+          </Field>
+          <Field label="Reason" htmlFor="archive-reason" required>
+            <Input id="archive-reason" required maxLength={300} value={archiveReason} onChange={(e) => setArchiveReason(e.target.value)} data-testid="archive-reason" />
+          </Field>
+          <Button variant="secondary" busy={busy} data-testid="archive-submit">
+            Archive
           </Button>
         </AuthForm>
       )}

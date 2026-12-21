@@ -323,6 +323,74 @@ public class OrganisationService {
     }
   }
 
+  // ------------------------------------------------------------------------- archiving
+
+  /** The outcome of archiving or restoring an organisation. */
+  public record ArchiveResult(UUID tenantId, String slug, String name, Instant archivedAt) {}
+
+  private List<String> archivable() {
+    List<String> list = properties.archivableOrganisations();
+    return list == null
+        ? List.of()
+        : list.stream().map(OrganisationArchiveGuard::normalise).toList();
+  }
+
+  /**
+   * Hides an organisation: it leaves the organisation picker, no access token is minted for it and
+   * no invitation to it can be accepted. Nothing in the tenant's data or audit chain is touched.
+   * See {@link OrganisationArchiveGuard} for everything that must hold, and
+   * docs/ORGANISATION_ARCHIVE.md.
+   */
+  public ArchiveResult archive(
+      String sessionToken, UUID tenantId, String slug, String confirmSlug, String reason) {
+    Authenticated a = accounts.authenticate(sessionToken, true);
+    OrganisationArchiveGuard.checkRequest(
+        a.user().platformAdmin(), archivable(), slug, confirmSlug);
+    var org =
+        repository
+            .organisation(tenantId)
+            .orElseThrow(() -> new NotFoundException("No such organisation"));
+    OrganisationArchiveGuard.checkOrganisation(
+        org, slug, reason, a.user().id(), repository.memberUserIds(tenantId));
+    String why = reason.trim();
+    database.inTransaction(
+        () -> {
+          if (!repository.archiveOrganisation(tenantId, a.user().id(), why)) {
+            throw new ConflictException(
+                "ALREADY_ARCHIVED", "This organisation is already archived");
+          }
+          accounts.event(
+              a.user().id(),
+              tenantId,
+              "ORGANISATION_ARCHIVED",
+              Map.of("slug", org.slug(), "reason", why));
+          return null;
+        });
+    log.warn("organisation archived slug={} by={}", org.slug(), a.user().id());
+    return new ArchiveResult(tenantId, org.slug(), org.name(), clock.instant());
+  }
+
+  /** Undoes {@link #archive}: the organisation is back in its members' picker as it was. */
+  public ArchiveResult restore(String sessionToken, UUID tenantId, String slug) {
+    Authenticated a = accounts.authenticate(sessionToken, true);
+    var org =
+        repository
+            .organisation(tenantId)
+            .orElseThrow(() -> new NotFoundException("No such organisation"));
+    OrganisationArchiveGuard.checkRestore(a.user().platformAdmin(), archivable(), org, slug);
+    database.inTransaction(
+        () -> {
+          if (!repository.restoreOrganisation(tenantId)) {
+            throw new ConflictException("NOT_ARCHIVED", "This organisation is not archived");
+          }
+          accounts.event(
+              a.user().id(), tenantId, "ORGANISATION_RESTORED", Map.of("slug", org.slug()));
+          return null;
+        });
+    log.warn("organisation restored slug={} by={}", org.slug(), a.user().id());
+    return new ArchiveResult(tenantId, org.slug(), org.name(), null);
+  }
+
   /** An access token for one membership of the session's account. */
   public Token token(String sessionToken, UUID membershipId) {
     Authenticated a = accounts.authenticate(sessionToken, true);
@@ -343,6 +411,10 @@ public class OrganisationService {
       throw new UnauthenticatedException("MFA_ENROLMENT_REQUIRED");
     }
     var org = repository.organisation(m.tenantId()).orElseThrow();
+    if (org.archivedAt() != null) {
+      throw new AuthorisationDeniedException(
+          "organisation.access", "This organisation is archived");
+    }
     AccessTokenService.Minted minted =
         tokens.mint(
             a.session().id(), m.id(), org.slug(), AccountService.SUBJECT_PREFIX + a.user().id());
@@ -656,6 +728,10 @@ public class OrganisationService {
             .orElseThrow(
                 () -> new ValidationException("INVITATION_INVALID", "The invitation is invalid"));
     if (!"PENDING".equals(status(r, clock.instant()))) {
+      throw new ValidationException("INVITATION_INVALID", "The invitation is no longer valid");
+    }
+    // An archived organisation takes no new members.
+    if (repository.organisation(r.tenantId()).filter(o -> o.archivedAt() == null).isEmpty()) {
       throw new ValidationException("INVITATION_INVALID", "The invitation is no longer valid");
     }
     return r;

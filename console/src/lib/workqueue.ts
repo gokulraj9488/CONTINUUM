@@ -66,16 +66,44 @@ export function overdueActions(details: Investigation[], now: number): Investiga
     .filter((a) => !!a.dueAt && new Date(a.dueAt).getTime() < now && !["VERIFIED", "WITHDRAWN"].includes(a.state));
 }
 
+/**
+ * Applies {@code fn} to every item, at most {@code limit} at a time, and returns the results in the
+ * order of the items. The first failure stops the rest from starting and is rethrown.
+ */
+export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  let failed = false;
+  async function worker(): Promise<void> {
+    while (!failed && next < items.length) {
+      const i = next++;
+      try {
+        out[i] = await fn(items[i]);
+      } catch (e) {
+        failed = true;
+        throw e;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));
+  return out;
+}
+
+/**
+ * How many API calls the dashboard has in flight at once. The hosted API runs on a small free
+ * instance; asking for every investigation, timeline and approval request at the same moment queues
+ * them behind each other until the console's 30-second limit passes (BACKEND_TIMEOUT).
+ */
+export const WORK_CONCURRENCY = 4;
+
 export async function loadWork(signal?: AbortSignal): Promise<Work> {
   const summaries = await api<Summary[]>("/investigations?limit=200", { signal });
-  const details = await Promise.all(summaries.map((s) => api<Investigation>(`/investigations/${s.investigationId}`, { signal })));
+  const details = await mapLimit(summaries, WORK_CONCURRENCY, (s) => api<Investigation>(`/investigations/${s.investigationId}`, { signal }));
   const open = details.filter((d) => d.state !== "CLOSED");
-  const perInvestigation = await Promise.all(
-    open.map(async (d) => {
-      const timeline = await api<EventView[]>(`/investigations/${d.investigationId}/timeline`, { signal });
-      const reqs = await Promise.all(approvalIdsOf(d, timeline).map((id) => api<ApprovalRequest>(`/investigations/approval-requests/${id}`, { signal })));
-      return reqs.map((r) => ({ ...r, investigationTitle: d.title }));
-    }),
-  );
+  const perInvestigation = await mapLimit(open, WORK_CONCURRENCY, async (d) => {
+    const timeline = await api<EventView[]>(`/investigations/${d.investigationId}/timeline`, { signal });
+    const reqs = await mapLimit(approvalIdsOf(d, timeline), WORK_CONCURRENCY, (id) => api<ApprovalRequest>(`/investigations/approval-requests/${id}`, { signal }));
+    return reqs.map((r) => ({ ...r, investigationTitle: d.title }));
+  });
   return { details, approvals: perInvestigation.flat() };
 }
