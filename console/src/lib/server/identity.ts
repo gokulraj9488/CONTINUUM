@@ -131,21 +131,34 @@ function key(session: string, membership: string): string {
   return sessionKey(session) + ":" + membership;
 }
 
-export async function accessToken(session: string, membershipId: string): Promise<string> {
+/**
+ * Token requests in flight, per (session, membership). A page opens with several calls at once, each
+ * of which needs the token; without this every one of them that meets an empty cache asks the API
+ * for its own token, and then, because the token differs, for its own organisation view as well.
+ */
+const minting = new Map<string, Promise<string>>();
+
+export function accessToken(session: string, membershipId: string): Promise<string> {
   const k = key(session, membershipId);
   const hit = tokens.get(k);
-  if (hit && hit.expiresAt - Date.now() > 60_000) return hit.token;
-  const t = await identity<{ accessToken: string; expiresAt: string }>("/token", {
-    session,
-    body: { membershipId },
-    changes: false,
-  });
-  tokens.set(k, { token: t.accessToken, expiresAt: Date.parse(t.expiresAt) });
-  if (tokens.size > 5000) {
-    const now = Date.now();
-    for (const [kk, v] of tokens) if (v.expiresAt < now) tokens.delete(kk);
-  }
-  return t.accessToken;
+  if (hit && hit.expiresAt - Date.now() > 60_000) return Promise.resolve(hit.token);
+  const pending = minting.get(k);
+  if (pending) return pending;
+  const request = (async () => {
+    const t = await identity<{ accessToken: string; expiresAt: string }>("/token", {
+      session,
+      body: { membershipId },
+      changes: false,
+    });
+    tokens.set(k, { token: t.accessToken, expiresAt: Date.parse(t.expiresAt) });
+    if (tokens.size > 5000) {
+      const now = Date.now();
+      for (const [kk, v] of tokens) if (v.expiresAt < now) tokens.delete(kk);
+    }
+    return t.accessToken;
+  })().finally(() => minting.delete(k));
+  minting.set(k, request);
+  return request;
 }
 
 export function forgetTokens(session: string): void {

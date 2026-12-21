@@ -700,13 +700,17 @@ public class OrganisationService {
     transactions.executeReadOnly(
         ctx.tenantId(),
         () -> {
-          for (Action action : EnumSet.allOf(Action.class)) {
-            if (authorisation
-                .decide(ctx, action, com.continuum.platform.authz.AuthzContext.NONE)
-                .allowed()) {
-              allowed.add(action.code());
-            }
-          }
+          // One read of the policy for all actions (see AuthorisationService.decideAll): asking
+          // action by action reads the whole rule set again for each of them.
+          authorisation
+              .decideAll(
+                  ctx, EnumSet.allOf(Action.class), com.continuum.platform.authz.AuthzContext.NONE)
+              .forEach(
+                  (action, decision) -> {
+                    if (decision.allowed()) {
+                      allowed.add(action.code());
+                    }
+                  });
           return null;
         });
     Map<String, Object> out = new LinkedHashMap<>();
