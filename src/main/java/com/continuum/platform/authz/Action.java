@@ -102,7 +102,11 @@ public enum Action {
   ASSURANCE_SOURCE_READ("assurance.source.read"),
   // Final product completion (V037, FR-I-14): investigation templates.
   INVESTIGATION_TEMPLATE_READ("investigation.template.read"),
-  INVESTIGATION_TEMPLATE_MANAGE("investigation.template.manage");
+  INVESTIGATION_TEMPLATE_MANAGE("investigation.template.manage"),
+  // Unified demonstration (V043): persisted end-to-end scenario runs. Starting a run is further
+  // limited to tenants the operator designates as synthetic showcase tenants.
+  SCENARIO_READ("scenario.read"),
+  SCENARIO_RUN("scenario.run");
 
   private final String code;
 

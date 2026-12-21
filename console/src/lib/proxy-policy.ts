@@ -96,6 +96,12 @@ const RULES: Rule[] = [
   { method: "PUT", pattern: /^\/api\/v1\/assurance\/sources\/entra-id$/ },
   { method: "POST", pattern: /^\/api\/v1\/assurance\/sources\/entra-id\/sync$/ },
   { method: "PUT", pattern: /^\/api\/v1\/assurance\/sources\/entra-id\/schedule$/ },
+  // Unified demonstration: scenario runs. Starting and replaying are further limited by the backend
+  // to organisations the operator designated as synthetic showcases.
+  { method: "GET", pattern: /^\/api\/v1\/scenario\/(runs|compare)$/ },
+  { method: "GET", pattern: new RegExp(`^/api/v1/scenario/runs/${UUID}(/report)?$`) },
+  { method: "POST", pattern: /^\/api\/v1\/scenario\/runs$/ },
+  { method: "POST", pattern: new RegExp(`^/api/v1/scenario/runs/${UUID}/replay$`) },
 ];
 
 /** True when the proxy may forward this call. `path` has no query string. */
