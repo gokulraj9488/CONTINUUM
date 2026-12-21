@@ -9,12 +9,16 @@ conditionally accepted and Phase 3 is accepted (2026-11-14) with a documented pr
 Completes the documented product scope. Verified locally with synthetic data at ₹0. Live AI, live Entra, SSO, remote CI,
 hosting and independent review remain pending external access. Nothing here makes the product production-ready.
 
-### Added: unified end-to-end scenario (2026-12-18; branch feature/unified-scenario, not merged, not deployed)
+### Removed and fixed (2026-12-21; working tree, not committed)
 
-- Product module `scenario` (off unless `continuum.scenario.enabled=true`, runs only in organisations listed in `continuum.scenario.showcase-tenants`): a persistent completed showcase run of the signature scenario and separate fresh runs, executed through the product's own services by synthetic personas; 12 stages, each COMPLETE only after checks against persisted data. Replay, comparison and a hashed JSON evidence report.
-- V043: schema `scenario` (insert-only, forced RLS); permissions `scenario.read` and `scenario.run` (the latter HUMAN only, including the read-only auditor in designated organisations, rate-limited and audited).
-- Console `/scenario` (explore the completed scenario / run a fresh scenario), nav entry, dashboard banner and first-visit landing in showcase organisations. Proxy forwards the six scenario operations only.
-- Tests: `ScenarioRunIT` (CI), `ScenarioDatasetTest`, console `scenario.test.ts`. Docs: `docs/UNIFIED_DEMONSTRATION.md`, `docs/UNIFIED_DEMONSTRATION_ACCEPTANCE_REPORT.md`.
+- Removed the end-to-end scenario feature from the product: the `scenario` module and its endpoints, the `/scenario` page, navigation entry, dashboard banner and landing redirect, proxy rules, tests and the two unified-demonstration documents. V043 stays in the migration history (its schema and the two unused permission codes remain); no tenant data is touched. A manual browser walkthrough is in `docs/MANUAL_END_TO_END_WALKTHROUGH.md`.
+- Dashboard `BACKEND_TIMEOUT`: the work queue no longer asks the API for every investigation, timeline and approval request at once (at most four calls in flight, same data flow). The dashboard also no longer makes the scenario request.
+
+### Added: reversible organisation archive (2026-12-21; branch feature/archive-organisation, not merged, not deployed)
+
+- Platform administrators can archive (and restore) one explicitly designated organisation: it leaves the organisation picker, access tokens and invitations are refused, and nothing is deleted. Only organisations named in `continuum.identity.archivable-organisations` (empty by default) can be archived, and only when the typed identifier matches, a reason is given and the caller is its only member.
+- V044 adds `archived_at`, `archived_by` and `archive_reason` to `identity.organisation` (existing rows unchanged). Events `ORGANISATION_ARCHIVED` / `ORGANISATION_RESTORED`. Endpoints `POST /api/v1/identity/organisations/archive|restore`; console control on the organisation page.
+- Tests: `OrganisationArchiveGuardTest` (unit), `IdentityIT` archive test (CI). Doc: `docs/ORGANISATION_ARCHIVE.md`.
 
 ### Added for a hosted acceptance deployment (2026-12-16; branch deploy/render-full-product, prepared, not applied)
 

@@ -34,6 +34,9 @@ class IdentityIT extends IntegrationFlowTest {
 
   static final String ADMIN_EMAIL = "platform.admin@continuum.test";
   static final String ADMIN_PASSWORD = "Bootstrap-Admin-Passphrase-42";
+  static final String ARCHIVE_TARGET = "archive-target";
+  static final String ARCHIVE_SHARED = "archive-shared";
+  static final String ARCHIVE_KEPT = "archive-not-designated";
 
   @DynamicPropertySource
   static void identity(DynamicPropertyRegistry r) {
@@ -52,6 +55,10 @@ class IdentityIT extends IntegrationFlowTest {
     r.add("continuum.identity.bootstrap.display-name", () -> "Platform Admin");
     r.add("continuum.identity.bootstrap.password-ref", () -> "bootstrapadmin");
     r.add("continuum.identity.public-base-url", () -> "https://console.test");
+    // Only these two may be archived; every other organisation is refused, whatever the request
+    // says.
+    r.add("continuum.identity.archivable-organisations[0]", () -> ARCHIVE_TARGET);
+    r.add("continuum.identity.archivable-organisations[1]", () -> ARCHIVE_SHARED);
   }
 
   @Autowired IdentityMail mail;
@@ -869,5 +876,219 @@ class IdentityIT extends IntegrationFlowTest {
       assertThat(denied.status()).as(role).isEqualTo(401);
       assertThat(denied.body()).contains("MFA_ENROLMENT_REQUIRED");
     }
+  }
+
+  @Test
+  @Order(16)
+  @SuppressWarnings("unchecked")
+  void anOrganisationIsArchivedOnlyWhenEverySafeguardHoldsAndTheArchiveIsReversible()
+      throws Exception {
+    String[] admin = adminSession();
+    String session = admin[0];
+
+    Map<String, Object> target = createNamed(session, ARCHIVE_TARGET);
+    Map<String, Object> shared = createNamed(session, ARCHIVE_SHARED);
+    Map<String, Object> kept = createNamed(session, ARCHIVE_KEPT);
+    String targetTenant = (String) target.get("tenantId");
+    int tenantsBefore = count("SELECT count(*) FROM platform.tenant");
+
+    // The shared organisation has a second member, so it is refused even though it is designated.
+    String sharedOwner = accessToken(session, shared.get("membershipId"));
+    String member =
+        invitedMember(sharedOwner, "second-" + UUID.randomUUID() + "@continuum.test", "AUDITOR");
+    assertThat(member).isNotBlank();
+
+    // A pending invitation to the target: it must stop working once the organisation is archived.
+    String targetOwner = accessToken(session, target.get("membershipId"));
+    var invite =
+        api()
+            .post(
+                targetOwner,
+                "/api/v1/organisation/invitations",
+                Map.of(
+                    "email", "late-" + UUID.randomUUID() + "@continuum.test", "role", "AUDITOR"));
+    assertThat(invite.status()).as(invite.body()).isEqualTo(201);
+    String url = (String) invite.map().get("acceptUrl");
+    String inviteToken = url.substring(url.indexOf("token=") + 6);
+
+    // 1. Not a platform administrator (an invited member): refused, nothing archived.
+    var byMember =
+        id("POST", "/organisations/archive", archiveBody(shared, ARCHIVE_SHARED, "no"), member);
+    assertThat(byMember.status()).as(byMember.body()).isIn(401, 403);
+
+    // 2. An organisation the operator has not designated is refused, even with a perfect request.
+    var undesignated =
+        id(
+            "POST",
+            "/organisations/archive",
+            Map.of(
+                "tenantId",
+                kept.get("tenantId"),
+                "slug",
+                ARCHIVE_KEPT,
+                "confirmSlug",
+                ARCHIVE_KEPT,
+                "reason",
+                "test"),
+            session);
+    assertThat(undesignated.status()).as(undesignated.body()).isEqualTo(403);
+
+    // 3. A designated identifier with the tenant identifier of another organisation is refused.
+    var crossed =
+        id(
+            "POST",
+            "/organisations/archive",
+            Map.of(
+                "tenantId",
+                kept.get("tenantId"),
+                "slug",
+                ARCHIVE_TARGET,
+                "confirmSlug",
+                ARCHIVE_TARGET,
+                "reason",
+                "test"),
+            session);
+    assertThat(crossed.status()).as(crossed.body()).isEqualTo(400);
+    assertThat(crossed.body()).contains("ORGANISATION_IDENTIFIER_MISMATCH");
+
+    // 4. The confirmation must repeat the identifier; a reason is required.
+    var unconfirmed =
+        id(
+            "POST",
+            "/organisations/archive",
+            Map.of(
+                "tenantId",
+                targetTenant,
+                "slug",
+                ARCHIVE_TARGET,
+                "confirmSlug",
+                "something-else",
+                "reason",
+                "test"),
+            session);
+    assertThat(unconfirmed.status()).as(unconfirmed.body()).isEqualTo(400);
+    assertThat(unconfirmed.body()).contains("CONFIRMATION_MISMATCH");
+    var noReason =
+        id(
+            "POST",
+            "/organisations/archive",
+            Map.of(
+                "tenantId", targetTenant,
+                "slug", ARCHIVE_TARGET,
+                "confirmSlug", ARCHIVE_TARGET,
+                "reason", " "),
+            session);
+    assertThat(noReason.status()).as(noReason.body()).isEqualTo(400);
+
+    // 5. An organisation with another member is refused.
+    var withMembers =
+        id(
+            "POST",
+            "/organisations/archive",
+            archiveBody(shared, ARCHIVE_SHARED, "accidental"),
+            session);
+    assertThat(withMembers.status()).as(withMembers.body()).isEqualTo(409);
+    assertThat(withMembers.body()).contains("ORGANISATION_HAS_OTHER_MEMBERS");
+
+    // Nothing was archived by any refusal.
+    assertThat(count("SELECT count(*) FROM identity.organisation WHERE archived_at IS NOT NULL"))
+        .isZero();
+    assertThat(pickerSlugs(session)).contains(ARCHIVE_TARGET, ARCHIVE_SHARED, ARCHIVE_KEPT);
+
+    // 6. The designated, single-member organisation is archived.
+    var archived =
+        id(
+            "POST",
+            "/organisations/archive",
+            archiveBody(target, ARCHIVE_TARGET, "created by mistake"),
+            session);
+    assertThat(archived.status()).as(archived.body()).isEqualTo(200);
+
+    // It leaves the picker; the others stay.
+    assertThat(pickerSlugs(session)).doesNotContain(ARCHIVE_TARGET);
+    assertThat(pickerSlugs(session)).contains(ARCHIVE_SHARED, ARCHIVE_KEPT);
+    // No access token for it, and its pending invitation is dead.
+    var token = id("POST", "/token", Map.of("membershipId", target.get("membershipId")), session);
+    assertThat(token.status()).as(token.body()).isEqualTo(403);
+    var preview = id("POST", "/invitations/preview", Map.of("token", inviteToken), null);
+    assertThat(preview.status()).as(preview.body()).isEqualTo(400);
+    // The identifier stays reserved, so it cannot be reused for a different organisation.
+    var reuse =
+        id("POST", "/organisations", Map.of("name", "Another", "slug", ARCHIVE_TARGET), session);
+    assertThat(reuse.status()).as(reuse.body()).isEqualTo(409);
+
+    // The tenant itself, its owner and its history are untouched: only the directory row changed.
+    assertThat(count("SELECT count(*) FROM platform.tenant")).isEqualTo(tenantsBefore);
+    assertThat(count("SELECT count(*) FROM platform.tenant WHERE id = '" + targetTenant + "'"))
+        .isOne();
+    assertThat(
+            count(
+                "SELECT count(*) FROM identity.membership WHERE tenant_id = '"
+                    + targetTenant
+                    + "' AND status = 'ACTIVE'"))
+        .isOne();
+    assertThat(
+            count(
+                "SELECT count(*) FROM identity.event WHERE event_type = 'ORGANISATION_ARCHIVED'"
+                    + " AND tenant_id = '"
+                    + targetTenant
+                    + "'"))
+        .isOne();
+    // Exactly one organisation is archived: the target.
+    assertThat(count("SELECT count(*) FROM identity.organisation WHERE archived_at IS NOT NULL"))
+        .isOne();
+
+    // 7. Archiving again is refused; restoring brings it back exactly as it was.
+    var again =
+        id("POST", "/organisations/archive", archiveBody(target, ARCHIVE_TARGET, "again"), session);
+    assertThat(again.status()).as(again.body()).isEqualTo(409);
+    var wrongRestore =
+        id(
+            "POST",
+            "/organisations/restore",
+            Map.of("tenantId", kept.get("tenantId"), "slug", ARCHIVE_TARGET),
+            session);
+    assertThat(wrongRestore.status()).as(wrongRestore.body()).isEqualTo(400);
+    var restored =
+        id(
+            "POST",
+            "/organisations/restore",
+            Map.of("tenantId", targetTenant, "slug", ARCHIVE_TARGET),
+            session);
+    assertThat(restored.status()).as(restored.body()).isEqualTo(200);
+    assertThat(pickerSlugs(session)).contains(ARCHIVE_TARGET);
+    assertThat(
+            id("POST", "/token", Map.of("membershipId", target.get("membershipId")), session)
+                .status())
+        .isEqualTo(200);
+    assertThat(count("SELECT count(*) FROM identity.organisation WHERE archived_at IS NOT NULL"))
+        .isZero();
+    // The history of both steps remains, because identity.event is append-only.
+    assertThat(
+            count(
+                "SELECT count(*) FROM identity.event WHERE tenant_id = '"
+                    + targetTenant
+                    + "' AND event_type IN ('ORGANISATION_ARCHIVED', 'ORGANISATION_RESTORED')"))
+        .isEqualTo(2);
+  }
+
+  private Map<String, Object> createNamed(String session, String slug) {
+    var created =
+        id("POST", "/organisations", Map.of("name", "Organisation " + slug, "slug", slug), session);
+    assertThat(created.status()).as(created.body()).isEqualTo(201);
+    return created.map();
+  }
+
+  private static Map<String, Object> archiveBody(
+      Map<String, Object> org, String slug, String reason) {
+    return Map.of(
+        "tenantId", org.get("tenantId"), "slug", slug, "confirmSlug", slug, "reason", reason);
+  }
+
+  @SuppressWarnings("unchecked")
+  private List<String> pickerSlugs(String session) {
+    var me = ok(id("GET", "/session", null, session));
+    return ((List<Map<String, Object>>) me.get("memberships"))
+        .stream().map(m -> (String) m.get("slug")).toList();
   }
 }

@@ -70,6 +70,15 @@ public class IdentityController {
   public record OrganisationRequest(
       @NotBlank @Size(max = 200) String name, @NotBlank @Size(max = 63) String slug) {}
 
+  public record ArchiveOrganisationRequest(
+      @NotNull UUID tenantId,
+      @NotBlank @Size(max = 63) String slug,
+      @NotBlank @Size(max = 63) String confirmSlug,
+      @NotBlank @Size(max = 300) String reason) {}
+
+  public record RestoreOrganisationRequest(
+      @NotNull UUID tenantId, @NotBlank @Size(max = 63) String slug) {}
+
   public record OidcStartRequest(@NotBlank @Size(max = 500) String redirectUri) {}
 
   public record OidcCallbackRequest(
@@ -255,6 +264,26 @@ public class IdentityController {
   public IdentityRepository.MembershipChoice createOrganisation(
       @RequestHeader(SESSION) String session, @Valid @RequestBody OrganisationRequest r) {
     return organisations.create(session, r.name(), r.slug());
+  }
+
+  @PostMapping("/organisations/archive")
+  @Operation(
+      operationId = "identityArchiveOrganisation",
+      summary =
+          "Archive an organisation the operator has designated (platform administrators). Reversible;"
+              + " no tenant data is touched")
+  public OrganisationService.ArchiveResult archiveOrganisation(
+      @RequestHeader(SESSION) String session, @Valid @RequestBody ArchiveOrganisationRequest r) {
+    return organisations.archive(session, r.tenantId(), r.slug(), r.confirmSlug(), r.reason());
+  }
+
+  @PostMapping("/organisations/restore")
+  @Operation(
+      operationId = "identityRestoreOrganisation",
+      summary = "Restore an archived organisation (platform administrators)")
+  public OrganisationService.ArchiveResult restoreOrganisation(
+      @RequestHeader(SESSION) String session, @Valid @RequestBody RestoreOrganisationRequest r) {
+    return organisations.restore(session, r.tenantId(), r.slug());
   }
 
   @PostMapping("/accounts/{id}/disable")

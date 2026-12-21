@@ -101,6 +101,15 @@ async function handle(request: NextRequest, ctx: { params: Promise<{ op: string[
         });
         return withSession(request, NextResponse.json(r, { status: 201 }), session ?? null, r.membershipId);
       }
+      case "POST organisations/archive":
+        return NextResponse.json(
+          await identity("/organisations/archive", {
+            session,
+            body: { tenantId: body.tenantId, slug: body.slug, confirmSlug: body.confirmSlug, reason: body.reason },
+          }),
+        );
+      case "POST organisations/restore":
+        return NextResponse.json(await identity("/organisations/restore", { session, body: { tenantId: body.tenantId, slug: body.slug } }));
       case "GET sessions":
         if (!session) return problem(401, "SESSION_INVALID", "You are not signed in");
         return NextResponse.json(await identity("/sessions", { session }));
