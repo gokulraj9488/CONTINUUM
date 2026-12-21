@@ -5,6 +5,7 @@ import com.continuum.platform.authz.internal.PolicyEvaluator;
 import com.continuum.platform.authz.internal.PolicyRepository;
 import com.continuum.platform.error.AuthorisationDeniedException;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -82,6 +83,34 @@ public class AuthorisationService {
         ctx.actor().type(),
         action,
         context);
+  }
+
+  /**
+   * The decision for every one of {@code actions}, asked once. The policy, the caller's roles and
+   * the caller's grants are read once and every action is evaluated against them, so the cost is
+   * three queries however many actions are asked about. Asking {@link #decide} once per action
+   * reads them again each time: the whole rule set (hundreds of rows) for every one of the ~90
+   * actions. The decisions are the same, because the same evaluator is used.
+   */
+  public Map<Action, Decision> decideAll(
+      CommandContext ctx, Iterable<Action> actions, AuthzContext context) {
+    var policy = repository.activePolicy();
+    var roles = repository.roles(ctx.actor().id());
+    var grants = repository.sourceGrants(ctx.actor().id());
+    Map<Action, Decision> out = new LinkedHashMap<>();
+    for (Action action : actions) {
+      out.put(
+          action,
+          PolicyEvaluator.evaluate(
+              policy.version(),
+              policy.rules(),
+              roles,
+              grants,
+              ctx.actor().type(),
+              action,
+              context));
+    }
+    return out;
   }
 
   /** Returns the allowing decision, or throws {@link AuthorisationDeniedException}. */

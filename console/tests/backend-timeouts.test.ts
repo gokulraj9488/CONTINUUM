@@ -236,3 +236,46 @@ describe("the session endpoint without a session (BUG-02)", () => {
     expect(limits.length).toBe(calls);
   });
 });
+
+/**
+ * A page opens with several calls at once. Each resolves the session; the access token and the
+ * organisation view (GET /organisation/me, the expensive one) must be fetched once and shared, not
+ * once per call, or a slow API is asked the same costly question several times at the same moment.
+ */
+describe("several calls opening a page at once", () => {
+  const membership = { membershipId: "m-1", tenantId: "t", slug: "s", organisationName: "S", productRole: "GRC_MANAGER", status: "ACTIVE" };
+
+  beforeEach(async () => (await import("@/lib/server/identity")).forgetTokens(SESSION));
+
+  it("fetch the token, the organisation view and the member list once, and all succeed", async () => {
+    handler = (path, res) => {
+      if (path.endsWith("/identity/session")) json(res, 200, { userId: "u", email: "e", displayName: "D", platformAdmin: false, mfaEnabled: true, mfaRequired: false, mfaSatisfied: true, memberships: [membership] });
+      else if (path.endsWith("/identity/token")) setTimeout(() => json(res, 200, { accessToken: "herd.token.one", expiresAt: new Date(Date.now() + 300_000).toISOString() }), 30);
+      else if (path.endsWith("/organisation/me")) setTimeout(() => json(res, 200, { actorId: "a", productRole: "GRC_MANAGER", allowedActions: [] }), 30);
+      else if (path.endsWith("/organisation/members")) json(res, 200, []);
+      else json(res, 200, []);
+    };
+    const results = await Promise.all(Array.from({ length: 8 }, () => backendGet("api/v1/investigations?limit=200")));
+    expect(results.map((r) => r.status)).toEqual(Array(8).fill(200));
+    const count = (suffix: string) => received.filter((r) => r.endsWith(suffix)).length;
+    expect(count("/identity/token")).toBe(1);
+    expect(count("/organisation/me")).toBe(1);
+    expect(count("/organisation/members")).toBe(1);
+    expect(count("/api/v1/investigations?limit=200")).toBe(8);
+  });
+
+  it("do not remember a failed token request: the next call asks again", async () => {
+    let fail = true;
+    handler = (path, res) => {
+      if (path.endsWith("/identity/session")) json(res, 200, { userId: "u", email: "e", displayName: "D", platformAdmin: false, mfaEnabled: true, mfaRequired: false, mfaSatisfied: true, memberships: [membership] });
+      else if (path.endsWith("/identity/token")) {
+        if (fail) json(res, 500, { code: "INTERNAL_ERROR" });
+        else json(res, 200, { accessToken: "after.failure.token", expiresAt: new Date(Date.now() + 300_000).toISOString() });
+      } else if (path.endsWith("/organisation/me")) json(res, 200, { actorId: "a", productRole: "GRC_MANAGER", allowedActions: [] });
+      else json(res, 200, []);
+    };
+    expect((await backendGet("api/v1/investigations")).status).toBeGreaterThanOrEqual(500);
+    fail = false;
+    expect((await backendGet("api/v1/investigations")).status).toBe(200);
+  });
+});

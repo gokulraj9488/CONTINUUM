@@ -40,9 +40,22 @@ async function read(path: string, headers: Record<string, string>): Promise<{ ok
   return { ok: res.ok, status: res.status, json: res.ok ? json : undefined };
 }
 
-async function organisationView(token: string): Promise<{ me: MeInOrganisation; directory: Record<string, string> }> {
+type OrganisationView = { me: MeInOrganisation; directory: Record<string, string> };
+
+/** Views being read now, per token: concurrent callers share one read instead of each making their own. */
+const reading = new Map<string, Promise<OrganisationView>>();
+
+function organisationView(token: string): Promise<OrganisationView> {
   const hit = cache.get(token);
-  if (hit && Date.now() - hit.at < 60_000) return hit;
+  if (hit && Date.now() - hit.at < 60_000) return Promise.resolve(hit);
+  const pending = reading.get(token);
+  if (pending) return pending;
+  const read = loadOrganisationView(token).finally(() => reading.delete(token));
+  reading.set(token, read);
+  return read;
+}
+
+async function loadOrganisationView(token: string): Promise<OrganisationView> {
   const headers = { ...gatewayHeaders(), Authorization: `Bearer ${token}`, Accept: "application/json" };
   const meRes = await read("/api/v1/organisation/me", headers);
   if (!meRes.ok) throw new IdentityError(meRes.status, "ORGANISATION_UNAVAILABLE", "The organisation could not be opened");
