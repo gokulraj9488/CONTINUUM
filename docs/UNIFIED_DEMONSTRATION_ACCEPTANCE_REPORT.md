@@ -1,6 +1,6 @@
 # Unified demonstration: acceptance report
 
-Branch: `feature/unified-scenario`, from `deploy/render-full-product` at `0032016`. Local work 2026-12-18; CI results below for commit `30a840a`.
+Branch: `feature/unified-scenario`, from `deploy/render-full-product` at `0032016`. Local work 2026-12-18; final CI results below for commit `e7510277cf6c61cb31014fe0a5f4aba4299bff18` (`e751027`).
 Pull request: [#3](https://github.com/gokulraj9488/CONTINUUM/pull/3), targeting `deploy/render-full-product`. Not merged. Not deployed.
 
 ## Status key
@@ -30,7 +30,7 @@ The first backend run failed one test, `ApiSchemaNamesTest`. Three scenario resp
 
 ## Acceptance tests (`ScenarioRunIT`)
 
-`src/test/java/com/continuum/scenario/ScenarioRunIT.java` (needs Docker). **NOT RUN locally. PASS in CI** on `30a840a`: 3 of 3 tests (see "CI results"). The rows below are what the three tests assert.
+`src/test/java/com/continuum/scenario/ScenarioRunIT.java` (needs Docker). **NOT RUN locally. PASS in CI** on `30a840a`, `e4790fb` and `e751027`: 3 of 3 tests (see "CI results"). The rows below are what the three tests assert.
 
 | ID | What it asserts |
 |---|---|
@@ -47,9 +47,30 @@ The AI stage in the IT uses the deterministic test stub (`stub-a`, approved in t
 
 ## CI results
 
-### Final result: commit `30a840a`
+### Final result: commit `e7510277cf6c61cb31014fe0a5f4aba4299bff18`
 
-Both runs passed. These were run by GitHub Actions, not locally.
+Both runs passed all applicable jobs. These were run by GitHub Actions, not locally. This commit is documentation-only on top of the code that passed at `30a840a`: it corrects the AI-stage wording in the two scenario docs and changes no application code.
+
+| Run | Result |
+|---|---|
+| [Push run 50674556084](https://github.com/gokulraj9488/CONTINUUM/actions/runs/50674556084) | **PASS** |
+| [PR run 50674560411](https://github.com/gokulraj9488/CONTINUUM/actions/runs/50674560411) | **PASS** |
+
+| Job (same result in both runs) | Result |
+|---|---|
+| Backend (Java 21, PostgreSQL 16 in Testcontainers, stub model) | **PASS**: 457 tests, 0 failures, 0 errors, 0 skipped. `ScenarioRunIT` **PASS** (3/3) |
+| Operator console (type check, lint, unit tests, build) | **PASS** |
+| Assurance workflow in a real browser | **PASS** |
+| Images, reviewer demo and isolated product environment (browser tests), image scan | **PASS** (one combined job; the image scan is a step inside it and was not read separately) |
+| Deploy the reviewer demo | Skipped (runs on `main` only). Nothing was deployed |
+
+Pull request [#3](https://github.com/gokulraj9488/CONTINUUM/pull/3) remains open and unmerged, and nothing has been deployed to Render or any other environment.
+
+The AI stage in `ScenarioRunIT` ran against the deterministic test stub, so this result is not evidence of a live AI provider. No screenshots and no hosted-runtime evidence exist yet.
+
+### Earlier result: commit `30a840a`
+
+The same set of jobs also passed on the last code change. These were run by GitHub Actions, not locally.
 
 | Run | Result |
 |---|---|
@@ -64,7 +85,7 @@ Both runs passed. These were run by GitHub Actions, not locally.
 | Images, reviewer demo and isolated product environment (browser tests), image scan | **PASS** |
 | Deploy the reviewer demo | Skipped (runs on `main` only). Nothing was deployed |
 
-The backend job's own log reports 367 unit tests passing and then 457 tests in total, with `BUILD SUCCESS`. The 5 `ScenarioDatasetTest` tests are among the 367.
+The backend job's own log reports 367 unit tests passing and then 457 tests in total, with `BUILD SUCCESS`. The 5 `ScenarioDatasetTest` tests are among the 367. The same figures were read from the backend logs of both runs on `e751027`.
 
 The AI stage in `ScenarioRunIT` ran against the deterministic test stub, so this result is not evidence of a live AI provider.
 
@@ -110,7 +131,7 @@ No assertion was weakened or removed.
 | Screenshots of the running interface | BLOCKED | Needs a running environment: local Docker or a hosted deployment. Both need approval |
 | Hosted reviewer organisation and account | DOCUMENTED ONLY | Needs deployment approval. Steps are in `docs/UNIFIED_DEMONSTRATION.md` |
 | AI stage on the hosted product | NOT RUN | Not run on the hosted product. The Render blueprint configures the deterministic stub (`stub`, `stub-model-1`), so the stage may complete using the stub; whether the running service has those values is not verified. A COMPLETE result there would not be evidence of live AI. Live AI is off under the ₹0 rule and no live provider is claimed anywhere in this report |
-| `ScenarioRunIT` and all other ITs, locally | NOT RUN | Docker not started. They ran in GitHub CI and passed on `30a840a` (see "CI results"). Not run on the owner's machine or against a hosted deployment |
+| `ScenarioRunIT` and all other ITs, locally | NOT RUN | Docker not started. They ran in GitHub CI and passed on `30a840a` and again on `e751027` (see "CI results"). Not run on the owner's machine or against a hosted deployment |
 
 ## Known limitations
 
